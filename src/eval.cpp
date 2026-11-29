@@ -3620,7 +3620,7 @@ namespace Sass {
     // Emit deprecation for new var with global flag
     if (a->is_global()) {
 
-      auto rframe = compiler.envstack[0];
+      auto rframe = compiler.getCurrentModule2();
       auto it = rframe->varIdxs.find(a->variable());
 
       bool hasVar = false;
@@ -3643,11 +3643,13 @@ namespace Sass {
             if (value != nullptr) hasVar = true;
           }
 
-          auto fwd = fwds->module->mergedFwdVar.find(a->variable());
-          if (fwd != fwds->module->mergedFwdVar.end()) {
-            EnvRef vidx(fwd->second);
-            auto& value = compiler.varRoot.getVariable(vidx);
-            if (value != nullptr) hasVar = true;
+          if (Module* mod = fwds->module) {
+            auto fwd = mod->mergedFwdVar.find(a->variable());
+            if (fwd != mod->mergedFwdVar.end()) {
+              EnvRef vidx(fwd->second);
+              auto& value = compiler.varRoot.getVariable(vidx);
+              if (value != nullptr) hasVar = true;
+            }
           }
         }
       }
@@ -3697,7 +3699,14 @@ namespace Sass {
             }
           }
         }
-        if (!a->vidx().isValid()) {
+        if (!a->vidx().isValid() && a->is_global()) {
+          // A global assignment targets the current module, not the
+          // entrypoint. Reuse its slot rather than replacing its index.
+          sass::vector<EnvRef> vidxs;
+          compiler.getCurrentModule2()->findVarIdxs(vidxs, a->variable(), true);
+          if (!vidxs.empty()) a->vidx(vidxs.front());
+        }
+        if (!a->vidx().isValid() && !a->is_global()) {
           a->vidx(compiler.varRoot.findVarIdx(
             a->variable(), a->ns(), a->is_global()));
         }
