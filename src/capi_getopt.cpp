@@ -5,7 +5,6 @@
 
 #include <cstring>
 #include <iomanip>
-#include <algorithm>
 #include "exceptions.hpp"
 #include "string_utils.hpp"
 #include "capi_compiler.hpp"

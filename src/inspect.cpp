@@ -3,7 +3,6 @@
 /*****************************************************************************/
 #include "inspect.hpp"
 
-#include <iomanip>
 #include <cstring>
 #include <clocale>
 #include "file.hpp"

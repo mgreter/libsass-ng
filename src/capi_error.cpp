@@ -6,7 +6,7 @@
 
 #include <sstream>
 #include "json.hpp"
-#include "unicode.hpp"
+#include "utf8/checked.h"
 #include "string_utils.hpp"
 
 using namespace Sass;

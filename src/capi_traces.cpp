@@ -3,7 +3,8 @@
 /*****************************************************************************/
 #include "capi_traces.hpp"
 
-#include "source_map.hpp"
+#include "backtrace.hpp"
+#include "source.hpp"
 
 extern "C" {
 

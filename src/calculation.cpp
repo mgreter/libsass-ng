@@ -4,7 +4,7 @@
 #include "calculation.hpp"
 
 #include "exceptions.hpp"
-#include "eval.hpp"
+#include "ast_values.hpp"
 
 namespace Sass {
 

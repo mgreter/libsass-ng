@@ -8,11 +8,9 @@
 #include "exceptions.hpp"
 #include "dart_helpers.hpp"
 #include "ast_nodes.hpp"
-#include "unicode.hpp"
 #include "cssize.hpp"
 #include "inspect.hpp"
 
-#include <algorithm>
 #include <utility>
 
 namespace Sass {

@@ -3,12 +3,8 @@
 /*****************************************************************************/
 #include "eval.hpp"
 
-#include "character.hpp"
-#include "calculation.hpp"
 #include "exceptions.hpp"
-#include "extension.hpp"
 #include "css_clone.hpp"
-#include <limits>
 
 #include "debugger.hpp"
 

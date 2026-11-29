@@ -3,7 +3,6 @@
 /*****************************************************************************/
 #include "units.hpp"
 
-#include "memory.hpp"
 #include "string_utils.hpp"
 
 #include <set>

@@ -5,7 +5,6 @@
 
 #include <cstring>
 #include "terminal.hpp"
-#include "file.hpp"
 
 extern "C" {
 

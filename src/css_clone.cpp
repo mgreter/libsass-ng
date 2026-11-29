@@ -6,11 +6,6 @@
 /*****************************************************************************/
 #include "css_clone.hpp"
 
-#include "charcode.hpp"
-#include "character.hpp"
-#include "ast_values.hpp"
-#include "exceptions.hpp"
-
 namespace Sass {
 
   /////////////////////////////////////////////////////////////////////////

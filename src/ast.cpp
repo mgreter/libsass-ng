@@ -2,11 +2,7 @@
 /* Part of LibSass, released under the MIT license (See LICENSE.txt).        */
 /*****************************************************************************/
 
-#include "cssize.hpp"
-#include "inspect.hpp"
-#include "extension.hpp"
-#include "exceptions.hpp"
-#include "dart_helpers.hpp"
+#include "ast_nodes.hpp"
 
 namespace Sass {
 
