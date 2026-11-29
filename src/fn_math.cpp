@@ -131,7 +131,10 @@ namespace Sass {
         auto subtotal = 0.0;
         for (size_t i = 0; i < numbers.size(); i++) {
           auto& number = numbers[i];
-          // Like dart-sass, name the list elements in errors
+          // Use the same one-based element names as dart-sass so conversion
+          // errors identify the corresponding `numbers[n]` argument. Build the
+          // name with sass::sstream because sass::string may use a custom
+          // allocator, which is not compatible with std::to_string's result.
           sass::sstream nameStream;
           nameStream << "numbers[" << (i + 1) << "]";
           sass::string name = nameStream.str();
