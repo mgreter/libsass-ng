@@ -458,6 +458,7 @@ namespace Sass
 
     const sass::string base("base");
     const sass::string space("space");
+    const sass::string method("method");
     const sass::string channel("channel");
     const sass::string channels("channels");
     const sass::string exponent("exponent");

@@ -230,7 +230,7 @@ namespace Sass {
     void expectIdentifier(const char* text, const sass::string& name, bool sensitive = false);
 
     // Throws an error associated with [span].
-    void error(const sass::string& message, const SourceSpan& pstate /*, FileSpan span */);
+    [[noreturn]] void error(const sass::string& message, const SourceSpan& pstate /*, FileSpan span */);
 
   };
 
