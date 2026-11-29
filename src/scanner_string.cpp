@@ -19,7 +19,7 @@ namespace Sass {
 
   StringScanner::StringScanner(
     Logger& logger,
-    SourceDataObj source) :
+    const SourceDataObj& source) :
     source(source),
     startpos(source->contentStart()),
     endpos(source->contentEnd()),

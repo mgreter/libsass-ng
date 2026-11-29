@@ -27,7 +27,7 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
-    CssClone(sass::map::unordered::ptr<SelectorListObj, BoxObj> oldToNewSelectors) :
+    CssClone(const sass::map::unordered::ptr<SelectorListObj, BoxObj>& oldToNewSelectors) :
         oldToNewSelectors(oldToNewSelectors)
     {}
 

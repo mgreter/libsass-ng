@@ -28,7 +28,7 @@ namespace Sass {
 
     // Regular value constructor
     // Also known as `pstate`
-    SourceSpan(SourceDataObj source,
+    SourceSpan(const SourceDataObj& source,
       const Offset& position = Offset(),
       const Offset& span = Offset());
 

@@ -231,7 +231,7 @@ namespace Sass {
     // Create a synthetic interpolated source. The `data` is the
     // evaluated interpolation, while `around` is the original source
     // where the actual interpolation was given at `pstate` position.
-    SourceItpl(SourceSpan pstate, sass::string&& data);
+    SourceItpl(const SourceSpan& pstate, sass::string&& data);
 
     // Returns source with this interpolation inserted.
     sass::string getLine(size_t line) final;

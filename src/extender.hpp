@@ -424,7 +424,7 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     ComplexSelectors _trim(
       const ComplexSelectors& selectors,
-      std::function<bool(ComplexSelector* complex)> isOriginal
+      const std::function<bool(ComplexSelector* complex)>& isOriginal
       /*bool(*isOriginal)(const ComplexSelector* complex)*/) const;
 
     /////////////////////////////////////////////////////////////////////////

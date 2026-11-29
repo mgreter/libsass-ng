@@ -596,12 +596,12 @@ namespace Sass {
     // the span from [start] to the end of the child block, to [create].
     template <typename T, typename ...Args>
     T* withChildren(Statement* (StylesheetParser::* child)(),
-      const Offset& start, Args... args)
+      const Offset& start, Args&&... args)
     {
       StatementVector elements(readChildren(child));
       SharedPtr<T> result = SASS_MEMORY_NEW(T,
         scanner.relevantSpanFrom(start),
-        args..., std::move(elements));
+        std::forward<Args>(args)..., std::move(elements));
       scanWhitespaceWithoutComments();
       return result.detach();
     }

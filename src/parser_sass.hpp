@@ -25,7 +25,7 @@ namespace Sass {
 
     SassParser(
       Compiler& context,
-      SourceDataObj source) :
+      const SourceDataObj& source) :
       StylesheetParser(
         context, source),
       currentIndentation(0),

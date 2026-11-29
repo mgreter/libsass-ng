@@ -82,24 +82,24 @@ namespace Sass {
       traces(traces.begin(), traces.end())
     { }
 
-    Base::Base(sass::string msg, BackTraces traces, const SourceSpan& pstate)
-      : Base(std::move(msg), std::move(traces))
+    Base::Base(const sass::string& msg, BackTraces traces, const SourceSpan& pstate)
+      : Base(msg, std::move(traces))
     {
       Base::traces.push_back(pstate);
     }
 
-    ParserException::ParserException(BackTraces traces, sass::string msg)
-      : Base(std::move(msg), std::move(traces))
+    ParserException::ParserException(BackTraces traces, const sass::string& msg)
+      : Base(msg, std::move(traces))
     { }
 
     RuntimeException::RuntimeException(
-      BackTraces traces, sass::string msg)
-      : Base(std::move(msg), std::move(traces))
+      BackTraces traces, const sass::string& msg)
+      : Base(msg, std::move(traces))
     {}
 
     RuntimeException::RuntimeException(
-      sass::string msg, BackTraces traces, SourceSpan pstate)
-      : Base(std::move(msg), std::move(traces), std::move(pstate))
+      const sass::string& msg, BackTraces traces, const SourceSpan& pstate)
+      : Base(msg, std::move(traces), pstate)
     {}
 
     UnitMismatch::UnitMismatch(BackTraces traces, const Number& lhs, const Number& rhs, bool inCalculation)
@@ -130,8 +130,8 @@ namespace Sass {
     }
 
 
-    CustomImportError::CustomImportError(BackTraces traces, sass::string msg)
-      : Base(std::move(msg), std::move(traces))
+    CustomImportError::CustomImportError(BackTraces traces, const sass::string& msg)
+      : Base(msg, std::move(traces))
     { }
 
     CustomImportNotFound::CustomImportNotFound(BackTraces traces, const sass::string& file)
@@ -332,8 +332,8 @@ namespace Sass {
     {}
 
     // Thrown when a parent selector with a suffix is used without any parent
-    TopLevelParent::TopLevelParent(BackTraces traces, SourceSpan pstate)
-      : Base("A top-level selector may not contain a parent selector with a suffix.", std::move(traces), std::move(pstate))
+    TopLevelParent::TopLevelParent(BackTraces traces, const SourceSpan& pstate)
+      : Base("A top-level selector may not contain a parent selector with a suffix.", std::move(traces), pstate)
     {}
 
     // Thrown when a non-optional extend found nothing to extend
@@ -360,8 +360,8 @@ namespace Sass {
     {}
 
     // Thrown when we find an unexpected UTF8 sequence
-    InvalidUnicode::InvalidUnicode(SourceSpan pstate, BackTraces traces)
-      : Base("Invalid UTF-8.", std::move(traces), std::move(pstate))
+    InvalidUnicode::InvalidUnicode(const SourceSpan& pstate, BackTraces traces)
+      : Base("Invalid UTF-8.", std::move(traces), pstate)
     {}
 
     SassScriptException::SassScriptException(

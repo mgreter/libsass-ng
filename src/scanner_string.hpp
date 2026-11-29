@@ -26,7 +26,7 @@ namespace Sass {
     // Value constructor
     StringScanner(
       Logger& logger,
-      SourceDataObj source);
+      const SourceDataObj& source);
 
     // The source associated with this scanner
     SourceDataObj source;

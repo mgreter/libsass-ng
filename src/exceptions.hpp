@@ -52,21 +52,21 @@ namespace Sass {
         StackTraces traces;
       public:
         Base(const sass::string& msg, BackTraces traces);
-        Base(sass::string msg, BackTraces traces, const SourceSpan& pstate);
+        Base(const sass::string& msg, BackTraces traces, const SourceSpan& pstate);
         const char* what() const throw() override { return msg.c_str(); }
         // virtual ~Base() noexcept {};
     };
 
     class ParserException : public Base {
     public:
-      ParserException(BackTraces traces, sass::string msg);
+      ParserException(BackTraces traces, const sass::string& msg);
     };
 
     class RuntimeException : public Base {
     public:
-      RuntimeException(BackTraces traces, sass::string msg);
+      RuntimeException(BackTraces traces, const sass::string& msg);
       // RuntimeException(sass::string msg, BackTraces traces);
-      RuntimeException(sass::string msg, BackTraces traces, SourceSpan pstate);
+      RuntimeException(const sass::string& msg, BackTraces traces, const SourceSpan& pstate);
       const char* what() const throw() override { return msg.c_str(); }
     };
 
@@ -177,12 +177,12 @@ namespace Sass {
 
     class InvalidUnicode : public Base {
     public:
-      InvalidUnicode(SourceSpan pstate, BackTraces traces);
+      InvalidUnicode(const SourceSpan& pstate, BackTraces traces);
     };
 
     class CustomImportError : public Base {
     public:
-      CustomImportError(BackTraces traces, sass::string msg);
+      CustomImportError(BackTraces traces, const sass::string& msg);
     };
 
     class SassScriptException : public Base {
@@ -387,7 +387,7 @@ namespace Sass {
 
     class TopLevelParent : public Base {
     public:
-      TopLevelParent(BackTraces traces, SourceSpan pstate);
+      TopLevelParent(BackTraces traces, const SourceSpan& pstate);
     };
 
     class UnsatisfiedExtend : public Base {

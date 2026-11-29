@@ -946,7 +946,7 @@ namespace Sass {
 
   // Adds [expression] to [buffer], or if it's an unquoted
   // string adds the interpolation it contains instead.
-  static void addOrInject(InterpolationBuffer& buffer, ExpressionObj expression)
+  static void addOrInject(InterpolationBuffer& buffer, const ExpressionObj& expression)
   {
     auto strex = expression->isaStringExpression();
     if (strex && strex->hasQuotes()) {
