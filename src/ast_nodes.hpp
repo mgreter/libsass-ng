@@ -362,10 +362,10 @@ namespace Sass {
       cur(it.cur) {}
 
     Iterator(Iterator&& it) noexcept :
-      val(std::move(it.val)),
-      type(std::move(it.type)),
-      last(std::move(it.last)),
-      cur(std::move(it.cur)) {}
+      val(it.val),
+      type(it.type),
+      last(it.last),
+      cur(it.cur) {}
 
     // Dereference current item
     reference operator*();

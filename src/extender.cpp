@@ -14,6 +14,7 @@
 
 #include "debugger.hpp"
 #include <algorithm>
+#include <utility>
 
 namespace Sass {
 
@@ -61,7 +62,7 @@ namespace Sass {
   }
 
   Box::Box(ModifiableBoxObj mbox) {
-    _inner = mbox;
+    _inner = std::move(mbox);
   }
 
 
@@ -205,7 +206,7 @@ namespace Sass {
               complex->pstate(), src, simple, {}, false, true);
           }
         }
-        results = extender->extendList(results, std::move(extensions), {});
+        results = extender->extendList(results, extensions, {});
 
       }
       else {
@@ -1771,7 +1772,7 @@ namespace Sass {
     }
 
     ComplexSelectors expanded = expand(
-      std::move(complexes), extendPseudoComplex,
+      complexes, extendPseudoComplex,
       pseudo, mediaQueryContext);
 
     // Older browsers support `:not`, but only with a single complex selector.

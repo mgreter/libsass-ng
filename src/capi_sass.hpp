@@ -299,7 +299,7 @@ namespace Sass {
 
   // helper to aid dreaded MSVC debug mode
   // see implementation for more details
-  inline char* sass_copy_string(sass::string str) {
+  inline char* sass_copy_string(const sass::string& str) {
     // In MSVC the following can lead to segfault:
     // sass_copy_c_string(stream.str().c_str());
     // Reason is that the string returned by str() is disposed before

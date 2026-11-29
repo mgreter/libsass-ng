@@ -174,7 +174,7 @@ namespace Sass {
 
     // if (b == nullptr) return true;
 
-    for (auto name : b->config) {
+    for (const auto& name : b->config) {
       // std::cerr << "Check for " << name.first.norm() << "\n";
       if (sheet->defaults.contains(name.first)) return false;
     }

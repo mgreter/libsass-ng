@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <utility>
+
 #include "parser.hpp"
 
 namespace Sass {
@@ -33,7 +35,7 @@ namespace Sass {
       SourceDataObj source,
       bool allowParent = true,
       bool plainCss = false) :
-      Parser(context, source),
+      Parser(context, std::move(source)),
       allowParent(allowParent),
       plainCss(plainCss)
     {}

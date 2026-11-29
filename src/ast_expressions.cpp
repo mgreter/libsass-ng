@@ -5,6 +5,7 @@
 #include "interpolation.hpp"
 
 #include <sstream>
+#include <utility>
 
 namespace Sass {
 
@@ -23,7 +24,7 @@ namespace Sass {
     SourceSpan pstate,
     ValueObj value) :
     Expression(std::move(pstate)),
-    value_(value)
+    value_(std::move(value))
   {}
 
   // Convert to string (only for debugging)
@@ -93,7 +94,7 @@ namespace Sass {
     InterpolationObj text,
     bool hasQuotes) :
     Expression(std::move(pstate)),
-    text_(text),
+    text_(std::move(text)),
     hasQuotes_(hasQuotes)
   {}
 
@@ -423,7 +424,7 @@ namespace Sass {
     ExpressionObj operand) :
     Expression(std::move(pstate)),
     optype_(optype),
-    operand_(operand)
+    operand_(std::move(operand))
   {}
 
   UnaryOpExpression::UnaryOpExpression(
@@ -432,7 +433,7 @@ namespace Sass {
     ExpressionObj operand) :
     Expression(pstate),
     optype_(optype),
-    operand_(operand)
+    operand_(std::move(operand))
   {}
 
   // Convert to string (only for debugging)

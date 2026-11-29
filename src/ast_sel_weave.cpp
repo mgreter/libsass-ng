@@ -844,7 +844,7 @@ namespace Sass {
         }
       }
       auto cply = SASS_MEMORY_NEW(ComplexSelector, base->pstate(),
-        lead, std::move(comps));
+        lead, comps);
       foobar.push_back(cply);
     }
 

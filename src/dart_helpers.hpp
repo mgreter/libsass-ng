@@ -71,7 +71,7 @@ namespace Sass {
   // Equivalent to dart `cnt.any`
   // Passes additional closure variables to `fn`
   template <class T, class U, typename ...Args>
-  T expand(const T& cnt, U fn, Args... args) {
+  T expand(const T& cnt, U fn, const Args&... args) {
     T flattened{};
     for (const auto& sub : cnt) {
       auto rv = fn(sub, args...);
@@ -156,7 +156,7 @@ namespace Sass {
   // Passes additional closure variables to `fn`
   /////////////////////////////////////////////////////////////////////////
   template <class T, class U, typename ...Args>
-  bool hasAny(const T& cnt, U fn, Args... args) {
+  bool hasAny(const T& cnt, U fn, const Args&... args) {
     for (const auto& sub : cnt) {
       if (fn(sub, args...)) {
         return true;
@@ -171,7 +171,7 @@ namespace Sass {
   // Passes additional closure variables to `fn`
   /////////////////////////////////////////////////////////////////////////
   template <class T, class U, typename ...Args>
-  bool hasSubAny(const T& cnt, size_t len, U fn, Args... args) {
+  bool hasSubAny(const T& cnt, size_t len, U fn, const Args&... args) {
     for (size_t i = 0; i < len; i++) {
       if (fn(cnt[i], args...)) {
         return true;

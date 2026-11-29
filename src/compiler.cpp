@@ -733,7 +733,7 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
 
   // Invoke parser according to import format
-  StylesheetObj Compiler::parseSource(ImportObj import)
+  StylesheetObj Compiler::parseSource(const ImportObj& import)
   {
     Stylesheet* root = nullptr;
     if (import->syntax == SASS_IMPORT_CSS)
@@ -776,7 +776,7 @@ namespace Sass {
 
   // Parse the import (updates syntax flag if AUTO was set)
   // Results will be stored at `sheets[source->getAbsPath()]`
-  Stylesheet* Compiler::registerImport(ImportObj import, bool isImport)
+  Stylesheet* Compiler::registerImport(const ImportObj& import, bool isImport)
   {
 
     SassImportSyntax& format(import->syntax);
@@ -946,7 +946,7 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
-  Stylesheet* Compiler::parseRoot(ImportObj import)
+  Stylesheet* Compiler::parseRoot(const ImportObj& import)
   {
 
     // Insert ourself onto the sources cache

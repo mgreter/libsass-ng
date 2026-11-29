@@ -69,7 +69,7 @@ namespace Sass {
     EnvKey(EnvKey&& key) noexcept :
       _orig(std::move(key._orig)),
       _norm(std::move(key._norm)),
-      _hash(std::move(key._hash))
+      _hash(key._hash)
     {
     }
 
@@ -87,7 +87,7 @@ namespace Sass {
     {
       _orig = std::move(key._orig);
       _norm = std::move(key._norm);
-      _hash = std::move(key._hash);
+      _hash = key._hash;
       return *this;
     }
 

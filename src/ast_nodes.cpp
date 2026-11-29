@@ -3,6 +3,8 @@
 /*****************************************************************************/
 #include "ast_nodes.hpp"
 
+#include <utility>
+
 #include "sources.hpp"
 #include "ast_css.hpp"
 #include "ast_imports.hpp"
@@ -177,8 +179,8 @@ namespace Sass {
     InterpolationObj modifiers,
     bool atRoot) :
     ImportBase(pstate),
-    url_(url),
-    modifiers_(modifiers),
+    url_(std::move(url)),
+    modifiers_(std::move(modifiers)),
     outOfOrder_(atRoot)
   {}
 

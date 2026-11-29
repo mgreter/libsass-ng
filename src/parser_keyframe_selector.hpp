@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <utility>
+
 #include "parser.hpp"
 
 namespace Sass {
@@ -23,7 +25,7 @@ namespace Sass {
     KeyframeSelectorParser(
       Compiler& context,
       SourceDataObj source) :
-      Parser(context, source)
+      Parser(context, std::move(source))
     {}
 
     StringVector parse();

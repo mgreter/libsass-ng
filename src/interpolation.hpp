@@ -58,12 +58,12 @@ namespace Sass {
 
     void write(sass::string&& text)
     {
-      buffer.append(std::move(text));
+      buffer.append(text);
     }
 
     void write(sass::string&& text, const SourceSpan& pstate)
     {
-      buffer.append(std::move(text));
+      buffer.append(text);
     }
 
     bool empty() const

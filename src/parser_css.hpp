@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <utility>
+
 #include "parser_scss.hpp"
 
 namespace Sass {
@@ -23,7 +25,7 @@ namespace Sass {
     CssParser(
       Compiler& context,
       SourceDataObj source) :
-      ScssParser(context, source)
+      ScssParser(context, std::move(source))
     {}
 
   protected:

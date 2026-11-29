@@ -1219,7 +1219,7 @@ namespace Sass {
   ComplexSelectors
     CompoundSelector::resolveParentSelectors2(
       SelectorList* parents, BackTraces& traces,
-      SelectorCombinatorVector prefixes, // from complex selector
+      const SelectorCombinatorVector& prefixes, // from complex selector
       const SelectorCombinatorVector& tails, // From compound component
       bool implicit_parent)
   {

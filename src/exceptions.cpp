@@ -9,6 +9,8 @@
 #include "extension.hpp"
 #include <string.h>
 
+#include <utility>
+
 namespace Sass {
 
   /////////////////////////////////////////////////////////////////////////
@@ -75,33 +77,33 @@ namespace Sass {
 
   namespace Exception {
 
-    Base::Base(sass::string msg, BackTraces traces)
+    Base::Base(const sass::string& msg, BackTraces traces)
     : std::runtime_error(msg.c_str()), msg(msg),
       traces(traces.begin(), traces.end())
     { }
 
-    Base::Base(sass::string msg, BackTraces traces, SourceSpan pstate)
-      : Base(msg, traces)
+    Base::Base(sass::string msg, BackTraces traces, const SourceSpan& pstate)
+      : Base(std::move(msg), std::move(traces))
     {
       Base::traces.push_back(pstate);
     }
 
     ParserException::ParserException(BackTraces traces, sass::string msg)
-      : Base(msg, traces)
+      : Base(std::move(msg), std::move(traces))
     { }
 
     RuntimeException::RuntimeException(
       BackTraces traces, sass::string msg)
-      : Base(msg, traces)
+      : Base(std::move(msg), std::move(traces))
     {}
 
     RuntimeException::RuntimeException(
       sass::string msg, BackTraces traces, SourceSpan pstate)
-      : Base(msg, traces, pstate)
+      : Base(std::move(msg), std::move(traces), std::move(pstate))
     {}
 
     UnitMismatch::UnitMismatch(BackTraces traces, const Number& lhs, const Number& rhs, bool inCalculation)
-      : RuntimeException(traces, lhs.inspect() + " and " + rhs.inspect() +
+      : RuntimeException(std::move(traces), lhs.inspect() + " and " + rhs.inspect() +
         (inCalculation ? " are incompatible." : " have incompatible units."))
     {
       this->traces.push_back(lhs.pstate());
@@ -109,19 +111,19 @@ namespace Sass {
     }
 
     UnitMissing::UnitMissing(BackTraces traces, const Number& number, const sass::string& unit, const sass::string& name)
-      : SassScriptException(traces, name, "Expected " + number.inspect() + " to have unit \"" + unit + "\".")
+      : SassScriptException(std::move(traces), name, "Expected " + number.inspect() + " to have unit \"" + unit + "\".")
     {
       this->traces.push_back(number.pstate());
     }
 
     UnitMissing::UnitMissing(BackTraces traces, const Number& number, const sass::string& unit)
-      : SassScriptException(traces, "Expected " + number.inspect() + " to have unit \"" + unit + "\".", "")
+      : SassScriptException(std::move(traces), "Expected " + number.inspect() + " to have unit \"" + unit + "\".", "")
     {
       this->traces.push_back(number.pstate());
     }
 
     InvalidParent::InvalidParent(Selector* parent, BackTraces traces, Selector* selector)
-    : Base(def_msg, traces, selector->pstate()), parent(parent), selector(selector)
+    : Base(def_msg, std::move(traces), selector->pstate()), parent(parent), selector(selector)
     {
       msg = "Selector \"" + parent->inspect() + "\""
         " can't be used as a parent in a compound selector.";
@@ -129,25 +131,25 @@ namespace Sass {
 
 
     CustomImportError::CustomImportError(BackTraces traces, sass::string msg)
-      : Base(msg, traces)
+      : Base(std::move(msg), std::move(traces))
     { }
 
-    CustomImportNotFound::CustomImportNotFound(BackTraces traces, sass::string file)
-      : RuntimeException(traces, def_msg)
+    CustomImportNotFound::CustomImportNotFound(BackTraces traces, const sass::string& file)
+      : RuntimeException(std::move(traces), def_msg)
     {
       msg = "Can't find stylesheet \"" + file + "\".";
       msg += "\nAs requested by custom importer.";
     }
 
-    CustomImportAmbigous::CustomImportAmbigous(BackTraces traces, sass::string file)
-      : RuntimeException(traces, def_msg)
+    CustomImportAmbigous::CustomImportAmbigous(BackTraces traces, const sass::string& file)
+      : RuntimeException(std::move(traces), def_msg)
     {
       msg = "CustomImportAmbigous \"" + file + "\".";
       msg += "\nAs requested by custom importer.";
     }
 
-    CustomImportLoadError::CustomImportLoadError(BackTraces traces, sass::string file)
-      : RuntimeException(traces, def_msg)
+    CustomImportLoadError::CustomImportLoadError(BackTraces traces, const sass::string& file)
+      : RuntimeException(std::move(traces), def_msg)
     {
       msg = "CustomImportLoadError \"" + file + "\".";
       msg += "\nAs requested by custom importer.";
@@ -158,15 +160,15 @@ namespace Sass {
       : Base(msg_recursion_limit, {}) {}
 
     RecursionLimitError::RecursionLimitError(BackTraces traces)
-      : Base(msg_recursion_limit, traces) {}
+      : Base(msg_recursion_limit, std::move(traces)) {}
 
     EndlessExtendError::EndlessExtendError(BackTraces traces)
-      : Base(def_msg, traces)
+      : Base(def_msg, std::move(traces))
     {
       msg = "Extend is creating an absurdly big selector, aborting!";
     }
     SelectorTooLarge::SelectorTooLarge(BackTraces traces)
-      : Base(def_msg, traces)
+      : Base(def_msg, std::move(traces))
     {
       sass::sstream strm;
       strm << "Selector would expand to more than "
@@ -175,7 +177,7 @@ namespace Sass {
     }
 
     DuplicateKeyError::DuplicateKeyError(BackTraces traces, const Map& dup, const Value& org)
-    : Base(def_msg, traces), dup(dup), org(org)
+    : Base(def_msg, std::move(traces)), dup(dup), org(org)
     {
       // msg = "Duplicate key " + dup.get_duplicate_key()->inspect() + " in map (" + org.inspect() + ").";
       msg = "Duplicate key."; // dart-sass keeps it simple ...
@@ -229,15 +231,15 @@ namespace Sass {
 
 
     TooFewArguments::TooFewArguments(BackTraces traces, size_t given, size_t expected)
-      : RuntimeException(traces, formatTooFewArguments(given, expected))
+      : RuntimeException(std::move(traces), formatTooFewArguments(given, expected))
     {}
 
     TooFewArguments::TooFewArguments(BackTraces traces, const ExpressionFlatMap* given, const Sass::EnvKeySet& expected)
-      : RuntimeException(traces, formatTooFewArguments(given, expected))
+      : RuntimeException(std::move(traces), formatTooFewArguments(given, expected))
     {}
 
     TooFewArguments::TooFewArguments(BackTraces traces, const ValueFlatMap* superflous)
-      : RuntimeException(traces, formatTooFewArguments(superflous))
+      : RuntimeException(std::move(traces), formatTooFewArguments(superflous))
     {}
 
     static sass::string formatTooManyArguments(size_t given, size_t expected, bool positional = false) {
@@ -279,59 +281,59 @@ namespace Sass {
     }
 
     TooManyArguments::TooManyArguments(BackTraces traces, size_t given, size_t expected, bool positional)
-      : RuntimeException(traces, formatTooManyArguments(given, expected, positional))
+      : RuntimeException(std::move(traces), formatTooManyArguments(given, expected, positional))
     {}
 
     TooManyArguments::TooManyArguments(BackTraces traces, const ExpressionFlatMap* given, const Sass::EnvKeySet& expected)
-      : RuntimeException(traces, formatTooManyArguments(given, expected))
+      : RuntimeException(std::move(traces), formatTooManyArguments(given, expected))
     {}
 
     TooManyArguments::TooManyArguments(BackTraces traces, const ValueFlatMap* superflous)
-      : RuntimeException(traces, formatTooManyArguments(superflous, true))
+      : RuntimeException(std::move(traces), formatTooManyArguments(superflous, true))
     {}
 
     TooManyArguments::TooManyArguments(BackTraces traces, size_t given, const CallableSignature * signature, bool positional)
-      : RuntimeException(traces, formatTooManyArguments(given, signature->maxArgs(), positional))
+      : RuntimeException(std::move(traces), formatTooManyArguments(given, signature->maxArgs(), positional))
     {
     }
 
     NoAngleArgument::NoAngleArgument(BackTraces traces, const Value* value, const sass::string& name)
-      : SassScriptException(traces, name, "Expected " + value->toString() + " to have an angle unit (deg, grad, rad, turn).")
+      : SassScriptException(std::move(traces), name, "Expected " + value->toString() + " to have an angle unit (deg, grad, rad, turn).")
     {}
 
     MustHaveArguments::MustHaveArguments(BackTraces traces, const sass::string& name)
-      : RuntimeException(traces, name + "() must have at least one argument.")
+      : RuntimeException(std::move(traces), name + "() must have at least one argument.")
     {}
 
 
     MissingArgument::MissingArgument(BackTraces traces, const EnvKey& name)
-      : RuntimeException(traces, "Missing argument $" + name.norm() + ".")
+      : RuntimeException(std::move(traces), "Missing argument $" + name.norm() + ".")
     {}
 
     MissingArgument::MissingArgument(BackTraces traces, const sass::string & name)
-      : RuntimeException(traces, "Missing argument $" + name + ".")
+      : RuntimeException(std::move(traces), "Missing argument $" + name + ".")
     {}
 
     ArgumentGivenTwice::ArgumentGivenTwice(BackTraces traces, const EnvKey& name)
-      : RuntimeException(traces, "Argument $" + name.norm() + " was passed both by position and by name.")
+      : RuntimeException(std::move(traces), "Argument $" + name.norm() + " was passed both by position and by name.")
     {}
 
     UnknownNamedArgument::UnknownNamedArgument(BackTraces traces, ValueFlatMap* names)
-      : RuntimeException(traces, formatUnknownNamedArgument(getKeyVector(names)))
+      : RuntimeException(std::move(traces), formatUnknownNamedArgument(getKeyVector(names)))
     {
     }
 
-    MixedParamGroups::MixedParamGroups(BackTraces traces, const sass::string& first, const StringVector others)
-      : RuntimeException(traces, formatMixedParamGroups(first, others))
+    MixedParamGroups::MixedParamGroups(BackTraces traces, const sass::string& first, const StringVector& others)
+      : RuntimeException(std::move(traces), formatMixedParamGroups(first, others))
     {}
 
     InvalidCssValue::InvalidCssValue(BackTraces traces, const Value& val)
-      : Base(val.inspect() + " isn't a valid CSS value.", traces, val.pstate())
+      : Base(val.inspect() + " isn't a valid CSS value.", std::move(traces), val.pstate())
     {}
 
     // Thrown when a parent selector with a suffix is used without any parent
     TopLevelParent::TopLevelParent(BackTraces traces, SourceSpan pstate)
-      : Base("A top-level selector may not contain a parent selector with a suffix.", traces, pstate)
+      : Base("A top-level selector may not contain a parent selector with a suffix.", std::move(traces), std::move(pstate))
     {}
 
     // Thrown when a non-optional extend found nothing to extend
@@ -340,52 +342,52 @@ namespace Sass {
         // Calling inspect to the placeholder is visible
         "Use \"@extend " + extension->target->inspect() +
         " !optional\" to avoid this error.",
-        traces, extension->pstate)
+        std::move(traces), extension->pstate)
     {}
 
     // Thrown when we extend across incompatible media contexts
     ExtendAcrossMedia::ExtendAcrossMedia(BackTraces traces, const Extension* extension)
-      : Base("You may not @extend selectors across media queries.", traces)
+      : Base("You may not @extend selectors across media queries.", std::move(traces))
     {}
 
     ExtendAcrossMedia::ExtendAcrossMedia(BackTraces traces, const Extender* extender)
-      : Base("You may not @extend selectors across media queries.", traces)
+      : Base("You may not @extend selectors across media queries.", std::move(traces))
     {}
 
     // Thrown when we encounter some IO error (mainly when handling files)
     IoError::IoError(BackTraces traces, const sass::string& msg, const sass::string& path)
-      : Base(msg + " <" + path + "> (" + strerror(errno) + ")", traces)
+      : Base(msg + " <" + path + "> (" + strerror(errno) + ")", std::move(traces))
     {}
 
     // Thrown when we find an unexpected UTF8 sequence
     InvalidUnicode::InvalidUnicode(SourceSpan pstate, BackTraces traces)
-      : Base("Invalid UTF-8.", traces, pstate)
+      : Base("Invalid UTF-8.", std::move(traces), std::move(pstate))
     {}
 
     SassScriptException::SassScriptException(
-      BackTraces traces, SourceSpan pstate,
-      sass::string msg, sass::string name) :
-      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, traces)
+      BackTraces traces, const SourceSpan& pstate,
+      const sass::string& msg, const sass::string& name) :
+      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, std::move(traces))
     {
     }
 
     SassScriptException::SassScriptException(
-      BackTraces traces, sass::string name, sass::string msg) :
-      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, traces)
+      BackTraces traces, const sass::string& name, const sass::string& msg) :
+      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, std::move(traces))
     {}
 
-    SassScriptException::SassScriptException(sass::string msg,
-      BackTraces traces, SourceSpan pstate, sass::string name) :
-      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, traces)
+    SassScriptException::SassScriptException(const sass::string& msg,
+      BackTraces traces, const SourceSpan& pstate, const sass::string& name) :
+      Base(name.empty() ? msg : (name == "" ? "" : "$" + name + ": ") + msg, std::move(traces))
     {}
 
 
 	DeprecatedColorAdjustFn::DeprecatedColorAdjustFn(
     Logger& logger,
     const ValueVector& arguments,
-    sass::string name,
-    sass::string prefix,
-    sass::string secondarg) :
+    const sass::string& name,
+    const sass::string& prefix,
+    const sass::string& secondarg) :
     RuntimeException(logger, "")
 	{
     msg += "The function " + name + "() isn't in the sass:color module.\n\n";
@@ -396,51 +398,51 @@ namespace Sass {
 
   ModuleUnknown::ModuleUnknown(
     BackTraces traces,
-    sass::string name) :
-    RuntimeException(traces,
+    const sass::string& name) :
+    RuntimeException(std::move(traces),
       "There is no module with namespace \"" + name + "\".")
   {}
 
   VariableUnknown::VariableUnknown(
     BackTraces traces,
     const EnvKey& name) :
-    RuntimeException(traces,
+    RuntimeException(std::move(traces),
       "Undefined variable.")
   {}
 
   ModuleAlreadyKnown::ModuleAlreadyKnown(
     BackTraces traces,
-    sass::string name) :
-    RuntimeException(traces,
+    const sass::string& name) :
+    RuntimeException(std::move(traces),
       "There's already a module with"
       " namespace \"" + name + "\".")
 	{}
 
   TardyAtRule::TardyAtRule(
     BackTraces traces,
-    sass::string name) :
-    RuntimeException(traces,
+    const sass::string& name) :
+    RuntimeException(std::move(traces),
       name + " rules must be written"
       " before any other rules.")
   {}
 
   InvalidSassIdentifier::InvalidSassIdentifier(
     BackTraces traces,
-    sass::string name) :
-    RuntimeException(traces,
+    const sass::string& name) :
+    RuntimeException(std::move(traces),
       "Invalid Sass identifier"
       " \"" + name + "\"")
   {}
 
   UnknownImport::UnknownImport(
     BackTraces traces) :
-    RuntimeException(traces,
+    RuntimeException(std::move(traces),
       "Can't find stylesheet to import.")
   {}
 
   AmbiguousImports::AmbiguousImports(BackTraces traces,
     sass::vector<ResolvedImport> imports) :
-    RuntimeException(traces,
+    RuntimeException(std::move(traces),
       "It's not clear which file to import.")
     {
       msg += " Found:\n";
@@ -451,8 +453,8 @@ namespace Sass {
 
   
   IncompatibleCalcValue::IncompatibleCalcValue(
-    BackTraces traces, const AstNode& value, SourceSpan pstate) :
-    RuntimeException(traces, "Number " + value.toString()
+    BackTraces traces, const AstNode& value, const SourceSpan& pstate) :
+    RuntimeException(std::move(traces), "Number " + value.toString()
       + " isn't compatible with CSS calculations.")
   {
     this->traces.push_back(pstate);
@@ -460,7 +462,7 @@ namespace Sass {
 
   DuplicateKeyArgument::DuplicateKeyArgument(
     BackTraces traces, const ValueFlatMap* superfluous) :
-    RuntimeException(traces, str_empty)
+    RuntimeException(std::move(traces), str_empty)
   {
     bool joiner = false;
     if (superfluous == nullptr)
@@ -483,51 +485,51 @@ namespace Sass {
   }
 
   OpNotCalcSafe::OpNotCalcSafe(BackTraces traces, const BinaryOpExpression* op) :
-    RuntimeException(traces, "\"+\" and \"-\" must be surrounded by whitespace in calculations.")
+    RuntimeException(std::move(traces), "\"+\" and \"-\" must be surrounded by whitespace in calculations.")
   {
     this->traces.push_back(op->pstate());
     this->traces.push_back(op->opstate());
   }
 
   OpNotCalcSafe::OpNotCalcSafe(BackTraces traces, const Expression* op) :
-    RuntimeException(traces, "\"+\" and \"-\" must be surrounded by whitespace in calculations.")
+    RuntimeException(std::move(traces), "\"+\" and \"-\" must be surrounded by whitespace in calculations.")
   {
     this->traces.push_back(op->pstate());
   }
 
   MissingMathOp::MissingMathOp(BackTraces traces, const Expression* op) :
-    RuntimeException(traces, "Missing math operator.")
+    RuntimeException(std::move(traces), "Missing math operator.")
   {
     this->traces.push_back(op->pstate());
   }
 
   MissingMathOp::MissingMathOp(BackTraces traces, const Expression* lhs, const Expression* rhs) :
-    RuntimeException(traces, "Missing math operator.")
+    RuntimeException(std::move(traces), "Missing math operator.")
   {
     this->traces.push_back(SourceSpan::delta(lhs->pstate(), rhs->pstate()));
   }
 
-  InvalidDefaultNamespace::InvalidDefaultNamespace(BackTraces traces, sass::string name) :
-    RuntimeException(traces, str_empty)
+  InvalidDefaultNamespace::InvalidDefaultNamespace(BackTraces traces, const sass::string& name) :
+    RuntimeException(std::move(traces), str_empty)
   {
     msg = "The default namespace \"" + name + "\" is not a valid Sass identifier.\n";
     msg += "\nRecommendation: add an \"as\" clause to define an explicit namespace.";
   }
 
   UndefinedOperation::UndefinedOperation(
-    BackTraces traces, SourceSpan pstate,
-    const Value* lhs, const Value* rhs, sass::string op)
+    BackTraces traces, const SourceSpan& pstate,
+    const Value* lhs, const Value* rhs, const sass::string& op)
     : Base("Undefined operation \"" + lhs->inspect()
       + " " + op + " " + rhs->inspect() + "\".",
-      traces, pstate)
+      std::move(traces), pstate)
   {
     this->traces.push_back(pstate);
   }
 
-  UndefinedOperation::UndefinedOperation(BackTraces traces, SourceSpan pstate, const Value* val, sass::string op, sass::string suffix)
+  UndefinedOperation::UndefinedOperation(BackTraces traces, const SourceSpan& pstate, const Value* val, const sass::string& op, const sass::string& suffix)
     : Base("Undefined operation \"" +
         op + val->inspect() + suffix + "\".",
-    traces, pstate)
+    std::move(traces), pstate)
     {
       this->traces.push_back(pstate);
   }
@@ -535,7 +537,7 @@ namespace Sass {
   MissingColorChannel::MissingColorChannel(BackTraces traces, const Color* color, const ColorChannel& channel)
     : SassScriptException("Because the CSS working group is still deciding on the best behavior, "
       "Sass doesn't currently support modifying missing channels (color: " +
-      color->toCss() + ").", traces, color->pstate(), channel.name)
+      color->toCss() + ").", std::move(traces), color->pstate(), channel.name)
   {
     // this->traces.push_back(color->pstate());
   }
@@ -553,7 +555,7 @@ namespace Sass {
   TooManyColorChannels::TooManyColorChannels(
     BackTraces traces, const ColorSpace& space,
     const Value& input, size_t size, const sass::string& name)
-    : SassScriptException(traces, name,
+    : SassScriptException(std::move(traces), name,
       formatTooManyColorChannels(space, input, size))
   {}
 
@@ -567,13 +569,13 @@ namespace Sass {
 
   TooManyColorSlashes::TooManyColorSlashes(BackTraces traces,
     const Value& input, const sass::string& name)
-    : SassScriptException(traces, name,
+    : SassScriptException(std::move(traces), name,
       formatTooManyColorSlashes(input))
   { }
 
   UnknownColorSpace::UnknownColorSpace(
     BackTraces traces, const String& value, const sass::string& name)
-    : SassScriptException(traces, name, "Unknown color space \"" + value.toString() + "\".")
+    : SassScriptException(std::move(traces), name, "Unknown color space \"" + value.toString() + "\".")
   {
     this->traces.push_back(value.pstate());
   }

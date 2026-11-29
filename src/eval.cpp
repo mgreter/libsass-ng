@@ -643,7 +643,7 @@ namespace Sass {
       if (separator == SASS_UNDEF) separator = SASS_COMMA;
       restargs = SASS_MEMORY_NEW(ArgumentList,
         prototype->pstate(), separator,
-        std::move(superflous), std::move(named));
+        std::move(superflous), named);
       positional.emplace_back(restargs);
     }
 
@@ -3357,7 +3357,7 @@ namespace Sass {
           #endif
 
           // Make this an error once deprecation is over
-          for (SimpleSelectorObj simple : compound->elements()) {
+          for (const SimpleSelectorObj& simple : compound->elements()) {
             _extensionStore->addExtension(readStyleRule->selector(), simple, mediaQueries, e, e->is_optional());
           }
 

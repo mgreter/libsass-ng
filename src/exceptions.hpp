@@ -11,6 +11,7 @@
 #include <string>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 #include "logger.hpp"
 #include "units.hpp"
 #include "file.hpp"
@@ -50,8 +51,8 @@ namespace Sass {
       public:
         StackTraces traces;
       public:
-        Base(sass::string msg, BackTraces traces);
-        Base(sass::string msg, BackTraces traces, SourceSpan pstate);
+        Base(const sass::string& msg, BackTraces traces);
+        Base(sass::string msg, BackTraces traces, const SourceSpan& pstate);
         const char* what() const throw() override { return msg.c_str(); }
         // virtual ~Base() noexcept {};
     };
@@ -74,7 +75,7 @@ namespace Sass {
     public:
       ModuleUnknown(
         BackTraces traces,
-        sass::string name);
+        const sass::string& name);
     };
 
     class VariableUnknown : public RuntimeException
@@ -90,7 +91,7 @@ namespace Sass {
     public:
       ModuleAlreadyKnown(
         BackTraces traces,
-        sass::string name);
+        const sass::string& name);
     };
 
     class TardyAtRule : public RuntimeException
@@ -98,7 +99,7 @@ namespace Sass {
     public:
       TardyAtRule(
         BackTraces traces,
-        sass::string name);
+        const sass::string& name);
     };
 
     class InvalidSassIdentifier : public RuntimeException
@@ -106,7 +107,7 @@ namespace Sass {
     public:
       InvalidSassIdentifier(
         BackTraces traces,
-        sass::string name);
+        const sass::string& name);
     };
 
     class InvalidDefaultNamespace : public RuntimeException
@@ -114,7 +115,7 @@ namespace Sass {
     public:
       InvalidDefaultNamespace(
         BackTraces traces,
-        sass::string name);
+        const sass::string& name);
     };
 
     class UnknownImport : public RuntimeException
@@ -151,7 +152,7 @@ namespace Sass {
       IncompatibleCalcValue(
         BackTraces traces,
         const AstNode& lhs,
-        SourceSpan pstate);
+        const SourceSpan& pstate);
     };
 
 
@@ -161,9 +162,9 @@ namespace Sass {
       DeprecatedColorAdjustFn(
         Logger& logger,
         const ValueVector& arguments,
-        sass::string name,
-        sass::string prefix,
-        sass::string secondarg = Strings::amount);
+        const sass::string& name,
+        const sass::string& prefix,
+        const sass::string& secondarg = Strings::amount);
     };
 
     class InvalidParent : public Base {
@@ -189,18 +190,18 @@ namespace Sass {
 
       SassScriptException(
         BackTraces traces,
-        sass::string name,
-        sass::string msg);
+        const sass::string& name,
+        const sass::string& msg);
 
       SassScriptException(
         BackTraces traces,
-        SourceSpan pstate,
-        sass::string msg,
-        sass::string name = "");
+        const SourceSpan& pstate,
+        const sass::string& msg,
+        const sass::string& name = "");
 
-      SassScriptException(sass::string msg,
-        BackTraces traces, SourceSpan pstate,
-        sass::string name = "");
+      SassScriptException(const sass::string& msg,
+        BackTraces traces, const SourceSpan& pstate,
+        const sass::string& name = "");
     };
 
     class UnitMissing : public SassScriptException
@@ -219,7 +220,7 @@ namespace Sass {
 
     class CustomImportNotFound : public RuntimeException {
     public:
-      CustomImportNotFound(BackTraces traces, sass::string file);
+      CustomImportNotFound(BackTraces traces, const sass::string& file);
     };
 
     class UnknownColorSpace : public SassScriptException {
@@ -229,12 +230,12 @@ namespace Sass {
 
     class CustomImportAmbigous : public RuntimeException {
     public:
-      CustomImportAmbigous(BackTraces traces, sass::string file);
+      CustomImportAmbigous(BackTraces traces, const sass::string& file);
     };
 
     class CustomImportLoadError : public RuntimeException {
     public:
-      CustomImportLoadError(BackTraces traces, sass::string file);
+      CustomImportLoadError(BackTraces traces, const sass::string& file);
     };
 
     class RecursionLimitError : public Base {
@@ -337,7 +338,7 @@ namespace Sass {
 
     class MixedParamGroups : public RuntimeException {
     public:
-      MixedParamGroups(BackTraces traces, const sass::string& first, const StringVector seconds);
+      MixedParamGroups(BackTraces traces, const sass::string& first, const StringVector& seconds);
     };
     
 
@@ -345,17 +346,17 @@ namespace Sass {
     public:
       UndefinedOperation(
         BackTraces traces,
-        SourceSpan pstate,
+        const SourceSpan& pstate,
         const Value* lhs,
         const Value* rhs,
-        sass::string op);
+        const sass::string& op);
     public:
       UndefinedOperation(
         BackTraces traces,
-        SourceSpan pstate,
+        const SourceSpan& pstate,
         const Value* val,
-        sass::string op,
-        sass::string suffix = "");
+        const sass::string& op,
+        const sass::string& suffix = "");
     };
 
 
@@ -378,7 +379,7 @@ namespace Sass {
         sass::string msg;
       public:
         OperationError(sass::string msg = sass::string("Undefined operation"))
-        : std::runtime_error(msg.c_str()), msg(msg)
+        : std::runtime_error(msg.c_str()), msg(std::move(msg))
         {};
       public:
         const char* what() const throw() override { return msg.c_str(); }
