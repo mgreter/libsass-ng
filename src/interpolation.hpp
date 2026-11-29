@@ -184,7 +184,7 @@ namespace Sass {
       return text.buffer;
     }
 
-    bool trailingStringEndsWith(const sass::string& cmp)
+    bool trailingStringEndsWith(const sass::string& cmp) const
     {
       sass::string tail(text.buffer);
       // ToDo: trim shouldn't affect srcmap?

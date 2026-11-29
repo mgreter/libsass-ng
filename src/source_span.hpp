@@ -64,7 +64,7 @@ namespace Sass {
     sass::string str;
     SourceSpan pstate;
     operator sass::string&() { return str; }
-    operator const sass::string& () { return str; }
+    operator const sass::string& () const { return str; }
     operator SourceSpan&() { return pstate; }
   };
 
