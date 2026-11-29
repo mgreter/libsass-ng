@@ -261,10 +261,9 @@ namespace Sass {
     // Non-namespaced entities are either directly declared in the root
     // stylesheet or via forwarded module entities into star "*" namespace.
     EnvRef findVarIdx(const EnvKey& name) const;
-    // With [localOnly], members of global modules are skipped
-    // (e.g. to find the slot of a function or mixin declaration).
-    EnvRef findFnIdx(const EnvKey& name, bool localOnly = false) const;
-    EnvRef findMixIdx(const EnvKey& name, bool localOnly = false) const;
+    // [localOnly] skips global modules; [initializedOnly] skips empty slots.
+    EnvRef findFnIdx(const EnvKey& name, bool localOnly = false, bool initializedOnly = false) const;
+    EnvRef findMixIdx(const EnvKey& name, bool localOnly = false, bool initializedOnly = false) const;
 
     bool hasNameSpace(const sass::string& ns) const;
 
@@ -429,11 +428,13 @@ namespace Sass {
 
     EnvRef findFnIdx(
       const EnvKey& name,
-      const sass::string& ns = Strings::empty) const;
+      const sass::string& ns = Strings::empty,
+      bool initializedOnly = false) const;
 
     EnvRef findMixIdx(
       const EnvKey& name,
-      const sass::string& ns = Strings::empty) const;
+      const sass::string& ns = Strings::empty,
+      bool initializedOnly = false) const;
 
     EnvRef findVarIdx(
       const EnvKey& name,

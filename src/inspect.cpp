@@ -46,6 +46,53 @@ namespace Sass {
     return sizeof(buf);
   }
 
+  static sass::string formatInspectionNumber(double nr)
+  {
+    if (nr == 0.0 && std::signbit(nr)) return "-0";
+    // Dart's 64-bit double-to-int conversion saturates at the upper bound.
+    if (nr == 9223372036854775808.0) return "9223372036854775807";
+    if (std::fabs(nr) <= 9223372036854775808.0) {
+      double rounded = sass::round(nr);
+      if (fuzzyEqualsNumber(nr, rounded)) {
+        char integer[64];
+        snprintf(integer, sizeof(integer), "%.0f", rounded);
+        return sass::string(integer);
+      }
+    }
+
+    char buf[64];
+    for (int digits = 0; digits < 17; digits++) {
+      snprintf(buf, sizeof(buf), "%.*e", digits, nr);
+      if (strtod(buf, nullptr) == nr) break;
+    }
+    sass::string significant;
+    const char* chr = buf;
+    bool negative = *chr == '-';
+    if (negative) ++chr;
+    for (; *chr && *chr != 'e' && *chr != 'E'; ++chr) {
+      if (*chr >= '0' && *chr <= '9') significant += *chr;
+    }
+    int exponent = *chr ? atoi(chr + 1) : 0;
+    int point = exponent + 1;
+    sass::string result = negative ? "-" : "";
+    if (point <= 0) {
+      result += "0.";
+      result.append(static_cast<size_t>(-point), '0');
+      result += significant;
+    }
+    else if (static_cast<size_t>(point) >= significant.size()) {
+      result += significant;
+      result.append(static_cast<size_t>(point) - significant.size(), '0');
+      if (std::fabs(nr) < 1e21) result += ".0";
+    }
+    else {
+      result += significant.substr(0, point);
+      result += '.';
+      result += significant.substr(point);
+    }
+    return result;
+  }
+
   // Whether dart-sass omits the zero before the decimal point of a number
   // between -1 and 1 in compressed mode. Its `_writeNumber` writes numbers
   // that are shorter than precision + 2 directly, only stripping a leading
@@ -972,6 +1019,7 @@ namespace Sass {
 
       if (list->get(i) == nullptr) continue;
       if (!inspect && list->get(i)->isInvisible()) continue;
+      bool firstInList = first;
       if (first) {
         // The opening parenthesis of a pseudo selector
         // already follows the indented outer selector.
@@ -982,7 +1030,7 @@ namespace Sass {
         append_comma_separator();
       }
       first = false;
-      if (list->get(i)->hasPreLineFeed()) {
+      if ((!in_pseudo_selector || !firstInList) && list->get(i)->hasPreLineFeed()) {
         append_optional_linefeed();
         if (output_style() != SASS_STYLE_COMPACT)
           append_indentation();
@@ -1743,7 +1791,8 @@ namespace Sass {
         nr->accept(this);
       }
       else {
-        append_string(PrintNumber(nr->value(), outopt));
+        append_string(inspect ? formatInspectionNumber(nr->value())
+                              : PrintNumber(nr->value(), outopt));
         if (!nr->numerators.empty()) append_string(nr->numerators[0]);
         _writeCalcUnits(nr, nr->numerators.empty() ? 0 : 1);
       }
@@ -1979,7 +2028,8 @@ namespace Sass {
       append_string(")");
       return;
     }
-    sass::string res = PrintNumber(value->value(), outopt);
+    sass::string res = inspect ? formatInspectionNumber(value->value())
+                               : PrintNumber(value->value(), outopt);
     if (value->isValidCssUnit() && value->numerators.size() == 1 &&
       isUnitAmbiguousWithExponent(value->numerators[0])) {
       // Like dart-sass, escape a unit that could be parsed as an exponent

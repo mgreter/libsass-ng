@@ -4,8 +4,6 @@
 #include "units.hpp"
 
 #include "memory.hpp"
-#include "flat_map.hpp"
-#include "comparators.hpp"
 #include "string_utils.hpp"
 
 #include <set>
@@ -331,53 +329,21 @@ namespace Sass {
   {
 
     stringified.clear();
-    size_t iL = numerators.size();
-    size_t nL = denominators.size();
-
-    // have less than two units?
-    if (iL + nL < 2) return 1;
-
-    // first make sure same units cancel each other out
-    // it seems that a map table will fit nicely to do this
-    // we basically construct exponents for each unit
-    // has the advantage that they will be presorted
-    // ToDo: use fast map implementation?
-    FlatMap<sass::string, int, 4, StringEquality,
-      Sass::Allocator<std::pair<sass::string, int>>> exponents;
-
-    // initialize by summing up occurrences in unit vectors
-    // this will already cancel out equivalent units (e.q. px/px)
-    for (size_t i = 0; i < iL; i ++) exponents[numerators[i]] += 1;
-    for (size_t n = 0; n < nL; n ++) exponents[denominators[n]] -= 1;
-
-    // the final conversion factor
     double factor = 1;
-
-    // convert between compatible units
-    for (size_t i = 0; i < iL; i++) {
-      for (size_t n = 0; n < nL; n++) {
-        sass::string &lhs = numerators[i], &rhs = denominators[n];
-        int &lhsexp = exponents[lhs], &rhsexp = exponents[rhs];
-        double f(reduce_units(lhs, rhs, lhsexp, rhsexp));
-        if (f == 0) continue;
-        factor /= f;
+    // Match each denominator against the first compatible numerator.
+    for (size_t n = 0; n < denominators.size();) {
+      bool canceled = false;
+      for (size_t i = 0; i < numerators.size(); i++) {
+        double conversion = conversion_factor(numerators[i], denominators[n]);
+        if (conversion == 0) continue;
+        factor *= conversion;
+        numerators.erase(numerators.begin() + i);
+        denominators.erase(denominators.begin() + n);
+        canceled = true;
+        break;
       }
+      if (!canceled) n++;
     }
-
-    // now we can build up the new unit arrays
-    numerators.clear();
-    denominators.clear();
-
-    // recreate sorted units vectors
-    for (auto& kv : exponents) {
-      int exponent = kv.second;
-      while (exponent > 0 && exponent --)
-        numerators.emplace_back(kv.first);
-      while (exponent < 0 && exponent ++)
-        denominators.emplace_back(kv.first);
-    }
-
-    // return for conversion
     return factor;
 
   }
