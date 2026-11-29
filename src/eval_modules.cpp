@@ -91,7 +91,16 @@ namespace Sass {
     Logger& logger,
     bool viaImport)
   {
-    mergeForwardMembers(module->mergedFwdVar, idxs->varIdxs, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
+    // A parsed local slot may remain empty when its assignment targets a
+    // variable from @use ... as *. Such a slot is not a module member.
+    VidxEnvKeyMap variables;
+    for (const auto& entry : idxs->varIdxs) {
+      if (!idxs->isInternal53 ||
+          idxs->root.getVariable(EnvRef(idxs, entry.second)) != nullptr) {
+        variables.insert(entry);
+      }
+    }
+    mergeForwardMembers(module->mergedFwdVar, variables, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
     mergeForwardMembers(module->mergedFwdMix, idxs->mixIdxs, wconfig, wconfig->callFilters, "mixin named ", logger, viaImport);
     mergeForwardMembers(module->mergedFwdFn, idxs->fnIdxs, wconfig, wconfig->callFilters, "function named ", logger, viaImport);
     if (idxs->module) {
