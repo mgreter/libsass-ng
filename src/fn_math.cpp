@@ -132,7 +132,9 @@ namespace Sass {
         for (size_t i = 0; i < numbers.size(); i++) {
           auto& number = numbers[i];
           // Like dart-sass, name the list elements in errors
-          sass::string name("numbers[" + sass::string(std::to_string(i + 1).c_str()) + "]");
+          sass::sstream nameStream;
+          nameStream << "numbers[" << (i + 1) << "]";
+          sass::string name = nameStream.str();
           assertConvertible(compiler, number, name.c_str(), numbers[0], "numbers[1]");
           double factor = number->getUnitConversionFactor(numbers[0]);
           subtotal += sass::pow(number->value() * factor, 2.0);
