@@ -39,6 +39,9 @@ namespace Sass {
 
   void ImportedCssVisitor::visitCssComment(CssComment* css)
   {
+    if (eval.current == eval._stylesheet->compiled && eval.isStillInTopHeaders()) {
+      eval._endOfImports += 1;
+    }
     eval._addChild(css, SkipNone);
   }
 

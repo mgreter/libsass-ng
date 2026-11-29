@@ -1127,6 +1127,7 @@ namespace Sass {
       // ToDo: this seems suspicious, why this logic?
       if (hasPreLineFeed() && expl == nullptr) {
         front->hasPreLineFeed(true);
+        front->hasLineBreak(true);
       }
       // ToDo: remove once we know how to handle line feeds
       // ToDo: currently a mash-up between ruby and dart sass
@@ -1138,6 +1139,7 @@ namespace Sass {
       for (size_t i = 1; i < append.size(); i += 1) {
         if (append[i]->hasPreLineFeed()) {
           front->hasPreLineFeed(true);
+          front->hasLineBreak(true);
         }
         for (const auto& tail : append[i]->elements()) {
           // if (front->elements().size() > 0) {

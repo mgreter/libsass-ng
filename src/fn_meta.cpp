@@ -235,7 +235,6 @@ namespace Sass {
       {
         String* variable = arguments[0]->assertString(compiler, Sass::Strings::name);
         EnvKey name(variable->value());
-        EnvRef vidx = compiler.varRoot.findVarIdx(name, "");
 
         bool hasVar = false;
         auto parent = compiler.getCurrentModule();
@@ -249,9 +248,15 @@ namespace Sass {
           }
         }
         if (hasVar) return SASS_MEMORY_NEW(Boolean, pstate, true);
-        if (!vidx.isValid()) return SASS_MEMORY_NEW(Boolean, pstate, false);
-        auto& var = compiler.varRoot.getVariable(vidx);
-        return SASS_MEMORY_NEW(Boolean, pstate, !var.isNull());
+        sass::vector<EnvRef> vidxs;
+        compiler.varRoot.findVarIdxs(vidxs, name);
+        for (const EnvRef& vidx : vidxs) {
+          if (vidx.idxs && !vidx.idxs->isInternal53 && vidx.idxs->varOffset == NPOS) continue;
+          if (compiler.varRoot.getSlotValue(compiler.varRoot.getVariableSlot(vidx))) {
+            return SASS_MEMORY_NEW(Boolean, pstate, true);
+          }
+        }
+        return SASS_MEMORY_NEW(Boolean, pstate, false);
       }
 
       /*******************************************************************/
@@ -277,8 +282,9 @@ namespace Sass {
           }
         }
         if (hasFn) return SASS_MEMORY_NEW(Boolean, pstate, true);
-        EnvRef fidx = compiler.varRoot.findFnIdx(name, "");
-        return SASS_MEMORY_NEW(Boolean, pstate, fidx.isValid());
+        EnvRef fidx = compiler.varRoot.findFnIdx(name, "", true);
+        return SASS_MEMORY_NEW(Boolean, pstate,
+          fidx.isValid() && compiler.varRoot.getFunction(fidx) != nullptr);
       }
 
       /*******************************************************************/
@@ -306,8 +312,9 @@ namespace Sass {
         }
         if (hasFn) return SASS_MEMORY_NEW(Boolean, pstate, true);
 
-        auto midx = compiler.varRoot.findMixIdx(name, "");
-        return SASS_MEMORY_NEW(Boolean, pstate, midx.isValid());
+        auto midx = compiler.varRoot.findMixIdx(name, "", true);
+        return SASS_MEMORY_NEW(Boolean, pstate,
+          midx.isValid() && compiler.varRoot.getMixin(midx) != nullptr);
       }
 
 

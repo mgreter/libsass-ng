@@ -461,7 +461,7 @@ namespace Sass {
   // Will lookup from the last runtime stack scope.
   // We will move up the runtime stack until we either
   // find a defined function or run out of parent scopes.
-  EnvRef EnvRefs::findMixIdx(const EnvKey& named, bool localOnly) const
+  EnvRef EnvRefs::findMixIdx(const EnvKey& named, bool localOnly, bool initializedOnly) const
   {
     EnvKey name(named);
     for (const EnvRefs* current = this; current; current = current->nextScope())
@@ -501,7 +501,8 @@ namespace Sass {
       if (current->isImport) continue; // MIDSTREAM
       const auto& it = current->mixIdxs.find(name);
       if (it != current->mixIdxs.end()) {
-        return { current, it->second };
+        EnvRef midx(current, it->second);
+        if (!initializedOnly || root.getMixin(midx) != nullptr) return midx;
       }
       if (current->through != "") name =
         EnvKey(current->through + name.norm());
@@ -515,7 +516,7 @@ namespace Sass {
   // Will lookup from the last runtime stack scope.
   // We will move up the runtime stack until we either
   // find a defined function or run out of parent scopes.
-  EnvRef EnvRefs::findFnIdx(const EnvKey& named, bool localOnly) const
+  EnvRef EnvRefs::findFnIdx(const EnvKey& named, bool localOnly, bool initializedOnly) const
   {
     EnvKey name(named);
     for (const EnvRefs* current = this; current; current = current->nextScope())
@@ -555,7 +556,8 @@ namespace Sass {
       if (current->isImport) continue; // MIDSTREAM
       const auto& it = current->fnIdxs.find(name);
       if (it != current->fnIdxs.end()) {
-        return { current, it->second };
+        EnvRef fidx(current, it->second);
+        if (!initializedOnly || root.getFunction(fidx) != nullptr) return fidx;
       }
       if (current->through != "") name =
         EnvKey(current->through + name.norm());
@@ -845,19 +847,19 @@ namespace Sass {
 
   // Find a function reference for [name] within the current scope stack.
   // If [ns] is not empty, we will only look within loaded modules.
-  EnvRef EnvRoot::findFnIdx(const EnvKey& name, const sass::string& ns) const
+  EnvRef EnvRoot::findFnIdx(const EnvKey& name, const sass::string& ns, bool initializedOnly) const
   {
     if (compiler.envstack.empty()) return nullidx;
-    if (ns.empty()) return compiler.envstack.back()->findFnIdx(name);
+    if (ns.empty()) return compiler.envstack.back()->findFnIdx(name, false, initializedOnly);
     else return compiler.envstack.back()->findFnIdx(name, ns);
   }
 
   // Find a function reference for [name] within the current scope stack.
   // If [ns] is not empty, we will only look within loaded modules.
-  EnvRef EnvRoot::findMixIdx(const EnvKey& name, const sass::string& ns) const
+  EnvRef EnvRoot::findMixIdx(const EnvKey& name, const sass::string& ns, bool initializedOnly) const
   {
     if (compiler.envstack.empty()) return nullidx;
-    if (ns.empty()) return compiler.envstack.back()->findMixIdx(name);
+    if (ns.empty()) return compiler.envstack.back()->findMixIdx(name, false, initializedOnly);
     else return compiler.envstack.back()->findMixIdx(name, ns);
   }
 
