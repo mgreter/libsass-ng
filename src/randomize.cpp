@@ -87,7 +87,7 @@ namespace Sass {
 
   // Just a static wrapped around random device
   // Creates one true random number to seed us
-  uint32_t getHashSeed(uint32_t* preset)
+  uint32_t getHashSeed(const uint32_t* preset)
   {
     // Optionally use static seed
     #ifdef SassStaticHashSeed

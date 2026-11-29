@@ -24,7 +24,7 @@ namespace Sass {
 
   // Just a static wrapped around random device
   // Creates one true random number to seed us
-  uint32_t getHashSeed(uint32_t* preset = nullptr);
+  uint32_t getHashSeed(const uint32_t* preset = nullptr);
 
   // Create a random `int` between [low] and [high]
   int getRandomInt(int low = 0.0, int high = 1.0);
