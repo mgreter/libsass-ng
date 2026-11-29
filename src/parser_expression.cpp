@@ -9,7 +9,6 @@
 
 #include "character.hpp"
 #include "compiler.hpp"
-#include "utf8/checked.h"
 #include "ast_values.hpp"
 #include "ast_expressions.hpp"
 

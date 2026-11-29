@@ -6,13 +6,7 @@
 #include "logger.hpp"
 #include "fn_utils.hpp"
 #include "exceptions.hpp"
-#include "dart_helpers.hpp"
 #include "ast_nodes.hpp"
-#include "unicode.hpp"
-#include "cssize.hpp"
-#include "inspect.hpp"
-
-#include <algorithm>
 
 namespace Sass {
 

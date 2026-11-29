@@ -9,7 +9,7 @@
 #include "sel_invisible.hpp"
 #include "sel_useless.hpp"
 #include "sel_bogus.hpp"
-#include "cssize.hpp"
+#include "inspect.hpp"
 
 namespace Sass {
 

@@ -4,7 +4,6 @@
 #include "ast_expressions.hpp"
 #include "interpolation.hpp"
 
-#include <sstream>
 #include <utility>
 
 namespace Sass {

@@ -6,7 +6,6 @@
 #include "parser_sass.hpp"
 
 #include "character.hpp"
-#include "utf8/checked.h"
 #include "interpolation.hpp"
 #include "ast_imports.hpp"
 #include "compiler.hpp"
