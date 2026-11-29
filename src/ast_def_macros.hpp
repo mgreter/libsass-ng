@@ -4,6 +4,8 @@
 #include "thread_local.hpp"
 #include "memory_allocator.hpp"
 
+#include <utility>
+
 // Helper class to switch a flag
 // and revert once we go out of scope
 template <class T>
@@ -15,7 +17,7 @@ class LocalOption final {
     LocalOption(T& var, T current) :
       var(&var), orig(var)
     {
-      *(this->var) = current;
+      *(this->var) = std::move(current);
     }
     ~LocalOption() {
       *(this->var) = this->orig;
@@ -32,7 +34,7 @@ public:
   LocalStack(sass::vector<T>& cnt, T push) :
     cnt(cnt)
   {
-    cnt.emplace_back(push);
+    cnt.emplace_back(std::move(push));
   }
   ~LocalStack() {
     cnt.pop_back();

@@ -3,6 +3,8 @@
 /*****************************************************************************/
 #include "parser.hpp"
 
+#include <utility>
+
 #include "sources.hpp"
 #include "compiler.hpp"
 #include "charcode.hpp"
@@ -29,7 +31,7 @@ namespace Sass {
     compiler(compiler),
     wconfig(compiler.wconfig99),
     // hasWithConfig(compiler.hasWithConfig),
-    scanner(compiler, source),
+    scanner(compiler, std::move(source)),
     lastSilentComment()
   {}
 

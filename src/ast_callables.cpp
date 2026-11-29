@@ -3,6 +3,8 @@
 /*****************************************************************************/
 #include "ast_callables.hpp"
 
+#include <utility>
+
 #include "exceptions.hpp"
 #include "parser_scss.hpp"
 #include "compiler.hpp"
@@ -151,7 +153,7 @@ namespace Sass {
     UserDefinedCallable* content) :
     Callable(pstate),
     envkey_(envkey),
-    declaration_(declaration),
+    declaration_(std::move(declaration)),
     content_(content)
   {}
 
@@ -222,7 +224,7 @@ namespace Sass {
     bool is_keyword_argument) :
     AstNode(pstate),
     name_(name),
-    defval_(defval),
+    defval_(std::move(defval)),
     is_rest_argument_(is_rest_argument),
     is_keyword_argument_(is_keyword_argument)
   {}

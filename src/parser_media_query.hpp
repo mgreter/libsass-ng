@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <utility>
+
 #include "parser.hpp"
 
 namespace Sass {
@@ -23,7 +25,7 @@ namespace Sass {
     MediaQueryParser(
       Compiler& context,
       SourceDataObj source) :
-      Parser(context, source)
+      Parser(context, std::move(source))
     {}
 
     // Consume multiple media queries delimited by commas.

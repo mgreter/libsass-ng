@@ -1104,7 +1104,7 @@ namespace Sass {
       resolveParentSelectors2(
         SelectorList* parent,
         BackTraces& traces,
-        SelectorCombinatorVector prefixes,
+        const SelectorCombinatorVector& prefixes,
         const SelectorCombinatorVector& tails,
         bool implicit_parent = true);
 

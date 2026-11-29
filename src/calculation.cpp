@@ -480,7 +480,7 @@ namespace Sass {
       // Convert the whole input array to simplified items
       sass::vector<AstNodeObj> simplifieds(args.size());
       std::transform(args.begin(), args.end(),
-        simplifieds.begin(), [&](ValueObj value) {
+        simplifieds.begin(), [&](const ValueObj& value) {
           return value->simplify(logger);
         });
       // find min number now
@@ -527,7 +527,7 @@ namespace Sass {
       // Convert the whole input array to simplified items
       sass::vector<AstNodeObj> simplifieds(args.size());
       std::transform(args.begin(), args.end(),
-        simplifieds.begin(), [&](ValueObj value) {
+        simplifieds.begin(), [&](const ValueObj& value) {
           return value->simplify(logger);
         });
       // find max number now
@@ -577,7 +577,7 @@ namespace Sass {
       // Convert the whole input array to simplified items
       sass::vector<AstNodeObj> simplifieds(args.size());
       std::transform(args.begin(), args.end(),
-        simplifieds.begin(), [&](ValueObj value) {
+        simplifieds.begin(), [&](const ValueObj& value) {
           return value->simplify(logger);
         });
       // Verify early on that values are compatible
@@ -837,7 +837,7 @@ namespace Sass {
     {
       sass::vector<AstNodeObj> simplifieds(args.size());
       std::transform(args.begin(), args.end(),
-        simplifieds.begin(), [&](ValueObj value) {
+        simplifieds.begin(), [&](const ValueObj& value) {
           return value ? value->simplify(logger) : nullptr;
         });
       return SASS_MEMORY_NEW(Calculation, pstate,
@@ -852,7 +852,7 @@ namespace Sass {
     Value* calc_size(Logger& logger, const SourceSpan& pstate, const ValueVector& args)
     {
 
-      for (auto qwe : args) {
+      for (const auto& qwe : args) {
         if (qwe->isaString())
           return calc_size_2(logger, pstate, args);
       }

@@ -305,7 +305,7 @@ namespace Sass {
     // Parse and cache the stylesheet for [import]. Imports and modules are
     // parsed within different kinds of scopes, so a file that is loaded as
     // a module and also imported needs two stylesheets (cached separately).
-    Stylesheet* registerImport(ImportObj import, bool isImport = false);
+    Stylesheet* registerImport(const ImportObj& import, bool isImport = false);
 
     // Key for [sheets21] (imports are cached separately from modules,
     // and nested imports separately for each scope they are nested in)
@@ -322,7 +322,7 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     void loadBuiltInFunctions();
 
-    Stylesheet* parseRoot(ImportObj import);
+    Stylesheet* parseRoot(const ImportObj& import);
 
   private:
 
@@ -345,7 +345,7 @@ namespace Sass {
       void registerCustomFunction(struct SassFunction* function);
 
     // Invoke parser according to import format
-      StylesheetObj parseSource(ImportObj source);
+      StylesheetObj parseSource(const ImportObj& source);
 
 
   public:

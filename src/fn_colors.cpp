@@ -2847,7 +2847,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         if (!color->isLegacy()) {
           return nullptr;
         }
-        for(auto kv : *kwds)
+        for(const auto& kv : *kwds)
         {
           const sass::string& key = kv.first.norm();
           if (key == "red") return &ColorSpaces::rgb;
@@ -2864,7 +2864,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
       }
 
 
-      tl::optional<double> _adjustChannel(Color* color, ColorChannel channel, tl::optional<double> oldValue, Number* adjustmentArg)
+      tl::optional<double> _adjustChannel(Color* color, const ColorChannel& channel, tl::optional<double> oldValue, Number* adjustmentArg)
       {
         return 0;
       }

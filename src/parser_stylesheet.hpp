@@ -9,6 +9,7 @@
 #include "capi_sass.hpp"
 
 #include <set>
+#include <utility>
 #include "parser_base.hpp"
 #include "ast_statements.hpp"
 
@@ -75,7 +76,7 @@ namespace Sass {
       Compiler& context,
       SourceDataObj source) :
       BaseParser(
-        context, source),
+        context, std::move(source)),
       recursion(0),
       isUseAllowed(true),
       inMixin(false),

@@ -12,6 +12,7 @@
 #include "capi_sass.hpp"
 
 #include <queue>
+#include <utility>
 #include <vector>
 #include <string>
 #include <sstream>
@@ -58,7 +59,7 @@ const T* Cast(const AstNode* ptr) {
 };
 
 inline void debug_ast(AstNode* node, std::string ind = "");
-inline void debug_ref(RefCounted* node, std::string ind = "");
+inline void debug_ref(RefCounted* node, const std::string& ind = "");
 
 template <typename T>
 sass::string VecToString2(sass::vector<T> exts) {
@@ -78,7 +79,7 @@ inline sass::string ns_name(SelectorNS* s)
   else return s->ns() + "|" + s->name();
 }
 
-inline std::string debug_pstate(SourceSpan pstate) {
+inline std::string debug_pstate(const SourceSpan& pstate) {
   std::stringstream str;
   str << pstate.getLine() << ":";
   str << pstate.getColumn() << " - ";
@@ -91,7 +92,7 @@ inline std::string debug_pstate(SourceSpan pstate) {
 //   else return node->inspect();
 // }
 
-inline std::string debug_dude(sass::vector<sass::vector<int>> vec) {
+inline std::string debug_dude(const sass::vector<sass::vector<int>>& vec) {
   std::stringstream out;
   out << "{";
   bool joinOut = false;
@@ -116,7 +117,7 @@ inline std::string debug_vec(std::string& str) {
 }
 
 
-inline std::string debug_vec(EnvKey key) {
+inline std::string debug_vec(const EnvKey& key) {
   return key.norm().c_str();
 }
 
@@ -350,7 +351,7 @@ inline std::string debug_vec(ExtSmplSelSet* node) {
 }
 
 inline void debug_ast(const AstNode* node, std::string ind = "") {
-  debug_ast(const_cast<AstNode*>(node), ind);
+  debug_ast(const_cast<AstNode*>(node), std::move(ind));
 }
 
 inline sass::string string_replace(sass::string str, const sass::string& oldStr, const sass::string& newStr)
@@ -421,28 +422,28 @@ inline std::string pstate_source_position(AstNode* node)
   return str.str();
 }
 
-inline void debug_block(ParentStatement* node, std::string ind)
+inline void debug_block(ParentStatement* node, const std::string& ind)
 {
   for (const auto& item : node->elements()) {
     debug_ast(item, ind);
   }
 }
 
-inline void debug_block(CssParentNode* node, std::string ind)
+inline void debug_block(CssParentNode* node, const std::string& ind)
 {
   for (const auto& item : node->elements()) {
     debug_ast(item, ind);
   }
 }
 
-inline void debug_block(Stylesheet* node, std::string ind)
+inline void debug_block(Stylesheet* node, const std::string& ind)
 {
   for (const auto& item : node->elements()) {
     debug_ast(item, ind);
   }
 }
 
-inline void debug_css_parent_node(CssParentNode* rule, std::string ind = "")
+inline void debug_css_parent_node(CssParentNode* rule, const std::string& ind = "")
 {
   std::cerr << ind << "CssParentNode " << rule;
   std::cerr << " (" << pstate_source_position(rule) << ")";
@@ -473,7 +474,7 @@ inline void debug_idxs(Env* env) {
 
 static bool embedding = false;
 
-inline void debug_ref(RefCounted* node, std::string ind)
+inline void debug_ref(RefCounted* node, const std::string& ind)
 {
 }
 

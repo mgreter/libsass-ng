@@ -1,5 +1,7 @@
 #include "ast_css.hpp"
 
+#include <utility>
+
 #include "ast_selectors.hpp"
 
 #include "css_invisible.hpp"
@@ -394,7 +396,7 @@ namespace Sass {
     CssParentNode(
       pstate, parent,
       std::move(children)),
-    condition_(condition)
+    condition_(std::move(condition))
   {}
 
   CssSupportsRule::CssSupportsRule(
@@ -598,12 +600,12 @@ namespace Sass {
     // Check if we should return other query
     if (this->matchesAllTypes() && !(otherMatchesAll && thisType.empty())) {
       return SASS_MEMORY_NEW(CssMediaQuery, pstate(),
-        otherType, otherModifier, std::move(features));
+        otherType, otherModifier, features);
     }
 
     // Return same query with concatenated features
     return SASS_MEMORY_NEW(CssMediaQuery, pstate(),
-      thisType, thisModifier, std::move(features));
+      thisType, thisModifier, features);
   }
   // EO merge
 

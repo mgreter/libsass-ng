@@ -5,6 +5,8 @@
 /*****************************************************************************/
 #include "parser_expression.hpp"
 
+#include <utility>
+
 #include "character.hpp"
 #include "compiler.hpp"
 #include "utf8/checked.h"
@@ -193,7 +195,7 @@ namespace Sass {
 		  spaceExpressions.emplace_back(singleExpression);
 		  allowSlash = true;
 	  }
-	  singleExpression = expression;
+	  singleExpression = std::move(expression);
 
   }
 

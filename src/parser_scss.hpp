@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <utility>
+
 #include "parser_stylesheet.hpp"
 
 namespace Sass {
@@ -23,7 +25,7 @@ namespace Sass {
       Compiler& context,
       SourceDataObj source) :
       StylesheetParser(
-        context, source)
+        context, std::move(source))
     {}
 
     /////////////////////////////////////////////////////////////////////////

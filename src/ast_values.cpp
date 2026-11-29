@@ -13,6 +13,7 @@
 #include "inspect.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace Sass {
 
@@ -415,7 +416,7 @@ namespace Sass {
     double value,
     Units units) :
     Value(pstate),
-    Units(units),
+    Units(std::move(units)),
     value_(value),
     lhsAsSlash_(),
     rhsAsSlash_()
@@ -1654,7 +1655,7 @@ namespace Sass {
     CallableObj callable,
     bool global) :
     Value(pstate),
-    callable_(callable),
+    callable_(std::move(callable)),
     global_(global)
   {}
 
