@@ -156,6 +156,9 @@ namespace Sass {
 
   class Number final : public Value, public Units, public CalcItem
   {
+  public:
+    using Units::operator==;
+
   private:
 
     ADD_CONSTREF(double, value);

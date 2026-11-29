@@ -742,7 +742,7 @@ namespace Sass {
   // EO expectIdentifier
   
   // Throws a parser error associated with [pstate].
-  void Parser::error(const sass::string& message, const SourceSpan& pstate)
+  [[noreturn]] void Parser::error(const sass::string& message, const SourceSpan& pstate)
   {
     // Like dart-sass `_adjustExceptionSpan`, an empty span for a missing
     // token at the current position is moved back to the first newline

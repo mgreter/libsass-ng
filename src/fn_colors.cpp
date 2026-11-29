@@ -2638,7 +2638,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
       {
 
         Color* color = arguments[0]->assertColor2(compiler, "color");
-        const ColorSpace& space = _spaceOrDefault(compiler, color, arguments[1], "space");
+        const ColorSpace& space = _spaceOrDefault(compiler, color, arguments[1], Strings::space);
 
         if (arguments[2] == nullptr || arguments[2]->isNull()) {
           throw Exception::SassScriptException(compiler, pstate,
@@ -2647,7 +2647,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
             "\n$method: local-minde", "method");
         }
 
-        const GamutMapMethod& method = GamutMapMethod::fromName(compiler, arguments[2], "method");
+        const GamutMapMethod& method = GamutMapMethod::fromName(compiler, arguments[2], Strings::method);
 
         ColorObj rv = color->toSpace(space, color->pstate());
         rv = rv->toGamut(method);
