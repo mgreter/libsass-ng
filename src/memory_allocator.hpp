@@ -21,6 +21,8 @@
 #include <iostream>
 #include <algorithm>
 #include <functional>
+#include <new>
+#include <utility>
 
 namespace Sass {
 
@@ -94,11 +96,18 @@ namespace Sass {
     type* address(type& obj) const { return &obj; }
     type const* address(type const& obj) const { return &obj; }
 
-    // Construct object
-    void construct(type* ptr, type const& ref) const
+    // Containers call this through allocator_traits for both insertion and
+    // relocation during growth. Forwarding preserves the caller's value
+    // category: lvalues are copied, rvalues are moved, and emplace operations
+    // can forward constructor arguments directly. A const-reference-only
+    // overload cannot construct move-only elements such as unique_ptr, so
+    // containers using this allocator would otherwise fail to compile or be
+    // forced to copy. Placement construction starts the object's lifetime in
+    // storage allocated by this allocator.
+    template <typename U, typename... Args>
+    void construct(U* ptr, Args&&... args) const
     {
-      // In-place copy construct
-      new(ptr) type(ref);
+      ::new(static_cast<void*>(ptr)) U(std::forward<Args>(args)...);
     }
 
     // Destroy object
