@@ -40,7 +40,7 @@ namespace Sass {
     // module keep a pointer to it as their parent config, and the parsed
     // module is cached and may be evaluated again (e.g. via `@import`),
     // so it must live as long as the evaluation (not on the stack).
-    sass::vector<WithConfig*> loadCssConfigs;
+    sass::vector<std::unique_ptr<WithConfig>> loadCssConfigs;
 
     // Value of the variable currently being assigned (or nullptr)
     Value* assignedValue() const;

@@ -665,9 +665,8 @@ namespace Sass {
       return nullptr;
     }
 
-    // Owned by the evaluator (see `loadCssConfigs`)
-    loadCssConfigs.emplace_back(new WithConfig(wconfig,
-      toWithConfig(withMap, pstate), hasWith));
+    loadCssConfigs.push_back(std::unique_ptr<WithConfig>(new WithConfig(wconfig,
+      toWithConfig(withMap, pstate), hasWith)));
     WithConfig& configs = *loadCssConfigs.back();
     // Only uses its own `$with` config
     configs.isolated = true;
