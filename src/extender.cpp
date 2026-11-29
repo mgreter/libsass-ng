@@ -1840,7 +1840,7 @@ namespace Sass {
 
   ComplexSelectors ExtensionStore::_trim(
     const ComplexSelectors& selectors,
-    std::function<bool(ComplexSelector* complex)> isOriginal) const
+    const std::function<bool(ComplexSelector* complex)>& isOriginal) const
   {
 
     // Avoid truly horrific quadratic behavior.

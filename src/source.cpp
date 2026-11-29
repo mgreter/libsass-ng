@@ -204,7 +204,7 @@ namespace Sass {
   // Create a synthetic interpolated source. The `data` is the
   // evaluated interpolation, while `around` is the original source
   // where the actual interpolation was given at `pstate` position.
-  SourceItpl::SourceItpl(SourceSpan pstate,
+  SourceItpl::SourceItpl(const SourceSpan& pstate,
     sass::string&& data) :
     SourceString(
       pstate.getImpPath(),
