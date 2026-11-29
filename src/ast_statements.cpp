@@ -57,18 +57,7 @@ namespace Sass {
     EnvKey key(name);
     WithConfig* withcfg = this;
     while (withcfg) {
-      // Check if we should apply any filtering first
-      if (withcfg->hasHideFilter) {
-        if (withcfg->varFilters.count(key.norm())) {
-          break;
-        }
-      }
-      if (withcfg->hasShowFilter) {
-        if (!withcfg->varFilters.count(key.norm())) {
-          break;
-        }
-      }
-      // Then try to find the named item
+      // This rule's own configuration applies even to hidden members.
       auto varcfg = withcfg->config.find(key);
       if (varcfg != withcfg->config.end()) {
         // Found an unguarded value
@@ -79,6 +68,9 @@ namespace Sass {
           }
         }
       }
+      // Filters limit configurations passed through from the parent.
+      if (withcfg->hasHideFilter && withcfg->varFilters.count(key.norm())) break;
+      if (withcfg->hasShowFilter && !withcfg->varFilters.count(key.norm())) break;
       // Should we apply some prefixes
       if (!withcfg->prefix.empty()) {
         sass::string prefix = withcfg->prefix;
@@ -94,23 +86,13 @@ namespace Sass {
     withcfg = this; key = name;
     WithConfigVar* guarded = nullptr;
     while (withcfg) {
-      // Check if we should apply any filtering first
-      if (withcfg->hasHideFilter) {
-        if (withcfg->varFilters.count(key.norm())) {
-          break;
-        }
-      }
-      if (withcfg->hasShowFilter) {
-        if (!withcfg->varFilters.count(key.norm())) {
-          break;
-        }
-      }
-      // Then try to find the named item
       auto varcfg = withcfg->config.find(key);
       if (varcfg != withcfg->config.end()) {
         env_map_unordered_itval(varcfg).wasAssigned = true;
         if (!guarded) guarded = &env_map_unordered_itval(varcfg);
       }
+      if (withcfg->hasHideFilter && withcfg->varFilters.count(key.norm())) break;
+      if (withcfg->hasShowFilter && !withcfg->varFilters.count(key.norm())) break;
       // Should we apply some prefixes
       if (!withcfg->prefix.empty()) {
         sass::string prefix = withcfg->prefix;

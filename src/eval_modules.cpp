@@ -70,6 +70,20 @@ namespace Sass {
     }
   }
 
+  template <typename T>
+  static void mergeForwardMembers(T& merged, const T& members,
+    ModRule* rule, const std::set<EnvKey>& filters,
+    const sass::string& errprefix, Logger& logger, bool viaImport)
+  {
+    if (rule->hasShowFilter || rule->hasHideFilter) {
+      exposeFiltered(merged, members, rule->prefix, filters, errprefix,
+        logger, rule->hasShowFilter, viaImport);
+    }
+    else {
+      exposeUnfiltered(merged, members, rule->prefix, errprefix, logger, viaImport);
+    }
+  }
+
   static void mergeForwards(
     EnvRefs* idxs,
     Module* module,
@@ -77,30 +91,13 @@ namespace Sass {
     Logger& logger,
     bool viaImport)
   {
-
-    // Only should happen if forward was found in root stylesheet
-    // Doesn't make much sense as there is nowhere to forward to
-    if (idxs->module != nullptr) {
-      // This is needed to support double forwarding (ToDo - need filter, order?)
-      for (auto& entry : idxs->module->mergedFwdVar) { module->mergedFwdVar.insert(entry); }
-      for (auto& entry : idxs->module->mergedFwdMix) { module->mergedFwdMix.insert(entry); }
-      for (auto& entry : idxs->module->mergedFwdFn) { module->mergedFwdFn.insert(entry); }
-    }
-
-    if (wconfig->hasShowFilter) {
-      exposeFiltered(module->mergedFwdVar, idxs->varIdxs, wconfig->prefix, wconfig->varFilters, "variable named $", logger, true, viaImport);
-      exposeFiltered(module->mergedFwdMix, idxs->mixIdxs, wconfig->prefix, wconfig->callFilters, "mixin named ", logger, true, viaImport);
-      exposeFiltered(module->mergedFwdFn, idxs->fnIdxs, wconfig->prefix, wconfig->callFilters, "function named ", logger, true, viaImport);
-    }
-    else if (wconfig->hasHideFilter) {
-      exposeFiltered(module->mergedFwdVar, idxs->varIdxs, wconfig->prefix, wconfig->varFilters, "variable named $", logger, false, viaImport);
-      exposeFiltered(module->mergedFwdMix, idxs->mixIdxs, wconfig->prefix, wconfig->callFilters, "mixin named ", logger, false, viaImport);
-      exposeFiltered(module->mergedFwdFn, idxs->fnIdxs, wconfig->prefix, wconfig->callFilters, "function named ", logger, false, viaImport);
-    }
-    else {
-      exposeUnfiltered(module->mergedFwdVar, idxs->varIdxs, wconfig->prefix, "variable named $", logger, viaImport);
-      exposeUnfiltered(module->mergedFwdMix, idxs->mixIdxs, wconfig->prefix, "mixin named ", logger, viaImport);
-      exposeUnfiltered(module->mergedFwdFn, idxs->fnIdxs, wconfig->prefix, "function named ", logger, viaImport);
+    mergeForwardMembers(module->mergedFwdVar, idxs->varIdxs, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
+    mergeForwardMembers(module->mergedFwdMix, idxs->mixIdxs, wconfig, wconfig->callFilters, "mixin named ", logger, viaImport);
+    mergeForwardMembers(module->mergedFwdFn, idxs->fnIdxs, wconfig, wconfig->callFilters, "function named ", logger, viaImport);
+    if (idxs->module) {
+      mergeForwardMembers(module->mergedFwdVar, idxs->module->mergedFwdVar, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
+      mergeForwardMembers(module->mergedFwdMix, idxs->module->mergedFwdMix, wconfig, wconfig->callFilters, "mixin named ", logger, viaImport);
+      mergeForwardMembers(module->mergedFwdFn, idxs->module->mergedFwdFn, wconfig, wconfig->callFilters, "function named ", logger, viaImport);
     }
   }
 
@@ -191,10 +188,10 @@ namespace Sass {
     while (cfg) {
       // Implicit configs of imports never cause this error
       if (!cfg->isForward && !cfg->hasConfig) return false;
-      if (cfg->hasHideFilter && cfg->varFilters.count(key.norm())) return false;
-      if (cfg->hasShowFilter && !cfg->varFilters.count(key.norm())) return false;
       auto it = cfg->config.find(key);
       if (it != cfg->config.end() && !it->second.wasAssigned) return true;
+      if (cfg->hasHideFilter && cfg->varFilters.count(key.norm())) return false;
+      if (cfg->hasShowFilter && !cfg->varFilters.count(key.norm())) return false;
       if (!cfg->isForward) return false;
       if (!cfg->prefix.empty()) key = EnvKey(cfg->prefix + key.orig());
       cfg = cfg->parent;
