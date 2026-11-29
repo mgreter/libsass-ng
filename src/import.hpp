@@ -27,7 +27,7 @@ namespace Sass {
       const sass::string& imp_path,
       const sass::string& ctx_path,
       bool considerImports) :
-      imp_path(File::make_canonical_path(imp_path)),
+      imp_path(File::normalize_import_path(imp_path)),
       ctx_path(File::make_canonical_path(ctx_path)),
       base_path(File::dir_name(ctx_path)),
       considerImports(considerImports)
