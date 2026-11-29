@@ -241,7 +241,8 @@ namespace Sass {
       while((pos = path.find("/./", pos)) != sass::string::npos) path.erase(pos, 2);
 
       // remove all leading and trailing self references
-      while(path.size() >= 2 && path[0] == '.' && path[1] == '/') path.erase(0, 2);
+      while(path.size() >= 2 && path[0] == '.' && path[1] == '/' &&
+        path.substr(0, 3) != "../") path.erase(0, 2);
       while((pos = path.length()) > 1 && path[pos - 2] == '/' && path[pos - 1] == '.') path.erase(pos - 2);
 
       size_t proto = 0;
@@ -268,6 +269,52 @@ namespace Sass {
 
     }
     // EO make_canonical_path
+
+    // Import URLs need lexical dot-segment normalization before file lookup:
+    // `foo/bar/../baz` should resolve to `foo/baz` even if `foo/bar` does not
+    // exist, because filesystem lookup of the unnormalized spelling would
+    // fail before reaching `..`. Keep leading parent segments so join_paths
+    // can resolve them against the importing directory. Absolute paths and
+    // URI URLs are left untouched because they have different semantics.
+    sass::string normalize_import_path(const sass::string& path)
+    {
+      sass::string canonical(make_canonical_path(path));
+      if (canonical.empty() || is_absolute_path(canonical) ||
+        canonical.find("://") != sass::string::npos)
+      {
+        return canonical;
+      }
+
+      const bool trailing_slash = canonical.back() == '/';
+      sass::vector<sass::string> segments;
+      size_t start = 0;
+      while (start <= canonical.size()) {
+        size_t end = canonical.find('/', start);
+        if (end == sass::string::npos) end = canonical.size();
+        sass::string segment(canonical.substr(start, end - start));
+
+        if (!segment.empty() && segment != ".") {
+          if (segment == ".." && !segments.empty() && segments.back() != "..") {
+            segments.pop_back();
+          }
+          else {
+            segments.emplace_back(std::move(segment));
+          }
+        }
+
+        if (end == canonical.size()) break;
+        start = end + 1;
+      }
+
+      sass::string normalized;
+      for (const sass::string& segment : segments) {
+        if (!normalized.empty()) normalized += '/';
+        normalized += segment;
+      }
+      if (normalized.empty()) normalized = ".";
+      if (trailing_slash && normalized.back() != '/') normalized += '/';
+      return normalized;
+    }
 
     // join two path segments cleanly together
     // but only if right side is not absolute yet

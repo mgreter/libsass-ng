@@ -56,6 +56,9 @@ namespace Sass {
     // no physical check on the file-system
     sass::string make_canonical_path (sass::string path);
 
+    // Normalize dot segments in a relative import URL.
+    sass::string normalize_import_path(const sass::string& path);
+
     // join two path segments cleanly together
     // but only if right side is not absolute yet
     sass::string join_paths(sass::string root, sass::string name);
