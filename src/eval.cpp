@@ -820,7 +820,7 @@ namespace Sass {
       if (Number* nr = result->isaNumber()) {
         result = withoutSlash4(nr);
       }
-      positional.emplace_back(result);
+      positional.emplace_back(std::move(result));
     }
 
     // Collect named args by evaluating input arguments

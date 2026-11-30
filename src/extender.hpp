@@ -257,8 +257,6 @@ namespace Sass {
     void addExtensions(
       sass::vector<ExtensionStoreObj>& extensionStores);
 
-    static Extension* PutOrMerge(ExtSelExtMapEntry& map, const ComplexSelectorObj& key, Extension* value, BackTraces& traces);
-
   private:
 
     /////////////////////////////////////////////////////////////////////////
