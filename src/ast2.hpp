@@ -339,7 +339,7 @@ namespace std {
   {
     size_t operator()(Sass::Expression_Obj s) const
     {
-      return s->hash();
+      return s ? s->hash() : 0;
     }
   };
   template<>
@@ -347,7 +347,7 @@ namespace std {
   {
     bool operator()( Sass::Expression_Obj lhs,  Sass::Expression_Obj rhs) const
     {
-      return lhs->hash() == rhs->hash();
+      return lhs.ptr() == rhs.ptr() || (lhs && rhs && *lhs == *rhs);
     }
   };
 }

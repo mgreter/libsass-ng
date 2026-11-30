@@ -5,6 +5,7 @@ CXXFLAGS := -I ../include/ -g -O1 -fno-omit-frame-pointer
 LIBSASS_CPPSTD ?= c++11
 CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
+LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
 test: test_shared_ptr test_util_string test_memory_allocator
 
@@ -34,6 +35,9 @@ test_offset: build/test_offset
 
 test_units: build/test_units
 	build/test_units
+
+test_hash_mutation: build/test_hash_mutation
+	build/test_hash_mutation
 
 build:
 	@mkdir build
@@ -65,7 +69,13 @@ build/test_offset: test_offset.cpp ../src/offset.cpp | build
 build/test_units: test_units.cpp ../src/units.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp -o build/test_units test_units.cpp ../src/units.cpp
 
+build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+../lib/libsass.a:
+	$(MAKE) -C .. static
+
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset clean
+.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation clean

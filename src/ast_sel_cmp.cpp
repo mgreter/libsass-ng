@@ -49,9 +49,11 @@ namespace Sass {
 
   size_t SelectorList::hash() const
   {
-    if (Selector::hash_ == 0) {
-      hash_start(Selector::hash_, typeid(this).hash_code());
-      hash_combine(Selector::hash_, Vectorized<ComplexSelector>::hash());
+    if (Selector::hash_ == 0 || Vectorized<ComplexSelector>::hash_ == 0) {
+      size_t hash = 0;
+      hash_start(hash, typeid(this).hash_code());
+      hash_combine(hash, Vectorized<ComplexSelector>::hash());
+      Selector::hash_ = hash;
     }
     return Selector::hash_;
   }
@@ -111,12 +113,14 @@ namespace Sass {
 
   size_t ComplexSelector::hash() const
   {
-    if (Selector::hash_ == 0) {
-      hash_start(Selector::hash_, typeid(this).hash_code());
+    if (Selector::hash_ == 0 || Vectorized<CplxSelComponent>::hash_ == 0) {
+      size_t hash = 0;
+      hash_start(hash, typeid(this).hash_code());
       for (const auto& combinator : leadingCombinators_) {
-        hash_combine(Selector::hash_, combinator->hash());
+        hash_combine(hash, combinator->hash());
       }
-      hash_combine(Selector::hash_, Vectorized<CplxSelComponent>::hash());
+      hash_combine(hash, Vectorized<CplxSelComponent>::hash());
+      Selector::hash_ = hash;
     }
     return Selector::hash_;
   }
@@ -150,9 +154,11 @@ namespace Sass {
 
   size_t CompoundSelector::hash() const
   {
-    if (Selector::hash_ == 0) {
-      hash_start(Selector::hash_, typeid(this).hash_code());
-      hash_combine(Selector::hash_, Vectorized<SimpleSelector>::hash());
+    if (Selector::hash_ == 0 || Vectorized<SimpleSelector>::hash_ == 0) {
+      size_t hash = 0;
+      hash_start(hash, typeid(this).hash_code());
+      hash_combine(hash, Vectorized<SimpleSelector>::hash());
+      Selector::hash_ = hash;
     }
     return Selector::hash_;
   }

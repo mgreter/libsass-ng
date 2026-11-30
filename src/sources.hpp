@@ -137,6 +137,11 @@ namespace Sass {
       char* srcmaps, // take ownership
       size_t srcidx = sass::string::npos);
 
+    SourceFile(const SourceFile&) = delete;
+    SourceFile& operator=(const SourceFile&) = delete;
+    SourceFile(SourceFile&&) = delete;
+    SourceFile& operator=(SourceFile&&) = delete;
+
     // Destructor
     ~SourceFile() final;
 

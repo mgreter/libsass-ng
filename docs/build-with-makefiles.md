@@ -68,3 +68,10 @@ make -C libsass -j5 sassc
 # $ gem install hrx minitest
 make -C libsass -j5 test_build
 ```
+
+### Run the native hash and ownership regression
+
+```bash
+make -C libsass static
+make -C libsass/test test_hash_mutation
+```

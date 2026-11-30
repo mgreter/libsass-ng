@@ -374,6 +374,11 @@ namespace Sass {
     // Value constructor
     EnvRoot(Compiler& compiler);
 
+    EnvRoot(const EnvRoot&) = delete;
+    EnvRoot& operator=(const EnvRoot&) = delete;
+    EnvRoot(EnvRoot&&) = delete;
+    EnvRoot& operator=(EnvRoot&&) = delete;
+
     // Destructor
     ~EnvRoot();
 

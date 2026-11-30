@@ -1,0 +1,161 @@
+#include "../src/ast_selectors.hpp"
+#include "../src/ast_values.hpp"
+#include "../src/environment.hpp"
+#include "../src/memory_pool.hpp"
+#include "../src/sources.hpp"
+
+#include <cstdlib>
+#include <iostream>
+#include <type_traits>
+#include <unordered_set>
+
+static_assert(!std::is_copy_constructible<Sass::SourceFile>::value, "SourceFile owns its buffers");
+static_assert(!std::is_copy_assignable<Sass::SourceFile>::value, "SourceFile owns its buffers");
+static_assert(!std::is_move_constructible<Sass::SourceFile>::value, "SourceFile owns its buffers");
+static_assert(!std::is_move_assignable<Sass::SourceFile>::value, "SourceFile owns its buffers");
+static_assert(!std::is_copy_constructible<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
+static_assert(!std::is_copy_assignable<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
+static_assert(!std::is_move_constructible<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
+static_assert(!std::is_move_assignable<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
+static_assert(!std::is_copy_constructible<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+static_assert(!std::is_copy_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+
+namespace {
+
+void require(bool condition, const char* message)
+{
+  if (!condition) {
+    std::cerr << message << '\n';
+    std::abort();
+  }
+}
+
+bool isFalse(const Sass::ValueObj& value)
+{
+  return value->isaBoolean() && !value->isaBoolean()->value();
+}
+
+}
+
+int main()
+{
+  using namespace Sass;
+  const SourceSpan span;
+  ValueObj f(new Boolean(span, false)), t(new Boolean(span, true));
+
+  Map map(span), expectedMap(span);
+  map.insertOrSet(f, f);
+  map.hash();
+  map.insertOrSet(t, t);
+  expectedMap.insertOrSet(f, f);
+  expectedMap.insertOrSet(t, t);
+  require(map == expectedMap && map.hash() == expectedMap.hash(), "map insertion hash");
+  map.erase(f);
+  Map erasedMap(span);
+  erasedMap.insertOrSet(t, t);
+  require(map == erasedMap && map.hash() == erasedMap.hash(), "map erasure hash");
+
+  auto& entries = map.elements();
+  map.hash();
+  entries[f] = t;
+  Map exposedMap(span);
+  exposedMap.insertOrSet(t, t);
+  exposedMap.insertOrSet(f, t);
+  require(map == exposedMap && map.hash() == exposedMap.hash(), "retained map reference hash");
+  Map iteratorSource(span);
+  iteratorSource.insertOrSet(f, t);
+  iteratorSource.insertOrSet(t, t);
+  auto it = iteratorSource.find(f);
+  iteratorSource.hash();
+  it.value() = f;
+  Map iteratorMap(span);
+  iteratorMap.insertOrSet(t, t);
+  iteratorMap.insertOrSet(f, f);
+  require(iteratorSource == iteratorMap && iteratorSource.hash() == iteratorMap.hash(), "retained map iterator hash");
+
+  List list(span), expectedList(span);
+  list.append(f);
+  list.append(t);
+  list.hash();
+  list.eraseIf(isFalse);
+  expectedList.append(t);
+  require(list == expectedList && list.hash() == expectedList.hash(), "list eraseIf hash");
+  auto position = list.end();
+  list.hash();
+  list.insert(position, f);
+  expectedList.append(f);
+  require(list == expectedList && list.hash() == expectedList.hash(), "list insert hash");
+  auto& values = list.elements();
+  list.hash();
+  values[0] = f;
+  List exposedList(span);
+  exposedList.append(f);
+  exposedList.append(f);
+  require(list == exposedList && list.hash() == exposedList.hash(), "retained list reference hash");
+
+  List metadata(span), expectedMetadata(span);
+  metadata.append(f);
+  metadata.hash();
+  metadata.separator(SASS_COMMA);
+  metadata.hash();
+  metadata.hasBrackets(true);
+  expectedMetadata.append(f);
+  expectedMetadata.separator(SASS_COMMA);
+  expectedMetadata.hasBrackets(true);
+  require(metadata == expectedMetadata && metadata.hash() == expectedMetadata.hash(), "list metadata hash");
+
+  List original(span);
+  original.append(t);
+  original.hash();
+  List copied(&original);
+  require(copied == original && copied.hash() == original.hash(), "copied list hash");
+  static_cast<Vectorized<Value>&>(metadata) = static_cast<const Vectorized<Value>&>(original);
+  List assigned(span, {t}, SASS_COMMA, true);
+  require(metadata == assigned && metadata.hash() == assigned.hash(), "assigned list hash");
+
+  Vectorized<Value> source;
+  source.append(t);
+  source.hash();
+  Vectorized<Value> moved(std::move(source));
+  const Vectorized<Value>& movedSource = source;
+  Vectorized<Value> expectedSource(movedSource.elements());
+  require(source.hash() == expectedSource.hash(), "moved-from vector hash");
+  Vectorized<Value> expectedMoved;
+  expectedMoved.append(t);
+  require(moved.hash() == expectedMoved.hash(), "moved vector hash");
+
+  SimpleSelectorObj a(new ClassSelector(span, "a")), b(new ClassSelector(span, "b"));
+  CompoundSelector compound(span), expectedCompound(span);
+  compound.append(a);
+  compound.hash();
+  compound.append(b);
+  expectedCompound.append(a);
+  expectedCompound.append(b);
+  require(compound.hash() == expectedCompound.hash() && compound == expectedCompound, "compound selector hash");
+
+  CplxSelComponentObj component(new CplxSelComponent(span, {}, new CompoundSelector(span)));
+  ComplexSelector complex(span), expectedComplex(span);
+  complex.hash();
+  complex.append(component);
+  expectedComplex.append(component);
+  require(complex.hash() == expectedComplex.hash() && complex == expectedComplex, "complex selector hash");
+
+  ComplexSelectorObj child(new ComplexSelector(span));
+  SelectorList selectors(span), expectedSelectors(span);
+  selectors.hash();
+  selectors.append(child);
+  expectedSelectors.append(child);
+  require(selectors.hash() == expectedSelectors.hash() && selectors == expectedSelectors, "selector list hash");
+
+  ValueObj mapKey(new Map(span)), expectedKey(new Map(&iteratorMap));
+  Map* keyMap = mapKey->isaMap();
+  keyMap->insertOrSet(f, f);
+  keyMap->hash();
+  keyMap->insertOrSet(t, t);
+  std::unordered_set<ValueObj, ObjHash, ObjEquality> keys;
+  keys.insert(mapKey);
+  require(keys.count(expectedKey) == 1, "equal map key lookup");
+  return 0;
+}
