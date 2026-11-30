@@ -167,6 +167,9 @@ namespace Sass {
     ADD_CONSTREF(NumberObj, lhsAsSlash);
     ADD_CONSTREF(NumberObj, rhsAsSlash);
 
+    // Copy an operand directly with the operation result's source span.
+    Number(const Number* ptr, const SourceSpan& pstate);
+
   public:
 
     SassSeparator separator() const final {
