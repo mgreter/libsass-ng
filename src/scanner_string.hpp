@@ -61,7 +61,7 @@ namespace Sass {
     bool isOnNewline() const;
 
     // Whether the scanner has completely consumed [string].
-    bool isDone() const;
+    bool isDone() const { return position >= endpos; }
 
     // Called whenever a character is consumed.
     // Used to update scanner line/column position.
@@ -72,13 +72,24 @@ namespace Sass {
     // Consumes a single character and returns its character
     // code. This throws a [FormatException] if the string has
     // been fully consumed. It doesn't affect [lastMatch].
-    uint8_t readChar();
+    uint8_t readChar()
+    {
+      if (isDone()) fail("more input");
+      uint8_t ascii = *position;
+      consumedChar(ascii, position + 1 < endpos ? position[1] : 0);
+      position += 1;
+      return ascii;
+    }
 
     // Returns the character code of the character [offset] away
     // from [position]. [offset] defaults to zero, and may be negative
     // to inspect already-consumed characters. This returns `null` if
     // [offset] points outside the string. It doesn't affect [lastMatch].
-    uint8_t peekChar() const;
+    uint8_t peekChar() const
+    {
+      if (position < startpos || position >= endpos) return 0;
+      return *position;
+    }
     bool peekChar(uint8_t& chr) const;
     // Slightly more expensive code path
     uint8_t peekChar(size_t offset) const;

@@ -87,7 +87,16 @@ namespace Sass {
     // Consumes whitespace, but not comments.
     virtual void scanWhitespaceWithoutComments(bool consumeNewlines = false)
     {
-      while (!scanner.isDone() && Character::isWhitespace(scanner.peekChar())) {
+      while (!scanner.isDone()) {
+        const char* start = scanner.position;
+        const char* end = start;
+        while (end < scanner.endpos &&
+          (*end == Charcode::$space || *end == Charcode::$tab)) {
+          ++end;
+        }
+        scanner.position = end;
+        scanner.offset.column += static_cast<uint32_t>(end - start);
+        if (scanner.isDone() || !Character::isWhitespace(scanner.peekChar())) break;
         scanner.readChar();
       }
     }
