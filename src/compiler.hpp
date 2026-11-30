@@ -152,10 +152,10 @@ namespace Sass {
     // ToDo: used by C-API, not including @use etc.
     sass::vector<SourceDataObj> included_sources;
 
-    // Additional C-API stuff for interaction
+    // Additional C-API stuff for interaction. The compiler takes over
+    // ownership of the registered importers and releases them on destruction.
     sass::vector<struct SassImporter*> cHeaders;
     sass::vector<struct SassImporter*> cImporters;
-    sass::vector<struct SassFunction*> cFunctions;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -163,6 +163,10 @@ namespace Sass {
   public:
 
     virtual ~Compiler();
+
+    // Owns raw importer pointers, copying would release them twice
+    Compiler(const Compiler&) = delete;
+    Compiler& operator=(const Compiler&) = delete;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -173,7 +177,6 @@ namespace Sass {
 
     void addCustomHeader(struct SassImporter* header);
     void addCustomImporter(struct SassImporter* importer);
-    void addCustomFunction(struct SassFunction* function);
 
     /////////////////////////////////////////////////////////////////////////
     // Some simple delegations to variable root for runtime queries

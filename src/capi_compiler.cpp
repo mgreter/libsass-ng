@@ -500,6 +500,10 @@ extern "C" {
   // Note: since we need to parse the function signature this may throw an error!
   void ADDCALL sass_compiler_add_custom_function(struct SassCompiler* compiler, struct SassFunction* function)
   {
+    if (function == nullptr) return;
+    // The signature, lambda and cookie are copied on registration, so
+    // the compiler takes over the function and releases it right away
+    std::unique_ptr<SassFunction> owned(function);
     // Wrap to correctly trap errors and to fill the error object if needed
     sass_wrap_exception(Compiler::unwrap(compiler), _sass_compiler_add_custom_function, function);
   }
