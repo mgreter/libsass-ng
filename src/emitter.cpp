@@ -110,7 +110,7 @@ namespace Sass {
   }
 
   // flush scheduled space/linefeed
-  void Emitter::flush_schedules(void)
+  void Emitter::flush_schedules_impl(void)
   {
     // check the schedule
     if (scheduled_linefeed) {

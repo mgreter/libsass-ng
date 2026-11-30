@@ -66,7 +66,10 @@ namespace Sass {
       // add outstanding linefeed
       void finalize(bool final = true);
       // flush scheduled space/linefeed
-      void flush_schedules(void);
+      void flush_schedules(void) {
+        if (scheduled_space || scheduled_linefeed || scheduled_delimiter)
+          flush_schedules_impl();
+      }
       // prepend some text or token to the buffer
       void prepend_string(const sass::string& text);
       void prepend_output(const OutputBuffer& out);
@@ -101,6 +104,9 @@ namespace Sass {
 
       bool isInspect() const;
       bool isRelativeColor(const Color* color) const;
+
+    private:
+      void flush_schedules_impl(void);
 
   };
 
