@@ -401,7 +401,7 @@ namespace Sass {
 
       default:
         afterNewline = false;
-        if (!_tryPrivateUseCharacter(text.begin(), text.end(), i)) {
+        if (chr < 0x80 || !_tryPrivateUseCharacter(text.begin(), text.end(), i)) {
           append_char(chr);
         }
         break;
@@ -490,7 +490,7 @@ namespace Sass {
         append_char($backslash);
         break;
       default:
-        if (!_tryPrivateUseCharacter(text.begin(), text.end(), i)) {
+        if (chr < 0x80 || !_tryPrivateUseCharacter(text.begin(), text.end(), i)) {
           append_char(chr);
         }
         break;
