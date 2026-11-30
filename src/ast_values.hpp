@@ -579,7 +579,7 @@ namespace Sass {
   private:
 
     SassSeparator separator_;
-    ADD_CONSTREF(bool, hasBrackets);
+    bool hasBrackets_;
 
   public:
 
@@ -606,6 +606,13 @@ namespace Sass {
     // Set the list separator
     void separator(SassSeparator separator) {
       separator_ = separator;
+      Vectorized<Value>::hash_ = 0;
+    }
+
+    const bool& hasBrackets() const { return hasBrackets_; }
+    void hasBrackets(bool brackets) {
+      hasBrackets_ = brackets;
+      Vectorized<Value>::hash_ = 0;
     }
 
     ValueVector asList() final;

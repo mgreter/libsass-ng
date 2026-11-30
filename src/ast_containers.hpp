@@ -171,6 +171,8 @@ namespace Sass {
     // any value that has already been added to a set or map.
     // Must create a copy if you need to alter such an object.
     mutable size_t hash_ = 0;
+    // Mutable references and iterators may outlive a call to hash().
+    bool hashCacheable_ = true;
 
   public:
 
@@ -207,11 +209,13 @@ namespace Sass {
     }
 
     // Move constructor from other base Vectorized
-    Vectorized(Vectorized<T>&& vec, bool childless = false)
+    Vectorized(Vectorized<V>&& vec, bool childless = false)
     {
       if (!childless) {
         hash_ = vec.hash_;
+        hashCacheable_ = vec.hashCacheable_;
         elements_ = std::move(vec.elements_);
+        vec.hash_ = 0;
       }
     }
 
@@ -226,7 +230,7 @@ namespace Sass {
     // Copy constructor from other base Vectorized
     Vectorized<V>& operator=(const Vectorized<V>& other)
     {
-      this->hash_ = other.hash_;
+      this->hash_ = 0;
       this->elements_ = other.elements_;
       return *this;
     }
@@ -242,8 +246,10 @@ namespace Sass {
     // Move constructor from other base Vectorized
     Vectorized<V>& operator=(Vectorized<V>&& other) noexcept
     {
-      this->hash_ = other.hash_;
+      hashCacheable_ = hashCacheable_ && other.hashCacheable_;
+      this->hash_ = 0;
       this->elements_ = std::move(other.elements_);
+      other.hash_ = 0;
       return *this;
     }
 
@@ -304,10 +310,8 @@ namespace Sass {
     // operator const sass::vector<T>& () const { return elements_; }
 
     // Explicitly request all elements as a real sass::vector
-    // You are responsible to make a copy if needed
-    // Note: since this returns the real object, we can't
-    // Note: guarantee that the hash will not get out of sync
-    sass::vector<T>& elements() { hash_ = 0;  return elements_; }
+    // Disable caching because the reference may be retained and mutated.
+    sass::vector<T>& elements() { hash_ = 0; hashCacheable_ = false; return elements_; }
     const sass::vector<T>& elements() const { return elements_; }
 
     // Insert all items from compatible vector
@@ -315,7 +319,7 @@ namespace Sass {
     {
       if (v.empty()) return;
       hash_ = 0; // reset hash
-      elements_.insert(end(),
+      elements_.insert(elements_.end(),
         v.begin(), v.end());
     }
 
@@ -341,7 +345,7 @@ namespace Sass {
     void unshift(const T& element)
     {
       hash_ = 0; // reset hash
-      elements_.insert(begin(),
+      elements_.insert(elements_.begin(),
         std::copy(element));
     }
 
@@ -349,7 +353,7 @@ namespace Sass {
     void unshift(T&& element)
     {
       hash_ = 0; // reset hash
-      elements_.insert(begin(),
+      elements_.insert(elements_.begin(),
         std::move(element));
     }
 
@@ -357,7 +361,7 @@ namespace Sass {
     T shift() {
       T head = first();
       hash_ = 0; // reset hash
-      elements_.erase(begin());
+      elements_.erase(elements_.begin());
       return head;
     }
 
@@ -417,17 +421,22 @@ namespace Sass {
 
     template <typename P>
     typename sass::vector<T>::iterator insert(P position, const T& val) {
+      hash_ = 0;
+      hashCacheable_ = false;
       return elements_.insert(position, val);
     }
 
     template <typename P>
     typename sass::vector<T>::iterator insert(P position, T&& val) {
+      hash_ = 0;
+      hashCacheable_ = false;
       return elements_.insert(position, std::move(val));
     }
 
     template<class UnaryPredicate>
     void eraseIf(UnaryPredicate* predicate)
     {
+      hash_ = 0;
       elements_.erase(
         std::remove_if(
           elements_.begin(),
@@ -447,21 +456,22 @@ namespace Sass {
         for (auto& child : elements_) {
           hash_combine(hash, child->hash());
         }
-        hash_ = hash;
+        if (hashCacheable_) hash_ = hash;
+        return hash;
       }
       return hash_;
     }
 
-    typename sass::vector<T>::iterator end() { return elements_.end(); }
-    typename sass::vector<T>::iterator begin() { return elements_.begin(); }
+    typename sass::vector<T>::iterator end() { hash_ = 0; hashCacheable_ = false; return elements_.end(); }
+    typename sass::vector<T>::iterator begin() { hash_ = 0; hashCacheable_ = false; return elements_.begin(); }
     typename sass::vector<T>::const_iterator end() const { return elements_.end(); }
     typename sass::vector<T>::const_iterator begin() const { return elements_.begin(); }
-    typename sass::vector<T>::iterator erase(typename sass::vector<T>::iterator el) { hash_ = 0; return elements_.erase(el); }
-    typename sass::vector<T>::const_iterator erase(typename sass::vector<T>::const_iterator el) { hash_ = 0; return elements_.erase(el); }
-    typename sass::vector<T>::iterator erase(typename sass::vector<T>::iterator beg, typename sass::vector<T>::iterator end) { hash_ = 0; return elements_.erase(beg, end); }
-    typename sass::vector<T>::const_iterator erase(typename sass::vector<T>::const_iterator beg, typename sass::vector<T>::const_iterator end) { hash_ = 0; return elements_.erase(beg, end); }
-    typename sass::vector<T>::iterator insert(typename sass::vector<T>::iterator el, typename sass::vector<T>::iterator beg, typename sass::vector<T>::iterator end) { hash_ = 0; return elements_.insert(beg, end); }
-    typename sass::vector<T>::const_iterator insert(typename sass::vector<T>::iterator el, typename sass::vector<T>::const_iterator beg, typename sass::vector<T>::const_iterator end) { hash_ = 0; return elements_.insert(beg, end); }
+    typename sass::vector<T>::iterator erase(typename sass::vector<T>::iterator el) { hash_ = 0; hashCacheable_ = false; return elements_.erase(el); }
+    typename sass::vector<T>::const_iterator erase(typename sass::vector<T>::const_iterator el) { hash_ = 0; hashCacheable_ = false; return elements_.erase(el); }
+    typename sass::vector<T>::iterator erase(typename sass::vector<T>::iterator beg, typename sass::vector<T>::iterator end) { hash_ = 0; hashCacheable_ = false; return elements_.erase(beg, end); }
+    typename sass::vector<T>::const_iterator erase(typename sass::vector<T>::const_iterator beg, typename sass::vector<T>::const_iterator end) { hash_ = 0; hashCacheable_ = false; return elements_.erase(beg, end); }
+    typename sass::vector<T>::iterator insert(typename sass::vector<T>::iterator el, typename sass::vector<T>::iterator beg, typename sass::vector<T>::iterator end) { hash_ = 0; hashCacheable_ = false; return elements_.insert(el, beg, end); }
+    typename sass::vector<T>::const_iterator insert(typename sass::vector<T>::iterator el, typename sass::vector<T>::const_iterator beg, typename sass::vector<T>::const_iterator end) { hash_ = 0; hashCacheable_ = false; return elements_.insert(el, beg, end); }
 
     // typename sass::vector<T>::iterator prepend(typename sass::vector<T>::iterator from, typename sass::vector<T>::iterator to) { hash_ = 0; return elements_.insert(begin(), from, to); }
     // typename sass::vector<T>::iterator append(typename sass::vector<T>::iterator from, typename sass::vector<T>::iterator to) { hash_ = 0; return elements_.insert(end(), from, to); }
@@ -491,6 +501,8 @@ namespace Sass {
     // any value that has already been added to a set or map.
     // Must create a copy if you need to alter such an object.
     mutable size_t hash_;
+    // Mutable references and iterators may outlive a call to hash().
+    bool hashCacheable_ = true;
 
   public:
 
@@ -509,7 +521,8 @@ namespace Sass {
     // Move constructor
     Hashed(Hashed<K, T>&& move) noexcept :
       elements_(std::move(move.elements_)),
-      hash_(move.hash_) {};
+      hash_(move.hash_),
+      hashCacheable_(move.hashCacheable_) { move.hash_ = 0; };
 
     // Move constructor
     Hashed(ordered_map_type&& values) :
@@ -531,6 +544,7 @@ namespace Sass {
 
     bool erase(const K& key)
     {
+      hash_ = 0;
       // Would be faster by quite a bit (2% for bolt)
       // Note: but it wouldn't preserve order (it swaps)
       // return elements_.unordered_erase(key) != 0;
@@ -539,6 +553,7 @@ namespace Sass {
 
     bool erase(const K& key, size_t hash)
     {
+      hash_ = 0;
       // Would be faster by quite a bit (2% for bolt)
       // Note: but it wouldn't preserve order (it swaps)
       // return elements_.unordered_erase(key, hash) != 0;
@@ -552,21 +567,26 @@ namespace Sass {
 
     typename ordered_map_type::iterator find(const K& key)
     {
+      hash_ = 0;
+      hashCacheable_ = false;
       return elements_.find(key);
     }
 
     void insert(typename ordered_map_type::iterator from, typename ordered_map_type::iterator to)
     {
+      hash_ = 0;
       elements_.insert(from, to);
     }
 
     void insert(std::pair<K, T>&& kv)
     {
+      hash_ = 0;
       elements_.insert(kv);
     }
 
     void insert(const std::pair<K, T>& kv)
     {
+      hash_ = 0;
       elements_.insert(kv);
     }
 
@@ -577,6 +597,7 @@ namespace Sass {
 
     inline void insertOrSet(const std::pair<K, T>& kv)
     {
+      hash_ = 0;
       auto exists = elements_.find(kv.first);
       if (exists == elements_.end()) {
         // Insert a new entry
@@ -590,16 +611,20 @@ namespace Sass {
 
     inline void insertOrSet(const K& key, const T& val)
     {
+      hash_ = 0;
       elements_[key] = val;
     }
 
     inline void insertOrSet(const K& key, T&& val)
     {
+      hash_ = 0;
       elements_[key] = std::move(val);
     }
 
     // Return modifiable reference
     ordered_map_type& elements() {
+      hash_ = 0;
+      hashCacheable_ = false;
       return elements_;
     }
 
@@ -636,13 +661,14 @@ namespace Sass {
           entries += pair;
         }
         hash_combine(hash, entries);
-        hash_ = hash;
+        if (hashCacheable_) hash_ = hash;
+        return hash;
       }
       return hash_;
     }
 
-    typename ordered_map_type::iterator end() { return elements_.end(); }
-    typename ordered_map_type::iterator begin() { return elements_.begin(); }
+    typename ordered_map_type::iterator end() { hash_ = 0; hashCacheable_ = false; return elements_.end(); }
+    typename ordered_map_type::iterator begin() { hash_ = 0; hashCacheable_ = false; return elements_.begin(); }
     typename ordered_map_type::const_iterator end() const { return elements_.end(); }
     typename ordered_map_type::const_iterator begin() const { return elements_.begin(); }
 

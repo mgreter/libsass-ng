@@ -1575,7 +1575,7 @@ namespace Sass {
   {
     // See Map::hash (empty lists equal an empty map)
     if (empty()) return emptyCollectionHash();
-    if (Vectorized<Value>::hash_ == 0) {
+    if (Value::hash_ == 0 || Vectorized<Value>::hash_ == 0) {
       VALUE_NESTING_GUARD();
       // Only cache the complete hash (children may throw)
       size_t hash = 0;
