@@ -12,6 +12,7 @@
 #include "environment_cnt.hpp"
 #include "strings.hpp"
 #include <algorithm>
+#include <stdexcept>
 
 namespace Sass {
 
@@ -378,7 +379,20 @@ namespace Sass {
 
     // Get value instance by stack index reference
     // Just converting and returning reference to array offset
-    ValueObj& getVariable(const EnvRef& vidx);
+    ValueObj& getVariable(const EnvRef& vidx)
+    {
+      // Callers assign through this reference, so no shared fallback is safe.
+      if (!vidx.isValid()) {
+        throw std::logic_error("Internal error: access to an invalid variable reference");
+      }
+      if (vidx.idxs == nullptr || vidx.idxs->isInternal53) {
+        if (vidx.offset >= intVariables.size()) {
+          throw std::logic_error("Internal error: access to a non existing variable");
+        }
+        return intVariables[vidx.offset];
+      }
+      return varStack[vidx.idxs->varOffset + vidx.offset];
+    }
 
     // Stable location of a variable value, which survives reallocations
     // of the variable stack (unlike a pointer or reference into it) and
