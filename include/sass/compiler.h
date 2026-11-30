@@ -59,17 +59,20 @@ extern "C" {
   // compilations takes place. Useful to prepend a shared copyright header or to
   // provide global variables or functions. This feature is still in experimental state.
   // Note: With the adaption of Sass Modules this might be completely replaced in the future.
+  // The compiler takes over ownership of the importer (do not delete it afterwards).
   ADDAPI void ADDCALL sass_compiler_add_custom_header(struct SassCompiler* compiler, struct SassImporter* header);
 
   // Add a custom importer that will be executed when a sass `@import` rule is found.
   // This is useful to e.g. rewrite import locations or to load content from remote.
   // For more please check https://github.com/sass/libsass/blob/master/docs/api-importer.md
   // Note: The importer will not be called for regular css `@import url()` rules.
+  // The compiler takes over ownership of the importer (do not delete it afterwards).
   ADDAPI void ADDCALL sass_compiler_add_custom_importer(struct SassCompiler* compiler, struct SassImporter* importer);
 
   // Add a custom function that will be executed when the corresponding function call is
   // requested from any sass code. This is useful to provide custom functions in your code.
   // For more please check https://github.com/sass/libsass/blob/master/docs/api-function.md
+  // The compiler takes over ownership of the function (do not delete it afterwards).
   ADDAPI void ADDCALL sass_compiler_add_custom_function(struct SassCompiler* compiler, struct SassFunction* function);
 
   /////////////////////////////////////////////////////////////////////////

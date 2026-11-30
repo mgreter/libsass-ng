@@ -47,6 +47,9 @@ namespace Sass {
     sass_free_c_string(footer);
     sources19.clear();
     sheets21.clear();
+    // Registered importers are owned by the compiler
+    for (SassImporter* header : cHeaders) sass_delete_importer(header);
+    for (SassImporter* importer : cImporters) sass_delete_importer(importer);
     for (auto& mod : modules64) {
       delete mod.second;
     }
@@ -1081,7 +1084,9 @@ namespace Sass {
   void Compiler::addCustomHeader(struct SassImporter* header)
   {
     if (header == nullptr) return;
-    cHeaders.emplace_back(header);
+    // Ownership was passed to us, so release it if we cannot keep it
+    try { cHeaders.emplace_back(header); }
+    catch (...) { sass_delete_importer(header); throw; }
     // need to sort the array afterwards (no big deal)
     sort(cHeaders.begin(), cHeaders.end(), cmpImporterPrio);
   }
@@ -1089,15 +1094,11 @@ namespace Sass {
   void Compiler::addCustomImporter(struct SassImporter* importer)
   {
     if (importer == nullptr) return;
-    cImporters.emplace_back(importer);
+    // Ownership was passed to us, so release it if we cannot keep it
+    try { cImporters.emplace_back(importer); }
+    catch (...) { sass_delete_importer(importer); throw; }
     // need to sort the array afterwards (no big deal)
     sort(cImporters.begin(), cImporters.end(), cmpImporterPrio);
-  }
-
-  void Compiler::addCustomFunction(struct SassFunction* function)
-  {
-    if (function == nullptr) return;
-    cFunctions.emplace_back(function);
   }
 
   /////////////////////////////////////////////////////////////////////////
