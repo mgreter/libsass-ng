@@ -3285,6 +3285,20 @@ namespace Sass {
 
     InterpolationBuffer buffer(scanner);
     while (true) {
+      const char* runStart = scanner.position;
+      const char* end = runStart;
+      while (end < scanner.endpos) {
+        uint8_t character = static_cast<uint8_t>(*end);
+        if (character <= $space || character >= 0x7f ||
+            character == quote || character == $backslash || character == $hash) break;
+        ++end;
+      }
+      if (end != runStart) {
+        buffer.text.buffer.append(runStart, end - runStart);
+        scanner.position = end;
+        scanner.offset.column += static_cast<uint32_t>(end - runStart);
+        scanner.relevant = scanner.offset;
+      }
       // End of input is an unterminated string (like dart-sass),
       // it must not be accepted as if the quote was closed.
       if (!scanner.peekChar(next)) next = $nul;
@@ -4686,29 +4700,15 @@ namespace Sass {
 
   void StylesheetParser::consumeInterpolatedIdentifierBody(InterpolationBuffer& buffer)
   {
-
-    uint8_t /* first = 0, */ next = 0;
     while (true) {
-      if (!scanner.peekChar(next)) {
-        break;
-      }
-      else if (next == $underscore ||
-          next == $minus ||
-          isAlphanumeric(next) ||
-          next >= 0x0080) {
-        buffer.write(scanner.readChar());
-      }
-      else if (next == $backslash) {
-        escape(buffer.text);
-      }
-      else if (next == $hash && scanner.peekChar(1) == $lbrace) {
+      consumeIdentifierBody(buffer.text);
+      if (scanner.peekChar() == $hash && scanner.peekChar(1) == $lbrace) {
         buffer.add(readSingleInterpolation());
       }
       else {
         break;
       }
     }
-
   }
   // readInterpolatedIdentifier
 

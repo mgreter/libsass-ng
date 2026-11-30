@@ -190,8 +190,27 @@ namespace Sass {
     scanner.expect("//");
 
     do {
-      while (!scanner.isDone() &&
-        !isNewline(scanner.readChar())) {}
+      while (!scanner.isDone()) {
+        const char* runStart = scanner.position;
+        const char* end = runStart;
+        const char* last = nullptr;
+        while (end < scanner.endpos) {
+          uint8_t character = static_cast<uint8_t>(*end);
+          if ((character < $space || character > 0x7e) && character != $tab) break;
+          if (character != $space && character != $tab) last = end + 1;
+          ++end;
+        }
+        if (end != runStart) {
+          // Trailing spaces and tabs advance the column but not relevant.
+          if (last) {
+            scanner.relevant = scanner.offset;
+            scanner.relevant.column += static_cast<uint32_t>(last - runStart);
+          }
+          scanner.offset.column += static_cast<uint32_t>(end - runStart);
+          scanner.position = end;
+        }
+        if (scanner.isDone() || isNewline(scanner.readChar())) break;
+      }
       if (scanner.isDone()) break;
       scanWhitespaceWithoutComments(true);
     }
