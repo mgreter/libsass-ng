@@ -433,6 +433,14 @@ namespace Sass {
     }
   }
 
+  Number::Number(const Number* ptr, const SourceSpan& pstate) :
+    Value(pstate),
+    Units(ptr),
+    value_(ptr->value_),
+    lhsAsSlash_(ptr->lhsAsSlash_),
+    rhsAsSlash_(ptr->rhsAsSlash_)
+  {}
+
   /////////////////////////////////////////////////////////////////////////
   // Implement base value equality comparator
   /////////////////////////////////////////////////////////////////////////
@@ -739,16 +747,15 @@ namespace Sass {
     // Simplest case with no units
     // Just operate on the values
     if (r_units == 0 && l_units <= 1) {
-      Number* copy = SASS_MEMORY_COPY(this);
+      Number* copy = SASS_MEMORY_NEW(Number, this, pstate);
       copy->value(op(lval, rval));
-      copy->pstate(pstate);
       return copy;
     }
     // Left hand has no unit, so we can just copy
     // the units from the right hand side. If units
     // are not compatible, op function will throw!
     if (l_units == 0 && r_units == 1) {
-      Number* copy = SASS_MEMORY_COPY(this);
+      Number* copy = SASS_MEMORY_NEW(Number, this, pstate);
       copy->value(op(lval, rval));
       // Switch units for division
       if (op == div) {
@@ -759,7 +766,6 @@ namespace Sass {
         copy->numerators = rhs.numerators;
         copy->denominators = rhs.denominators;
       }
-      copy->pstate(pstate);
       return copy;
     }
     // Both sides have exactly one unit
@@ -767,7 +773,7 @@ namespace Sass {
     if (l_units == 1 && r_units == 1) {
       if (numerators == rhs.numerators) {
         if (denominators == rhs.denominators) {
-          Number* copy = SASS_MEMORY_COPY(this);
+          Number* copy = SASS_MEMORY_NEW(Number, this, pstate);
           copy->value(op(lval, rval));
 
           if (op == div) {
@@ -780,14 +786,13 @@ namespace Sass {
             copy->denominators.insert(copy->denominators.end(),
               rhs.denominators.begin(), rhs.denominators.end());
           }
-          copy->pstate(pstate);
           return copy;
         }
       }
     }
 
     // Otherwise we go into the generic operation
-    NumberObj copy = SASS_MEMORY_COPY(this);
+    NumberObj copy = SASS_MEMORY_NEW(Number, this, pstate);
 
     // std::cerr << "OPERATE " << inspect() << " " << rhs.inspect() << "\n";
 
@@ -836,7 +841,6 @@ namespace Sass {
       copy->value(op(lval, right.value() * f));
     }
 
-    copy->pstate(pstate);
     //std::cerr << "RESULT " << copy->inspect() << "\n";
     return copy.detach();
   }
