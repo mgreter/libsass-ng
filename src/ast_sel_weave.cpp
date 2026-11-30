@@ -336,6 +336,13 @@ namespace Sass {
     if (complexes.empty()) return complexes;
 
     if (complexes.size() == 1) {
+      if (forceLineBreak && !complexes.front()->hasLineBreak()) {
+        // Extenders may be shared by other rules with different line breaks.
+        ComplexSelectorObj result = SASS_MEMORY_COPY(complexes.front());
+        result->hasLineBreak(true);
+        result->hasPreLineFeed(true);
+        return { result };
+      }
       return complexes;
     }
 
