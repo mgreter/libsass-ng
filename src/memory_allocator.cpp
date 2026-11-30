@@ -62,15 +62,25 @@ namespace Sass {
     }
   }
 
+  #if (CC_HAS_THREAD_LOCAL+0) && USE_STD_THREAD_LOCAL
+  // The slot has no destructor, so only first use needs the holder's guard.
+  static thread_local MemoryPool* nativePool = nullptr;
+  #endif
+
   // Holds the pool of the current thread and hands it back on thread exit
   // (c++11 `thread_local` destroys it, our `ThreadLocal<T>` deletes it).
   struct PoolHolder {
+    #if !((CC_HAS_THREAD_LOCAL+0) && USE_STD_THREAD_LOCAL)
     MemoryPool* pool = nullptr;
+    #endif
     ~PoolHolder() {
       // Not in debug builds: they count allocations per thread and delete
       // the pool once that count drops to zero, which must not happen for
       // a pool that still holds live memory of a previous thread.
       #ifndef DEBUG
+      #if (CC_HAS_THREAD_LOCAL+0) && USE_STD_THREAD_LOCAL
+      MemoryPool*& pool = nativePool;
+      #endif
       if (pool) releasePool(pool);
       // Memory freed later on this thread (e.g. static destructors
       // after the main thread's thread locals) must not go into the
@@ -94,8 +104,11 @@ namespace Sass {
   static inline MemoryPool*& threadPool()
   {
     #if (CC_HAS_THREAD_LOCAL+0) && USE_STD_THREAD_LOCAL
-    static thread_local PoolHolder holder;
-    return holder.pool;
+    if (nativePool == nullptr) {
+      static thread_local PoolHolder holder;
+      (void)holder;
+    }
+    return nativePool;
     #else
     static ThreadLocal<PoolHolder>* holder = new ThreadLocal<PoolHolder>();
     return static_cast<PoolHolder&>(*holder).pool;
