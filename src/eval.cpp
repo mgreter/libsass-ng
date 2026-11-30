@@ -1154,13 +1154,13 @@ namespace Sass {
       // First evaluate the key
       key = kvlist[i]->accept(this);
       // Check for key duplication
-      if (map->has(key)) {
+      auto inserted = map->elements().emplace(key, ValueObj());
+      if (!inserted.second) {
         logger.callStack.emplace_back(kvlist[i]->pstate());
         throw Exception::DuplicateKeyError(logger, *map, *key);
       }
       // Second insert the evaluated value for key
-      // ToDo: can we maybe re-use the hash again (no)
-      map->insertOrSet(key, kvlist[i + 1]->accept(this));
+      inserted.first.value() = kvlist[i + 1]->accept(this);
     }
     return map.detach();
   }
@@ -3384,8 +3384,13 @@ namespace Sass {
     const sass::vector<EnvKey>& variables(e->variables());
     EnvScope envscope(compiler.varRoot, e->idxs);
     ValueObj expr = e->expressions()->accept(this);
+    // The loop body may mutate the original collection through an assignment.
     if (MapObj map = expr->isaMap()) {
-      Map::ordered_map_type els(map->elements());
+      sass::vector<std::pair<ValueObj, ValueObj>> els;
+      els.reserve(map->size());
+      for (const auto& kv : map->elements()) {
+        els.emplace_back(kv.first, kv.second);
+      }
       for (const auto& kv : els) {
         ValueObj key = kv.first;
         ValueObj value = kv.second;
@@ -3411,18 +3416,15 @@ namespace Sass {
       return nullptr;
     }
 
-    ListObj list;
+    ValueVector list;
     if (List* slist = expr->isaList()) {
-      list = SASS_MEMORY_NEW(List, expr->pstate(),
-        slist->elements(), slist->separator());
-      list->hasBrackets(slist->hasBrackets());
+      list = slist->elements();
     }
     else {
-      list = SASS_MEMORY_NEW(List, expr->pstate(),
-        { expr }, SASS_COMMA);
+      list.emplace_back(expr);
     }
-    for (size_t i = 0, L = list->size(); i < L; ++i) {
-      Value* item = list->get(i);
+    for (size_t i = 0, L = list.size(); i < L; ++i) {
+      Value* item = list[i];
       // check if we got passed a list of args (investigate)
       if (List* scalars = item->isaList()) { // Ex
         if (variables.size() == 1) {
