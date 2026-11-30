@@ -22,10 +22,12 @@ namespace Sass {
     SelectorCombinatorObj leadingCombinator;
     SelectorCombinatorObj trailingCombinator;
     CompoundSelectorObj unifiedBase = nullptr;
+    bool lineBreak = false;
 
     for (const ComplexSelector* complex : complexes)
     {
       if (complex->isUseless()) return {};
+      lineBreak = lineBreak || complex->hasLineBreak();
 
       if (complex->elements().size() == 1) {
         if (complex->hasOneLeadingCombinators()) {
@@ -81,8 +83,8 @@ namespace Sass {
       CplxSelComponent, pstate, std::move(trailing), unifiedBase);
 
     ComplexSelectorObj base = !leadingCombinator ?
-      SASS_MEMORY_NEW(ComplexSelector, pstate, {}, { component }) :
-      SASS_MEMORY_NEW(ComplexSelector, pstate, { leadingCombinator }, { component });
+      SASS_MEMORY_NEW(ComplexSelector, pstate, {}, { component }, lineBreak) :
+      SASS_MEMORY_NEW(ComplexSelector, pstate, { leadingCombinator }, { component }, lineBreak);
 
     if (withoutBases.empty()) {
       return weave27({ base }, false);
