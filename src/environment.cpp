@@ -18,6 +18,18 @@
 
 namespace Sass {
 
+  static uintptr_t currentStackAddress()
+  {
+#if defined(__GNUC__) || defined(__clang__)
+    // ASan may move an address-taken local onto its fake stack. The frame
+    // address stays on the real thread stack used to compute the bound.
+    return reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
+#else
+    char probe = 0;
+    return reinterpret_cast<uintptr_t>(&probe);
+#endif
+  }
+
   /////////////////////////////////////////////////////////////////////////
   // Each parsed scope gets its own environment frame
   /////////////////////////////////////////////////////////////////////////
@@ -68,8 +80,7 @@ namespace Sass {
   void EnvRoot::setStackLimit()
   {
     stackLimit = 0;
-    char probe = 0;
-    uintptr_t current = reinterpret_cast<uintptr_t>(&probe);
+    uintptr_t current = currentStackAddress();
     uintptr_t low = 0;
 #if defined(_WIN32)
     // The allocation base of the region is the end of the reserved stack
@@ -950,8 +961,7 @@ namespace Sass {
     // Every function, mixin and content block call creates a scope, so
     // runtime recursion (e.g. `@function f() { @return f(); }`) is caught
     // here before the native stack overflows (dart-sass just crashes).
-    char probe = 0;
-    if (reinterpret_cast<uintptr_t>(&probe) < env.stackLimit) {
+    if (currentStackAddress() < env.stackLimit) {
       // Only report the innermost call (the full trace is huge)
       const BackTraces& stack = env.compiler.callStack;
       if (stack.empty()) throw Exception::RecursionLimitError();
