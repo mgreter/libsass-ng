@@ -400,7 +400,9 @@ namespace Sass {
     if (!prototype) throw std::runtime_error("Mixin declaration has no prototype");
     const sass::vector<ArgumentObj>& parameters(prototype->arguments());
 
-    ArgumentResults results(_evaluateArguments(arguments));
+    // Empty calls need no argument vector; defaults are resolved below.
+    ArgumentResults results(arguments->positional().empty() && arguments->est() == 0
+      ? ArgumentResults() : _evaluateArguments(arguments));
 
     // Content blocks run in the frames where they were passed (after the
     // arguments were evaluated in the frames of the `@content` caller)
