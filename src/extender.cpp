@@ -745,16 +745,6 @@ namespace Sass {
   }
 
 
-  Extension* ExtensionStore::PutOrMerge(ExtSelExtMapEntry& map, const ComplexSelectorObj& key, Extension* value, BackTraces& traces)
-  {
-    if (map.count(key) > 0) {
-      return map[key] = mergeExtension2(map[key], value, traces);
-    }
-    else {
-      return map[key] = value;
-    }
-  }
-
   void ExtensionStore::addExtensions(
     sass::vector<ExtensionStoreObj>& extensionStores) {
 
@@ -841,12 +831,13 @@ namespace Sass {
 
             // If [extender] already extends [target] in [_extensions], we don't
             // need to re-run the extension.
-            if (existingSources.count(extender) == 0) { // put
+            auto existingSource = existingSources.find(extender);
+            if (existingSource == existingSources.end()) {
               existingSources[extender] = extension;
             }
-            else { // merge
-              // existingSources[extender] = extension;
-              extension = PutOrMerge(existingSources, extender, extension, *traces);
+            else {
+              extension = existingSource.value() =
+                mergeExtension2(existingSource.value(), extension, *traces);
             }
             if (hasExtensions || hasSelectors) {
               newExtensions[target][extender] = extension;
