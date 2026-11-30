@@ -384,6 +384,21 @@ namespace Sass {
 
   void Inspect::renderUnquotedString(const sass::string& text)
   {
+    // Newlines and non-ASCII bytes need the per-character handling below.
+    if (!text.empty()) {
+      bool plain = true;
+      for (unsigned char chr : text) {
+        if (chr == $lf || chr >= 0x80) {
+          plain = false;
+          break;
+        }
+      }
+      if (plain) {
+        append_string(text);
+        return;
+      }
+    }
+
     bool afterNewline = false;
     for (size_t i = 0; i < text.size(); i++) {
       uint8_t chr = text[i];
