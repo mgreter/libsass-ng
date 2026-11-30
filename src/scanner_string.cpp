@@ -61,12 +61,6 @@ namespace Sass {
     return true;
   }
 
-  // Whether the scanner has completely consumed [string].
-  bool StringScanner::isDone() const
-  {
-    return position >= endpos;
-  }
-
   // Called whenever a character is consumed.
   // Used to update scanner line/column position.
   void StringScanner::consumedChar(uint8_t character, uint8_t next)
@@ -107,18 +101,6 @@ namespace Sass {
   }
 
 
-  // Consumes a single character and returns its character
-  // code. This throws a [FormatException] if the string has
-  // been fully consumed. It doesn't affect [lastMatch].
-  uint8_t StringScanner::readChar()
-  {
-    if (isDone()) fail("more input");
-    uint8_t ascii = *position;
-    consumedChar(ascii, position + 1 < endpos ? position[1] : 0);
-    position += 1;
-    return ascii;
-  }
-
   // Returns the character code of the character [offset] away
   // from [position]. [offset] defaults to zero, and may be negative
   // to inspect already-consumed characters. This returns `null` if
@@ -128,16 +110,6 @@ namespace Sass {
   uint8_t StringScanner::peekChar(size_t offset) const
   {
     const char* cur = position + offset;
-    if (cur < startpos || cur >= endpos) {
-      return 0;
-    }
-    return *cur;
-  }
-
-  // Optimized for no offset argument
-  uint8_t StringScanner::peekChar() const
-  {
-    const char* cur = position;
     if (cur < startpos || cur >= endpos) {
       return 0;
     }
