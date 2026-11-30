@@ -500,7 +500,7 @@ namespace Sass {
       if (basename[0] != '_') {
         relPath = join_paths(dirname, "_" + basename + suffix);
         absPath = join_paths(root, relPath);
-        if (file_exists(join_paths(root, relPath), CWD, cache)) {
+        if (file_exists(absPath, CWD, cache)) {
           ImportRequest request(relPath, root, considerImports);
           ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
           candidates.push_back(import);
@@ -508,7 +508,7 @@ namespace Sass {
       }
       relPath = join_paths(dirname, basename + suffix);
       absPath = join_paths(root, relPath);
-      if (file_exists(join_paths(root, relPath), CWD, cache)) {
+      if (file_exists(absPath, CWD, cache)) {
         ImportRequest request(relPath, root, considerImports);
         ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
         candidates.push_back(import);
@@ -522,7 +522,7 @@ namespace Sass {
         if (basename[0] != '_') {
           relPath = join_paths(dirname, "_" + basename + suffix + ext);
           absPath = join_paths(root, relPath);
-          if (file_exists(join_paths(root, relPath), CWD, cache)) {
+          if (file_exists(absPath, CWD, cache)) {
             ImportRequest request(relPath, root, considerImports);
             ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
             candidates.push_back(import);
@@ -530,7 +530,7 @@ namespace Sass {
         }
         relPath = join_paths(dirname, basename + suffix + ext);
         absPath = join_paths(root, relPath);
-        if (file_exists(join_paths(root, relPath), CWD, cache)) {
+        if (file_exists(absPath, CWD, cache)) {
           ImportRequest request(relPath, root, considerImports);
           ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
           candidates.push_back(import);

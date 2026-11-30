@@ -170,6 +170,24 @@ namespace Sass {
   void Parser::consumeIdentifierBody(StringBuffer& text, bool unit)
   {
     while (true) {
+      const char* start = scanner.position;
+      const char* end = start;
+      while (end < scanner.endpos) {
+        uint8_t character = static_cast<uint8_t>(*end);
+        if (character >= 0x80 || !isName(character)) break;
+        if (unit && character == $minus && end + 1 < scanner.endpos) {
+          uint8_t next = static_cast<uint8_t>(end[1]);
+          if (next == $dot || isDigit(next)) break;
+        }
+        ++end;
+      }
+      if (end != start) {
+        text.buffer.append(start, end - start);
+        scanner.position = end;
+        scanner.offset.column += static_cast<uint32_t>(end - start);
+        scanner.relevant = scanner.offset;
+      }
+
       uint8_t next = scanner.peekChar();
       if (next == $nul) {
         break;
