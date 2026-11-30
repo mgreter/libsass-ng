@@ -822,6 +822,7 @@ namespace Sass {
         }
         else {
           auto& existingSources = sass_map_itval(existingSourcesIt);
+          ExtSelExtMapEntry* pendingSources = nullptr;
           // auto& existingSources = existingSourcesIt.value();
           for (auto source = newSources.begin(); source != newSources.end(); ++source) {
           // for (auto& source : newSources) {
@@ -840,7 +841,8 @@ namespace Sass {
                 mergeExtension2(existingSource.value(), extension, *traces);
             }
             if (hasExtensions || hasSelectors) {
-              newExtensions[target][extender] = extension;
+              if (pendingSources == nullptr) pendingSources = &newExtensions[target];
+              (*pendingSources)[extender] = extension;
             }
           }
         }
