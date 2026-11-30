@@ -250,16 +250,6 @@ namespace Sass {
   // EO getVariable
 
 
-  EnvRoot::VarSlot EnvRoot::getVariableSlot(const EnvRef& vidx) const
-  {
-    VarSlot slot;
-    if (!vidx.isValid()) return slot;
-    slot.internal = vidx.idxs == nullptr || vidx.idxs->isInternal53;
-    slot.index = slot.internal ? vidx.offset
-      : vidx.idxs->varOffset + vidx.offset;
-    return slot;
-  }
-
   Value* EnvRoot::getSlotValue(const VarSlot& slot) const
   {
     const auto& stack = slot.internal ? intVariables : varStack;

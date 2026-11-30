@@ -446,7 +446,7 @@ namespace Sass {
         // If there's already an extend from [extender] to [target],
         // we don't need to re-run the extension. We may need to
         // mark the extension as mandatory, though.
-        sources[complex] = mergeExtension(
+        existingExtension.value() = mergeExtension(
           existingExtension.value(), extension, *traces);
         // ToDo: implement behavior once use case is found!?
         // ToDo: mergeExtension needs error checks etc.
@@ -588,8 +588,8 @@ namespace Sass {
           extension->withExtender(complex);
         auto it = sources.find(complex);
         if (it != sources.end()) {
-          sources[complex] = mergeExtension(
-            it->second, withExtender, *traces);
+          it.value() = mergeExtension(
+            it.value(), withExtender, *traces);
           // std::cerr << "      C1 -> " << oldExtensions.size() << "\n";
         }
         else {
@@ -1103,6 +1103,8 @@ namespace Sass {
   }
   // EO extendListInPlace
 
+  static size_t equalityKey(const ComplexSelector* complex);
+
   /////////////////////////////////////////////////////////////////////////
   // Extends [complex] using [extensions], and
   // returns the contents of a [SelectorList].
@@ -1142,6 +1144,7 @@ namespace Sass {
     //std::cerr << "_extendComplex\n";
     // bool addedToExtendedNotExpanded = false;
     ComplexSelectors result;
+    sass::vector<size_t> resultKeys;
     sass::vector<ComplexSelectors> extendedNotExpanded;
     bool isOriginal = originals91.find(complex) != originals91.end();
     for (size_t i = 0; i < complex->size(); i += 1) {
@@ -1266,8 +1269,6 @@ namespace Sass {
 
         //std::cerr << "woven [" << components->inspect() << "] " << components.ptr() << "\n";
 
-        auto others(components->elements());
-
         ComplexSelectorObj cplx;
         // if (!cplx->hasPreLineFeed() || )
         //cplx = SASS_MEMORY_NEW(ComplexSelector,
@@ -1297,14 +1298,23 @@ namespace Sass {
         }
 
         // Make sure we don't append any copies
-        auto it = result.begin();
-        while (it != result.end()) {
-          if (ObjEqualityFn(*it, cplx)) break;
-          it++;
+        // For larger results, keys rule out unequal selectors before comparing.
+        if (result.size() >= 8 && resultKeys.empty()) {
+          resultKeys.reserve(result.size());
+          for (const ComplexSelectorObj& item : result) {
+            resultKeys.push_back(equalityKey(item));
+          }
         }
-        if (it == result.end()) {
+        const size_t key = resultKeys.empty() ? 0 : equalityKey(cplx);
+        size_t i = 0;
+        for (; i < result.size(); ++i) {
+          if ((resultKeys.empty() || resultKeys[i] == key) &&
+              ObjEqualityFn(result[i], cplx)) break;
+        }
+        if (i == result.size()) {
           // std::cerr << "insert res [" << cplx->inspect() << "]\n";
           result.push_back(cplx);
+          if (!resultKeys.empty()) resultKeys.push_back(key);
         }
 
         if (result.size() > 500) {

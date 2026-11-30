@@ -403,7 +403,15 @@ namespace Sass {
     };
 
     // Get the current slot of the variable referenced by [vidx]
-    VarSlot getVariableSlot(const EnvRef& vidx) const;
+    VarSlot getVariableSlot(const EnvRef& vidx) const
+    {
+      VarSlot slot;
+      if (!vidx.isValid()) return slot;
+      slot.internal = vidx.idxs == nullptr || vidx.idxs->isInternal53;
+      slot.index = slot.internal ? vidx.offset
+        : vidx.idxs->varOffset + vidx.offset;
+      return slot;
+    }
 
     // Get the value in [slot] (nullptr if it doesn't exist anymore)
     Value* getSlotValue(const VarSlot& slot) const;
