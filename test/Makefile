@@ -6,7 +6,10 @@ LIBSASS_CPPSTD ?= c++11
 CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 
-test: test_shared_ptr test_util_string
+test: test_shared_ptr test_util_string test_memory_allocator
+
+test_memory_allocator: build/test_memory_allocator
+	build/test_memory_allocator
 
 test_shared_ptr: build/test_shared_ptr
 	build/test_shared_ptr
@@ -35,6 +38,9 @@ test_units: build/test_units
 build:
 	@mkdir build
 
+build/test_memory_allocator: test_memory_allocator.cpp ../src/memory_allocator.cpp | build
+	$(CXX) $(CXXFLAGS) -pthread ../src/memory_allocator.cpp -o $@ test_memory_allocator.cpp
+
 build/test_shared_ptr: test_shared_ptr.cpp ../src/memory/shared_ptr.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/memory/shared_ptr.cpp -o build/test_shared_ptr test_shared_ptr.cpp
 
@@ -62,4 +68,4 @@ build/test_units: test_units.cpp ../src/units.cpp | build
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_ordered_map test_string_utils test_source_data test_lurlparser test_offset clean
+.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset clean
