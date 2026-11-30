@@ -969,6 +969,7 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
   void ExtensionStore::BoxIndex::add(const ComplexSelector* complex)
   {
+    ++occurrences[complex];
     bool hasPseudo = false;
     for (const CplxSelComponentObj& component : complex->elements()) {
       const CompoundSelector* compound = component->selector();
@@ -984,6 +985,13 @@ namespace Sass {
     if (hasPseudo) withPseudo.push_back(complex);
   }
   // EO BoxIndex::add
+
+  void ExtensionStore::BoxIndex::removeOccurrence(const ComplexSelector* complex)
+  {
+    auto it = occurrences.find(complex);
+    assert(it != occurrences.end() && it->second != 0);
+    if (--it->second == 0) occurrences.erase(it);
+  }
 
   /////////////////////////////////////////////////////////////////////////
   // Remove [complex] from the index (once it is no longer in the list),
@@ -1041,6 +1049,13 @@ namespace Sass {
     std::sort(candidates.begin(), candidates.end());
     candidates.erase(std::unique(candidates.begin(),
       candidates.end()), candidates.end());
+    // Stop scanning once every occurrence of every candidate has been found.
+    size_t remaining = 0;
+    for (const ComplexSelector* candidate : candidates) {
+      auto it = index.occurrences.find(candidate);
+      if (it != index.occurrences.end()) remaining += it->second;
+    }
+    if (remaining == 0) return false;
     // Positions of all their occurrences (the same object may be in the
     // list more than once), in list order like `extendList` processes them
     ComplexSelectors& items(list->elements());
@@ -1049,6 +1064,7 @@ namespace Sass {
       if (std::binary_search(candidates.begin(),
         candidates.end(), items[i].ptr())) {
         positions.push_back(i);
+        if (--remaining == 0) break;
       }
     }
     // Extend them, `offset` accounts for the items inserted so far
@@ -1066,6 +1082,7 @@ namespace Sass {
       if (extended.empty()) continue;
       changed = true;
       replaced.push_back(complex);
+      index.removeOccurrence(complex);
       // Replace the item with its extensions (same order as `extendList`)
       for (const ComplexSelectorObj& item : extended) index.add(item);
       added.insert(added.end(), extended.begin(), extended.end());
@@ -1077,14 +1094,8 @@ namespace Sass {
       // Same check as `extendList` (prefix plus the extended items)
       assertSelectorListLimit(i + extended.size(), *traces, list->pstate());
     }
-    // Remove replaced items from the index. All occurrences of an object
-    // are processed in this pass with the same result, so an item is no
-    // longer in the list unless an extension produced it again.
+    // Remove replaced items from the index once their last occurrence is gone.
     if (!replaced.empty()) {
-      sass::vector<const ComplexSelector*> kept;
-      kept.reserve(added.size());
-      for (const ComplexSelectorObj& item : added) kept.push_back(item.ptr());
-      std::sort(kept.begin(), kept.end());
       std::sort(replaced.begin(), replaced.end(),
         [](const ComplexSelectorObj& a, const ComplexSelectorObj& b) {
           return a.ptr() < b.ptr(); });
@@ -1092,7 +1103,7 @@ namespace Sass {
       for (const ComplexSelectorObj& item : replaced) {
         if (item.ptr() == last) continue;
         last = item.ptr();
-        if (!std::binary_search(kept.begin(), kept.end(), last)) {
+        if (index.occurrences.find(last) == index.occurrences.end()) {
           index.remove(last);
         }
       }
