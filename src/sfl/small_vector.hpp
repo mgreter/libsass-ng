@@ -143,7 +143,7 @@ private:
         }
     };
 
-    class data : public data_base<(N > 0)> , public allocator_type
+    class data : public data_base<(N != 0)> , public allocator_type
     {
     public:
 
