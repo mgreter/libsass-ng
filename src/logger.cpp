@@ -34,7 +34,8 @@ namespace Sass {
   {
     setLogColors(Terminal::hasColorSupport(true));
     setLogUnicode(Terminal::hasUnicodeSupport(true));
-    setLogColumns(Terminal::getColumns(true));
+    const short detectedColumns = Terminal::getColumns(true);
+    setLogColumns(detectedColumns > 0 ? static_cast<size_t>(detectedColumns) : 40);
   }
   // EO autodetectCapabalities
 
@@ -272,8 +273,8 @@ namespace Sass {
     Offset beg = pstate.position;
     Offset end = beg + pstate.span;
 
-    // Dart-sass claims this might fail due to float errors
-    size_t padding = (size_t)floor(log10(end.line + 1)) + 1;
+    // Line numbers are uint32_t, so the decimal width fits in an int.
+    int padding = static_cast<int>(std::to_string(static_cast<uint64_t>(end.line) + 1).size());
 
     // Do multi-line reporting
     SourceData* source = pstate.getSource();
@@ -318,7 +319,7 @@ namespace Sass {
         if (i == 0) {
 
           // Rewind position to last relevant to report cleaner if possible
-          while (beg.column > 0 && Character::isWhitespace(lines[i][beg.column - 1])) beg.column--;
+          while (beg.column > 0 && Character::isWhitespace(static_cast<uint8_t>(lines[i][beg.column - 1]))) beg.column--;
 
           // Only need a line if not at start
           if (beg.column > 0) {
@@ -326,7 +327,7 @@ namespace Sass {
             // Print the initial code line
             auto line_beg = lines[i].begin();
             Unicode::advance(line_beg, beg.column, lines[i].end());
-            lines[i].insert(line_beg - lines[i].begin(), getTerm(Terminal::red));
+            lines[i].insert(static_cast<size_t>(line_beg - lines[i].begin()), getTerm(Terminal::red));
             stream << "  " << lines[i] << getTerm(Terminal::reset) << STRMLF;
 
             // Print the line beneath
@@ -366,7 +367,7 @@ namespace Sass {
             // Print the final code line
             auto line_beg = lines[i].begin();
             Unicode::advance(line_beg, end.column, lines[i].end());
-            lines[i].insert(line_beg - lines[i].begin(), getTerm(Terminal::reset));
+            lines[i].insert(static_cast<size_t>(line_beg - lines[i].begin()), getTerm(Terminal::reset));
             stream << getTerm(Terminal::red) << middle << ' ' << lines[i] << STRMLF;
 
             // Print the line beneath
@@ -452,11 +453,11 @@ namespace Sass {
       // They will be shortened if needed
       sass::string lhs, mid, rhs;
       splitLine(line, lhs_len, mid_len,
-        columns - 4 - padding, lhs, mid, rhs);
+        columns - 4 - static_cast<size_t>(padding), lhs, mid, rhs);
 
       // Get character length of each part
-      lhs_len = utf8::distance(lhs.begin(), lhs.end());
-      mid_len = utf8::distance(mid.begin(), mid.end());
+      lhs_len = Unicode::codePointCount(lhs);
+      mid_len = Unicode::codePointCount(mid);
       // rhs_len = utf8::distance(rhs.begin(), rhs.end());
 
       // Report the trace
@@ -534,12 +535,11 @@ namespace Sass {
       if (line[i] == '\t') line.replace(i, 1, "    ");
     }
 
-    // Get line iterators
-    auto line_beg = line.begin();
+    // Get line end
     auto line_end = line.end();
 
     // Get the sizes (characters) for each part
-    size_t line_len = utf8::distance(line_beg, line_end);
+    size_t line_len = Unicode::codePointCount(line);
     // Clamp the highlight to the actual line, so a span that
     // does not fit (e.g. from inconsistent line counting) can
     // never underflow `rhs_len` or advance past the line end.
@@ -565,8 +565,8 @@ namespace Sass {
     StringUtils::makeRightTrimmed(rhs);
 
     // Re-count characters after trimming is done
-    lhs_len = utf8::distance(lhs.begin(), lhs.end());
-    rhs_len = utf8::distance(rhs.begin(), rhs.end());
+    lhs_len = Unicode::codePointCount(lhs);
+    rhs_len = Unicode::codePointCount(rhs);
 
     // Get how much we want to show at least
     size_t min_left = 12, min_right = 12;
@@ -712,9 +712,8 @@ namespace Sass {
       }
 
       if (showPos) {
-        os << traceIndent;
-        os << std::left << std::setfill(' ')
-          << std::setw(max + 2) << traced[i].first;
+        os << traceIndent << traced[i].first;
+        os << sass::string(max - traced[i].first.size(), ' ') << "  ";
         os << traced[i].second;
         os << STRMLF;
       }
