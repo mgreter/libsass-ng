@@ -501,8 +501,8 @@ namespace Sass {
       value == 0x7F ||
       (identifierStart && value < 0x80 && isDigit((uint8_t)value))) {
       buffer.write($backslash);
-      if (value > 0xF) buffer.write(hexCharFor(value >> 4));
-      buffer.write(hexCharFor(value & 0xF));
+      if (value > 0xF) buffer.write(hexCharFor(static_cast<uint8_t>(value >> 4)));
+      buffer.write(hexCharFor(static_cast<uint8_t>(value & 0xF)));
       buffer.write($space);
       return;
     }

@@ -149,7 +149,7 @@ namespace Sass {
       }
       os << word; // << ' ';
       current += word.size();
-      while (Character::isNewline(in.peek())) {
+      while (Character::isNewline(static_cast<uint8_t>(in.peek()))) {
         if (in.peek() == '\n') {
           os << STRMLF;
           spacing = 0;
@@ -158,7 +158,7 @@ namespace Sass {
         in.ignore(1);
       }
       // Check if new line starts with white-space
-      while (Character::isSpaceOrTab(in.peek())) {
+      while (Character::isSpaceOrTab(static_cast<uint8_t>(in.peek()))) {
         spacing += 1;
         in.ignore(1);
       }

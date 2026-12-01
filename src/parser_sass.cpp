@@ -69,7 +69,7 @@ namespace Sass {
     else { strm << "beneath a " + name + "."; }
     Offset start(scanner.relevant);
     while (uint32_t chr = scanner.peekChar()) {
-      if (!isWhitespace(chr)) break;
+      if (!isWhitespace(static_cast<uint8_t>(chr))) break;
       scanner.readChar();
     }
     error(strm.str(), scanner.rawSpanFrom(start));
