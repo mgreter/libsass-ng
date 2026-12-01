@@ -47,6 +47,9 @@ namespace Sass {
       if (!viaCall) backTraces.push_back(frame);
     }
 
+    CallStackFrame(const CallStackFrame&) = delete;
+    CallStackFrame& operator=(const CallStackFrame&) = delete;
+
     // Remove frame from stack on destruction
     ~CallStackFrame()
     {
@@ -74,6 +77,9 @@ namespace Sass {
     // Create object and add frame to stack
     FnStackFrame(Logger& logger,
       FunctionExpression* fn);
+
+    FnStackFrame(const FnStackFrame&) = delete;
+    FnStackFrame& operator=(const FnStackFrame&) = delete;
 
     // Remove frame from stack on destruction
     ~FnStackFrame();

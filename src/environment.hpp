@@ -303,6 +303,9 @@ namespace Sass {
       bool isModule = false,
       bool isImport = false);
 
+    EnvFrame(const EnvFrame&) = delete;
+    EnvFrame& operator=(const EnvFrame&) = delete;
+
     // Destructor
     ~EnvFrame();
 
@@ -533,6 +536,9 @@ namespace Sass {
       EnvRoot& env,
       EnvRefs* idxs);
     // EO ctor
+
+    EnvScope(const EnvScope&) = delete;
+    EnvScope& operator=(const EnvScope&) = delete;
 
     // Restore old state on destruction
     ~EnvScope();

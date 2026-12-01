@@ -19,6 +19,8 @@ class LocalOption final {
     {
       *(this->var) = std::move(current);
     }
+    LocalOption(const LocalOption&) = delete;
+    LocalOption& operator=(const LocalOption&) = delete;
     ~LocalOption() {
       *(this->var) = this->orig;
     }
@@ -36,6 +38,8 @@ public:
   {
     cnt.emplace_back(std::move(push));
   }
+  LocalStack(const LocalStack&) = delete;
+  LocalStack& operator=(const LocalStack&) = delete;
   ~LocalStack() {
     cnt.pop_back();
   }

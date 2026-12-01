@@ -418,6 +418,9 @@ namespace Sass {
       Compiler& compiler,
       Import* import);
 
+    ImportStackFrame(const ImportStackFrame&) = delete;
+    ImportStackFrame& operator=(const ImportStackFrame&) = delete;
+
     ~ImportStackFrame();
 
   };
