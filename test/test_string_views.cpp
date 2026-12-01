@@ -28,6 +28,18 @@ void testBorrowedText()
   assert(trimmed.size() == 2 && trimmed[0] == "alpha" && trimmed[1] == "beta");
   auto empty = StringUtils::split("a,,", ',', false);
   assert(empty.size() == 3 && empty[1].empty() && empty[2].empty());
+  const sass::string high("\xC3\xA9");
+  auto highParts = StringUtils::split(sass::string(" \t") + high + " , " + high + " ", ',', true);
+  assert(highParts.size() == 2 && highParts[0] == high && highParts[1] == high);
+  assert(!StringUtils::isWhitespaceOnly(high));
+  assert(StringUtils::equalsIgnoreCase(high, high));
+  assert(!StringUtils::equalsIgnoreCase(high, sass::string("\xC3\x89")));
+  sass::string trailing = high + " \t";
+  StringUtils::makeRightTrimmed(trailing);
+  assert(trailing == high);
+  trailing = " \t";
+  StringUtils::makeRightTrimmed(trailing);
+  assert(trailing.empty());
 
   sass::string name("-webkit-long-pseudo-class-name");
   sass::string_view suffix = StringUtils::unvendorView(name);

@@ -25,14 +25,15 @@ namespace Sass {
     // Compare two characters (ASCII) case insensitive
     // Note: No unicode case sensitivity rules are implemented
     static bool _equalsIgnoreCase(const char a, const char b) {
-      return Character::characterEqualsIgnoreCase(a, b);
+      return Character::characterEqualsIgnoreCase(
+        static_cast<uint8_t>(a), static_cast<uint8_t>(b));
     }
 
     // Optimized version where we know one side is already lowercase
     // You must make sure that the first argument is already lowercase!
     // Note: No unicode case sensitivity rules are implemented
     static bool _equalsIgnoreCaseConst(const char a, const char b) {
-      return /* a == b || */ a == Character::toLowerCase(b);
+      return static_cast<uint8_t>(a) == Character::toLowerCase(static_cast<uint8_t>(b));
     }
 
     /////////////////////////////////////////////////////////////////////////
@@ -143,7 +144,7 @@ namespace Sass {
         auto pos = std::find_if_not(
           str.rbegin(), str.rend(),
           Character::isWhitespace);
-        str.erase(str.rend() - pos);
+        str.erase(pos.base(), str.end());
       }
     }
     // EO makeRightTrimmed
@@ -205,7 +206,7 @@ namespace Sass {
     bool isWhitespaceOnly(sass::string_view str)
     {
       for (const char& character : str) {
-        if (!isWhitespace(character))
+        if (!isWhitespace(static_cast<uint8_t>(character)))
           return false;
       }
       return true;
@@ -235,8 +236,8 @@ namespace Sass {
     {
       sass::vector<sass::string> rv;
       if (trim) {
-        while (!str.empty() && isWhitespace(str.front())) str.remove_prefix(1);
-        while (!str.empty() && isWhitespace(str.back())) str.remove_suffix(1);
+        while (!str.empty() && isWhitespace(static_cast<uint8_t>(str.front()))) str.remove_prefix(1);
+        while (!str.empty() && isWhitespace(static_cast<uint8_t>(str.back()))) str.remove_suffix(1);
       }
       if (str.empty()) return rv;
       size_t start = 0;
@@ -244,8 +245,8 @@ namespace Sass {
         size_t end = str.find(delimiter, start);
         sass::string_view item = str.substr(start, end - start);
         if (trim) {
-          while (!item.empty() && isWhitespace(item.front())) item.remove_prefix(1);
-          while (!item.empty() && isWhitespace(item.back())) item.remove_suffix(1);
+          while (!item.empty() && isWhitespace(static_cast<uint8_t>(item.front()))) item.remove_prefix(1);
+          while (!item.empty() && isWhitespace(static_cast<uint8_t>(item.back()))) item.remove_suffix(1);
         }
         if (!trim || !item.empty()) rv.emplace_back(item.data(), item.size());
         if (end == sass::string_view::npos) break;
