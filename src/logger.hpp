@@ -170,6 +170,7 @@ namespace Sass {
       int precision = SassDefaultPrecision,
       size_t columns = SassDefaultColumns,
       SassOutputStyle style = SASS_STYLE_NESTED);
+    // The log stream is owned and cannot be copied.
     Logger(const Logger&) = delete;
     Logger& operator=(const Logger&) = delete;
     Logger(Logger&&) = default;

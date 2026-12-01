@@ -18,9 +18,11 @@ namespace Sass {
 
     public:
       Emitter(const OutputOptions& outopt);
+      // The output buffer owns its source map and cannot be copied.
       Emitter(const Emitter&) = delete;
       Emitter& operator=(const Emitter&) = delete;
       Emitter(Emitter&&) = default;
+      // Assignment cannot rebind the output options reference.
       Emitter& operator=(Emitter&&) = delete;
 
     protected:

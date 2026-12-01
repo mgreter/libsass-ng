@@ -19,6 +19,7 @@ class LocalOption final {
     {
       *(this->var) = std::move(current);
     }
+    // One guard owns restoration of the previous value.
     LocalOption(const LocalOption&) = delete;
     LocalOption& operator=(const LocalOption&) = delete;
     ~LocalOption() {
@@ -38,6 +39,7 @@ public:
   {
     cnt.emplace_back(std::move(push));
   }
+  // Copying the guard would pop the same stack entry twice.
   LocalStack(const LocalStack&) = delete;
   LocalStack& operator=(const LocalStack&) = delete;
   ~LocalStack() {

@@ -47,6 +47,7 @@ namespace Sass {
       if (!viaCall) backTraces.push_back(frame);
     }
 
+    // Only the guard that pushed the frame may pop it.
     CallStackFrame(const CallStackFrame&) = delete;
     CallStackFrame& operator=(const CallStackFrame&) = delete;
 
@@ -78,6 +79,7 @@ namespace Sass {
     FnStackFrame(Logger& logger,
       FunctionExpression* fn);
 
+    // Only this guard may restore the previous function.
     FnStackFrame(const FnStackFrame&) = delete;
     FnStackFrame& operator=(const FnStackFrame&) = delete;
 

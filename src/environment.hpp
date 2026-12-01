@@ -303,6 +303,7 @@ namespace Sass {
       bool isModule = false,
       bool isImport = false);
 
+    // Copying would cause multiple pops of the same parsing frame.
     EnvFrame(const EnvFrame&) = delete;
     EnvFrame& operator=(const EnvFrame&) = delete;
 
@@ -537,6 +538,7 @@ namespace Sass {
       EnvRefs* idxs);
     // EO ctor
 
+    // The saved runtime offsets must be restored by exactly one guard.
     EnvScope(const EnvScope&) = delete;
     EnvScope& operator=(const EnvScope&) = delete;
 

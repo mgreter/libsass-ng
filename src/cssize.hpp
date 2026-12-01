@@ -26,6 +26,7 @@ namespace Sass {
       Inspect(opt)
     {}
 
+    // The inherited inspector owns a noncopyable output buffer.
     Cssize(const Cssize&) = delete;
     Cssize& operator=(const Cssize&) = delete;
 

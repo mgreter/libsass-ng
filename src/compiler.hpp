@@ -418,6 +418,7 @@ namespace Sass {
       Compiler& compiler,
       Import* import);
 
+    // Copying would unwind the same import frame more than once.
     ImportStackFrame(const ImportStackFrame&) = delete;
     ImportStackFrame& operator=(const ImportStackFrame&) = delete;
 
