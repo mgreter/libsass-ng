@@ -191,6 +191,8 @@ namespace Sass {
 		Number(const Number* ptr,
 			bool childless = false);
 
+		Number(const Number&) = default;
+
 		// AST nodes are reference-counted; assignment must not copy their identity.
 		Number& operator=(const Number&) = delete;
 

@@ -25,6 +25,10 @@ namespace Sass {
   {
   public:
 
+    Traced() = default;
+    Traced(const Traced&) = default;
+    Traced& operator=(const Traced&) = default;
+
     CAPI_WRAPPER(Traced, SassTrace);
 
     virtual const SourceSpan& getPstate() const = 0;

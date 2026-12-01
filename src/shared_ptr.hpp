@@ -126,6 +126,8 @@ namespace Sass {
       }
       #endif
     }
+    RefCounted(const RefCounted&) = default;
+    RefCounted& operator=(const RefCounted&) = default;
     virtual ~RefCounted() {
       #ifdef DEBUG_SHARED_PTR
       for (size_t i = 0; i < all.size(); i++) {

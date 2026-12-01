@@ -57,6 +57,9 @@ namespace Sass {
       : pstate_(ptr->pstate_)
     {}
 
+    AstNode(const AstNode&) = default;
+    AstNode& operator=(const AstNode&) = default;
+
     // Delete compare operators to make implementation more clear
     // Helps us spot cases where we use undefined implementations
     // virtual bool operator==(const AstNode& rhs) const = delete;
@@ -100,6 +103,8 @@ namespace Sass {
     // Value constructors
     Interpolant(SourceSpan&& pstate);
     Interpolant(const SourceSpan& pstate);
+    Interpolant(const Interpolant&) = default;
+    Interpolant& operator=(const Interpolant&) = default;
 
     // We know four types
     enum Type : unsigned char {
@@ -441,6 +446,8 @@ namespace Sass {
 
     // Copy constructor
     Value(const Value* ptr);
+    Value(const Value&) = default;
+    Value& operator=(const Value&) = default;
 
     // Use macro to allow location debugging
     virtual Value* copy(SASS_MEMORY_ARGS bool childless = false) const {

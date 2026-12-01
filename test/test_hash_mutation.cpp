@@ -32,6 +32,14 @@ static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should b
 static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
 static_assert(std::is_copy_constructible<Sass::BackTrace>::value, "BackTrace can be copied");
 static_assert(std::is_move_constructible<Sass::BackTrace>::value, "BackTrace can be moved");
+static_assert(std::is_copy_constructible<Sass::StackTrace>::value, "StackTrace can be copied");
+static_assert(std::is_copy_assignable<Sass::StackTrace>::value, "StackTrace can be assigned");
+static_assert(std::is_copy_constructible<Sass::ColorChannel>::value, "ColorChannel can be copied");
+static_assert(std::is_copy_assignable<Sass::ColorChannel>::value, "ColorChannel can be assigned");
+static_assert(std::is_copy_constructible<Sass::ColorSpace>::value, "ColorSpace can be copied");
+static_assert(std::is_copy_assignable<Sass::ColorSpace>::value, "ColorSpace can be assigned");
+static_assert(std::is_copy_constructible<Sass::Number>::value, "Number construction remains available");
+static_assert(!std::is_copy_assignable<Sass::Number>::value, "Number has reference-counted identity");
 static_assert(!std::is_copy_assignable<Sass::BackTrace>::value, "BackTrace cannot rebind references");
 static_assert(!std::is_move_assignable<Sass::BackTrace>::value, "BackTrace cannot rebind references");
 static_assert(std::is_copy_constructible<Sass::EnvRefs>::value, "EnvRefs construction remains available");

@@ -91,6 +91,9 @@ namespace Sass {
 
   public:
 
+    ColorChannel(const ColorChannel&) = default;
+    ColorChannel& operator=(const ColorChannel&) = default;
+
     inline bool isAnalogous(const ColorChannel& other) const
     {
       if (name == "x" && other.name == "red") return true;

@@ -41,6 +41,9 @@ namespace Sass {
       // std::cerr << "init colorspace " << name << " " << this << "\n";
     }
 
+    ColorSpace(const ColorSpace&) = default;
+    ColorSpace& operator=(const ColorSpace&) = default;
+
     // Is this a legacy color space (rgb, hwb or hsl)
     virtual bool isLegacy() const { return false; }
 
