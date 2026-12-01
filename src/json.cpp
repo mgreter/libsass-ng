@@ -40,6 +40,7 @@
 #include <cstdlib>
 #include <new>
 #include <cstring>
+#include <limits>
 
 #if defined(_MSC_VER) && _MSC_VER < 1900
 #include <stdarg.h>
@@ -84,20 +85,16 @@ static void sb_init(SB *sb)
   sb->end = sb->start + 16;
 }
 
-/* sb and need may be evaluated multiple times. */
-#define sb_need(sb, need) do {                  \
-    if ((sb)->end - (sb)->cur < (need))     \
-      sb_grow(sb, need);                  \
-  } while (0)
-
-static void sb_grow(SB *sb, int need)
+static void sb_grow(SB *sb, size_t need)
 {
-  size_t length = sb->cur - sb->start;
-  size_t alloc = sb->end - sb->start;
-
+  size_t length = static_cast<size_t>(sb->cur - sb->start);
+  size_t alloc = static_cast<size_t>(sb->end - sb->start);
+  const size_t max_alloc = static_cast<size_t>((std::numeric_limits<ptrdiff_t>::max)()) - 1;
+  if (need > max_alloc - length) out_of_memory();
+  const size_t required = length + need;
   do {
-    alloc *= 2;
-  } while (alloc < length + need);
+    alloc = alloc > max_alloc / 2 ? max_alloc : alloc * 2;
+  } while (alloc < required);
   char *start = (char*) realloc(sb->start, alloc + 1);
   if (start == NULL)
     out_of_memory();
@@ -106,7 +103,13 @@ static void sb_grow(SB *sb, int need)
   sb->end = sb->start + alloc;
 }
 
-static void sb_put(SB *sb, const char *bytes, int count)
+static void sb_need(SB *sb, size_t need)
+{
+  if (static_cast<size_t>(sb->end - sb->cur) < need)
+    sb_grow(sb, need);
+}
+
+static void sb_put(SB *sb, const char *bytes, size_t count)
 {
   sb_need(sb, count);
   memcpy(sb->cur, bytes, count);
@@ -121,7 +124,7 @@ static void sb_put(SB *sb, const char *bytes, int count)
 
 static void sb_puts(SB *sb, const char *str)
 {
-  sb_put(sb, str, (int)strlen(str));
+  sb_put(sb, str, strlen(str));
 }
 
 static char *sb_finish(SB *sb)

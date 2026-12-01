@@ -135,6 +135,20 @@ int main()
   check_failures(decode);
   check_failures(encode_string);
   check_failures(construct_tree);
+  {
+    SB buffer;
+    sb_init(&buffer);
+    sb_puts(&buffer, "prefix");
+    const int before = allocation_count;
+    bool threw = false;
+    try { sb_need(&buffer, (std::numeric_limits<size_t>::max)()); }
+    catch (const std::bad_alloc&) { threw = true; }
+    assert(threw && allocation_count == before);
+    assert(std::strcmp(sb_finish(&buffer), "prefix") == 0);
+    sb_puts(&buffer, "-after-growing-the-buffer");
+    assert(std::strcmp(sb_finish(&buffer), "prefix-after-growing-the-buffer") == 0);
+    sb_free(&buffer);
+  }
   assert(!json_decode("{\"key\":[true,]}"));
   {
     JsonNodeOwner node(json_decode("\"\\u00e9\\uD83D\\uDE00\\/\\\"\\\\\""));
