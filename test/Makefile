@@ -45,6 +45,9 @@ test_crc: build/test_crc
 test_utf8: build/test_utf8
 	build/test_utf8
 
+test_robin: build/test_robin
+	build/test_robin
+
 build:
 	@mkdir build
 
@@ -84,10 +87,13 @@ build/test_crc: test_crc.cpp ../src/md5.hpp | build
 build/test_utf8: test_utf8.cpp ../src/utf8/checked.h ../src/utf8/unchecked.h ../src/utf8/core.h | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
+build/test_robin: test_robin.cpp ../src/tessil/robin_set.h ../src/tessil/robin_hash.h ../src/tessil/robin_growth_policy.h | build
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
 ../lib/libsass.a:
 	$(MAKE) -C .. static
 
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation test_crc test_utf8 clean
+.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin clean

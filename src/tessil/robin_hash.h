@@ -66,7 +66,7 @@ template <std::size_t GrowthFactor>
 struct is_power_of_two_policy<tsl::rh::power_of_two_growth_policy<GrowthFactor>>
     : std::true_type {};
 
-// Only available in C++17, we need to be compatible with C++11
+// LibSass retains the 1.3.0 C++11 compatibility code in its 1.4.1 copy.
 template <class T>
 const T& clamp(const T& v, const T& lo, const T& hi) {
   return std::min(hi, std::max(lo, v));
@@ -1524,6 +1524,8 @@ class robin_hash : private Hash, private KeyEqual, private GrowthPolicy {
     } else {
       m_bucket_count = numeric_cast<size_type>(
           bucket_count_ds, "Deserialized bucket_count is too big.");
+      // Recompute the threshold now that the bucket count is known.
+      m_load_threshold = size_type(float(bucket_count()) * m_max_load_factor);
 
       GrowthPolicy::operator=(GrowthPolicy(m_bucket_count));
       // GrowthPolicy should not modify the bucket count we got from
