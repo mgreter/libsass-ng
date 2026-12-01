@@ -273,6 +273,11 @@ namespace Sass {
       public:
         DuplicateKeyError(BackTraces traces,
           const Map& dup, const Value& org);
+        DuplicateKeyError(const DuplicateKeyError&) = default;
+        DuplicateKeyError(DuplicateKeyError&&) = default;
+        // Assignment cannot rebind the map and original value references.
+        DuplicateKeyError& operator=(const DuplicateKeyError&) = delete;
+        DuplicateKeyError& operator=(DuplicateKeyError&&) = delete;
     };
 
     class TooManyColorSlashes : public SassScriptException {

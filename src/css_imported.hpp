@@ -26,6 +26,9 @@ namespace Sass {
   public:
 
     ImportedCssVisitor(Eval& eval);
+    ImportedCssVisitor(const ImportedCssVisitor&) = default;
+    // Assignment cannot rebind the evaluation context.
+    ImportedCssVisitor& operator=(const ImportedCssVisitor&) = delete;
 
     void visitCssAtRule(CssAtRule* css) override;
     void visitCssComment(CssComment* css) override;

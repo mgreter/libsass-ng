@@ -7,6 +7,8 @@
 #include "../src/cssize.hpp"
 #include "../src/logger.hpp"
 #include "../src/plugins.hpp"
+#include "../src/css_imported.hpp"
+#include "../src/exceptions.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -39,6 +41,13 @@ static_assert(std::is_copy_constructible<Sass::Plugins>::value, "Plugins constru
 static_assert(std::is_move_constructible<Sass::Plugins>::value, "Plugins move construction remains available");
 static_assert(!std::is_copy_assignable<Sass::Plugins>::value, "Plugins cannot rebind compiler");
 static_assert(!std::is_move_assignable<Sass::Plugins>::value, "Plugins cannot rebind compiler");
+static_assert(std::is_copy_constructible<Sass::Exception::DuplicateKeyError>::value, "exceptions remain copy constructible");
+static_assert(std::is_move_constructible<Sass::Exception::DuplicateKeyError>::value, "exceptions remain move constructible");
+static_assert(!std::is_copy_assignable<Sass::Exception::DuplicateKeyError>::value, "exception references cannot be rebound");
+static_assert(!std::is_move_assignable<Sass::Exception::DuplicateKeyError>::value, "exception references cannot be rebound");
+static_assert(std::is_copy_constructible<Sass::ImportedCssVisitor>::value, "visitor construction remains available");
+static_assert(!std::is_copy_assignable<Sass::ImportedCssVisitor>::value, "visitor context cannot be rebound");
+static_assert(!std::is_move_assignable<Sass::ImportedCssVisitor>::value, "visitor context cannot be rebound");
 static_assert(std::is_copy_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be passed by value");
 static_assert(std::is_move_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be moved");
 static_assert(!std::is_copy_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");
