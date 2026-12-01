@@ -352,13 +352,13 @@ namespace Sass {
     return compoundIsSuperselector(compound1, compound2, parents);
   }
 
-  static PseudoSelector* _findPseudoElementIndexed(const SimpleSelectors& compound, size_t& n)
+  static PseudoSelector* _findPseudoElementIndexed(const SimpleSelectors& compound,
+    SimpleSelectors::difference_type& n)
   {
-    for (size_t i = 0; i < compound.size(); i++) {
-      const auto& simple = compound[i];
-      if (const auto& pseudo = simple->isaPseudoSelector()) {
+    for (auto it = compound.begin(); it != compound.end(); ++it) {
+      if (const auto& pseudo = (*it)->isaPseudoSelector()) {
         if (pseudo->isElement()) {
-          n = i; return pseudo;
+          n = it - compound.begin(); return pseudo;
         }
       }
     }
@@ -372,7 +372,7 @@ namespace Sass {
     const CplxSelComponentVector& parents)
   {
 
-    size_t n1; size_t n2;
+    SimpleSelectors::difference_type n1; SimpleSelectors::difference_type n2;
     auto pseudo1 = _findPseudoElementIndexed(compound1, n1);
     auto pseudo2 = _findPseudoElementIndexed(compound2, n2);
 
@@ -491,14 +491,14 @@ namespace Sass {
     if (!(*(lhs_end - 1))->combinators().empty()) return false;
     if (!(*(rhs_end - 1))->combinators().empty()) return false;
 
-    size_t i1 = 0;
-    size_t i2 = 0;
+    CplxSelComponentVector::difference_type i1 = 0;
+    CplxSelComponentVector::difference_type i2 = 0;
 
     SelectorCombinator* previousCombinator = nullptr;
     while (true) {
 
-      size_t remaining1 = (lhs_end - lhs_beg) - i1;
-      size_t remaining2 = (rhs_end - rhs_beg) - i2;
+      auto remaining1 = (lhs_end - lhs_beg) - i1;
+      auto remaining2 = (rhs_end - rhs_beg) - i2;
 
       if (remaining1 == 0 || remaining2 == 0) {
         return false;
@@ -538,7 +538,7 @@ namespace Sass {
       // [component1.selector].
       auto endOfSubselector = i2;
       CplxSelComponentVector parents; // nullable?
-      while (true && endOfSubselector < size_t(rhs_end - rhs_beg)) {
+      while (endOfSubselector < rhs_end - rhs_beg) {
         const auto& component2 = *(rhs_beg + endOfSubselector);
         if (component2->combinators().size() > 1) return false;
         if (compoundIsSuperselector(component1->selector()->elements(), component2->selector()->elements(), parents)) {
@@ -546,7 +546,7 @@ namespace Sass {
         }
 
         endOfSubselector++;
-        if (endOfSubselector == size_t(rhs_end - rhs_beg) - 1) {
+        if (endOfSubselector == rhs_end - rhs_beg - 1) {
           // Stop before the superselector would encompass all of [complex2]
           // because we know [complex1] has more than one element, and consuming
           // all of [complex2] wouldn't leave anything for the rest of [complex1]
@@ -564,7 +564,7 @@ namespace Sass {
         return false;
       }
 
-      if (size_t(rhs_end - rhs_beg) <= endOfSubselector) {
+      if (rhs_end - rhs_beg <= endOfSubselector) {
         break;
       }
       const auto& component2 = *(rhs_beg + endOfSubselector);
@@ -584,7 +584,7 @@ namespace Sass {
           // The selector `.foo ~ .bar` is only a superselector of selectors that
           // *exclusively* contain subcombinators of `~`.
           // bool isEverySuper = true;
-          for (size_t i3 = i2; i3 < size_t(rhs_end - rhs_beg) - 1; i3++) {
+          for (auto i3 = i2; i3 < rhs_end - rhs_beg - 1; i3++) {
             const auto& component = *(rhs_beg + i3);
             // Like dart-sass `firstOrNull`; a descendant combinator has
             // no combinators and is no subcombinator of `~` (no crash).
