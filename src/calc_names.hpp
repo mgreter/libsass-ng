@@ -59,10 +59,10 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
-    // Arguments length is stored inside enum value
+    // The argument count is stored in the enum's low two bits (0..3).
     inline size_t getArgumentsLength(CFN fn)
     {
-      return fn & 3;
+      return static_cast<size_t>(fn & 3);
     }
 
     // Condition is stored in the 3rd bit
