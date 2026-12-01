@@ -58,6 +58,8 @@ libsass/*
 *.h.gch
 *.h.pch
 *.hpp.gch
+*.d
+.build-config
 *.hpp.pch
 *.a
 *.suo

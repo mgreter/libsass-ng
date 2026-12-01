@@ -197,6 +197,7 @@ CLEANUPS += $(OBJECTS)
 CLEANUPS += $(DEPFILES)
 CLEANUPS += $(HEADOBJS)
 CLEANUPS += $(LIBSASS_LIB)
+CLEANUPS += .build-config
 
 all: $(BUILD)
 
@@ -232,14 +233,27 @@ lib/libsass.dll: $(COBJECTS) $(OBJECTS) $(RCOBJECTS) | lib
 $(RCOBJECTS): %.o: %.rc
 	$(WINDRES) -i $< -o $@
 
-$(OBJECTS): %.o: %.cpp
+$(OBJECTS): %.o: %.cpp .build-config
 	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
-$(COBJECTS): %.o: %.c
+$(COBJECTS): %.o: %.c .build-config
 	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
-$(HEADOBJS): %.hpp.gch: %.hpp
+$(HEADOBJS): %.hpp.gch: %.hpp .build-config
 	$(CXX) $(CXXFLAGS) -x c++-header -c -o $@ $<
+
+.build-config: FORCE
+	@printf '%s\n' \
+		'CC=$(CC)' 'CXX=$(CXX)' \
+		'CFLAGS=$(CFLAGS)' 'CXXFLAGS=$(CXXFLAGS)' \
+		'LDFLAGS=$(LDFLAGS)' 'BUILD=$(BUILD)' > $@.tmp
+	@if test -r $@ && cmp -s $@.tmp $@; then \
+		$(RM) $@.tmp; \
+	else \
+		mv $@.tmp $@; \
+	fi
+
+FORCE:
 
 %: %.o static
 	$(CXX) $(CXXFLAGS) -o $@ $+ $(LDFLAGS) $(LDLIBS)
@@ -364,6 +378,7 @@ lib-opts-shared:
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
         test test_build test_full test_probe
+.PHONY: FORCE
 .DELETE_ON_ERROR:
 
 -include $(DEPFILES)
