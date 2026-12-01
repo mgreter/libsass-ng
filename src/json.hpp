@@ -30,6 +30,7 @@
 
 #include <cstdbool>
 #include <cstddef>
+#include <memory>
 
 typedef enum {
   JSON_NULL,
@@ -80,6 +81,11 @@ void        json_delete         (JsonNode *node);
 
 bool        json_validate       (const char *json);
 
+struct JsonNodeDeleter {
+  void operator()(JsonNode *node) const { json_delete(node); }
+};
+using JsonNodeOwner = std::unique_ptr<JsonNode, JsonNodeDeleter>;
+
 /*** Lookup and traversal ***/
 
 JsonNode   *json_find_element   (JsonNode *array, int index);
@@ -105,6 +111,12 @@ void json_append_element(JsonNode *array, JsonNode *element);
 void json_prepend_element(JsonNode *array, JsonNode *element);
 void json_append_member(JsonNode *object, const char *key, JsonNode *value);
 void json_prepend_member(JsonNode *object, const char *key, JsonNode *value);
+
+inline JsonNode *json_append_owned_member(JsonNode *object, const char *key, JsonNodeOwner value)
+{
+  json_append_member(object, key, value.get());
+  return value.release();
+}
 
 void json_remove_from_parent(JsonNode *node);
 

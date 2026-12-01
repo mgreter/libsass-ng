@@ -18,36 +18,33 @@ char* SassError::getJson(bool include_sources) const
 {
 
   // Create json root object
-  JsonNode* json = json_mkobject();
+  JsonNodeOwner json(json_mkobject());
 
   // Attach all stack traces
   if (traces.size() > 0) {
-    JsonNode* json_traces = json_mkarray();
+    JsonNode* json_traces = json_append_owned_member(
+      json.get(), "traces", JsonNodeOwner(json_mkarray()));
     for (const Traced& trace : traces) {
       JsonNode* json_trace = json_mkobject();
-      const SourceSpan& pstate(trace.getPstate());
-      json_append_member(json_trace, "file", json_mkstring(pstate.getAbsPath()));
-      json_append_member(json_trace, "line", json_mknumber((double)(pstate.getLine())));
-      json_append_member(json_trace, "column", json_mknumber((double)(pstate.getColumn())));
-      if (include_sources) json_append_member(json_trace, "source", json_mkstring(pstate.getContent()));
       json_append_element(json_traces, json_trace);
+      const SourceSpan& pstate(trace.getPstate());
+      json_append_owned_member(json_trace, "file", JsonNodeOwner(json_mkstring(pstate.getAbsPath())));
+      json_append_owned_member(json_trace, "line", JsonNodeOwner(json_mknumber((double)(pstate.getLine()))));
+      json_append_owned_member(json_trace, "column", JsonNodeOwner(json_mknumber((double)(pstate.getColumn()))));
+      if (include_sources) json_append_owned_member(json_trace, "source", JsonNodeOwner(json_mkstring(pstate.getContent())));
     }
-    json_append_member(json, "traces", json_traces);
   }
 
   // Attach the generic error reporting items
-  json_append_member(json, "status", json_mknumber(status));
-  json_append_member(json, "error", json_mkstring(what.c_str()));
-  json_append_member(json, "formatted", json_mkstring(formatted.c_str()));
+  json_append_owned_member(json.get(), "status", JsonNodeOwner(json_mknumber(status)));
+  json_append_owned_member(json.get(), "error", JsonNodeOwner(json_mkstring(what.c_str())));
+  json_append_owned_member(json.get(), "formatted", JsonNodeOwner(json_mkstring(formatted.c_str())));
 
   char* serialized = nullptr;
   // Stringification may fail for strange reason
-  try { serialized = json_stringify(json, "  "); }
+  try { serialized = json_stringify(json.get(), "  "); }
   // If it fails at least return a valid json with special status 9999
   catch (...) { serialized = sass_copy_c_string("{\"status\":9999}"); }
-
-  // Delete json tree
-  json_delete(json);
 
   // Return new memory
   return serialized;

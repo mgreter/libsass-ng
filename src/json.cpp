@@ -98,12 +98,10 @@ static void sb_grow(SB *sb, int need)
   do {
     alloc *= 2;
   } while (alloc < length + need);
-  #ifdef _MSC_VER
-  #pragma warning(disable : 6308)
-  #endif
-  sb->start = (char*) realloc(sb->start, alloc + 1);
-  if (sb->start == NULL)
+  char *start = (char*) realloc(sb->start, alloc + 1);
+  if (start == NULL)
     out_of_memory();
+  sb->start = start;
   sb->cur = sb->start + length;
   sb->end = sb->start + alloc;
 }
@@ -538,8 +536,9 @@ JsonNode *json_mkbool(bool b)
 
 static JsonNode *mkstring(char *s)
 {
+  std::unique_ptr<char, decltype(&free)> string(s, &free);
   JsonNode *ret = mknode(JSON_STRING);
-  ret->string_ = s;
+  ret->string_ = string.release();
   return ret;
 }
 
@@ -740,7 +739,7 @@ static bool parse_value(const char **sp, JsonNode **out)
 static bool parse_array(const char **sp, JsonNode **out)
 {
   const char *s = *sp;
-  JsonNode *ret = out ? json_mkarray() : NULL;
+  JsonNodeOwner ret(out ? json_mkarray() : NULL);
   JsonNode *element = NULL;
 
   if (*s++ != '[')
@@ -758,7 +757,7 @@ static bool parse_array(const char **sp, JsonNode **out)
     skip_space(&s);
 
     if (out)
-      json_append_element(ret, element);
+      json_append_element(ret.get(), element);
 
     if (*s == ']') {
       s++;
@@ -773,18 +772,17 @@ static bool parse_array(const char **sp, JsonNode **out)
 success:
   *sp = s;
   if (out)
-    *out = ret;
+    *out = ret.release();
   return true;
 
 failure:
-  json_delete(ret);
   return false;
 }
 
 static bool parse_object(const char **sp, JsonNode **out)
 {
   const char *s = *sp;
-  JsonNode *ret = out ? json_mkobject() : NULL;
+  JsonNodeOwner ret(out ? json_mkobject() : NULL);
   char *key = NULL;
   JsonNode *value = NULL;
 
@@ -800,18 +798,19 @@ static bool parse_object(const char **sp, JsonNode **out)
   for (;;) {
     if (!parse_string(&s, out ? &key : NULL))
       goto failure;
+    std::unique_ptr<char, decltype(&free)> key_owner(key, &free);
     skip_space(&s);
 
     if (*s++ != ':')
-      goto failure_free_key;
+      goto failure;
     skip_space(&s);
 
     if (!parse_value(&s, out ? &value : NULL))
-      goto failure_free_key;
+      goto failure;
     skip_space(&s);
 
     if (out)
-      append_member(ret, key, value);
+      append_member(ret.get(), key_owner.release(), value);
 
     if (*s == '}') {
       s++;
@@ -826,14 +825,10 @@ static bool parse_object(const char **sp, JsonNode **out)
 success:
   *sp = s;
   if (out)
-    *out = ret;
+    *out = ret.release();
   return true;
 
-failure_free_key:
-  if (out)
-    free(key);
 failure:
-  json_delete(ret);
   return false;
 }
 
@@ -933,7 +928,12 @@ bool parse_string(const char **sp, char **out)
      */
     if (out) {
       sb.cur = b;
-      sb_need(&sb, 4);
+      try {
+        sb_need(&sb, 4);
+      } catch (...) {
+        sb_free(&sb);
+        throw;
+      }
       b = sb.cur;
     } else {
       b = throwaway_buffer;

@@ -303,33 +303,33 @@ namespace Sass {
     /**********************************************/
     // Create main object to render json
     /**********************************************/
-    JsonNode* json_srcmap = json_mkobject();
+    JsonNodeOwner json_srcmap(json_mkobject());
 
     /**********************************************/
     // Create the source-map version information
     /**********************************************/
-    json_append_member(json_srcmap, "version", json_mknumber(3));
+    json_append_owned_member(json_srcmap.get(), "version", JsonNodeOwner(json_mknumber(3)));
 
     /**********************************************/
     // Create file reference to whom our mappings apply
     /**********************************************/
     sass::string origin(mapopt.origin);
     origin = File::abs2rel(origin, PWD, PWD);
-    JsonNode* json_file_name = json_mkstring(origin.c_str());
-    json_append_member(json_srcmap, "file", json_file_name);
+    json_append_owned_member(json_srcmap.get(), "file", JsonNodeOwner(json_mkstring(origin.c_str())));
 
     /**********************************************/
     // pass-through source_map_root option
     /**********************************************/
     if (!mapopt.root.empty()) {
-      json_append_member(json_srcmap, "sourceRoot",
-        json_mkstring(mapopt.root.c_str()));
+      json_append_owned_member(json_srcmap.get(), "sourceRoot",
+        JsonNodeOwner(json_mkstring(mapopt.root.c_str())));
     }
 
     /**********************************************/
     // Create the included sources array
     /**********************************************/
-    JsonNode* json_sources = json_mkarray();
+    JsonNode* json_sources = json_append_owned_member(
+      json_srcmap.get(), "sources", JsonNodeOwner(json_mkarray()));
     for (size_t i = 0; i < included_sources.size(); ++i) {
       const SourceData* source(included_sources[i]);
       sass::string path(source->getAbsPath());
@@ -355,7 +355,6 @@ namespace Sass {
           json_mkstring(path.c_str()));
       }
     }
-    json_append_member(json_srcmap, "sources", json_sources);
 
     // add a relative link to the source map output file
     // srcmap_links88.emplace_back(abs2rel(abs_path, file88, CWD));
@@ -364,19 +363,19 @@ namespace Sass {
     // Check if we have any includes to render
     /**********************************************/
     if (mapopt.embed_contents) {
-      JsonNode* json_contents = json_mkarray();
+      JsonNode* json_contents = json_append_owned_member(
+        json_srcmap.get(), "sourcesContent", JsonNodeOwner(json_mkarray()));
       for (size_t i = 0; i < included_sources.size(); ++i) {
         const SourceData* source = included_sources[i];
         JsonNode* json_content = json_mkstring(source->content());
         json_append_element(json_contents, json_content);
       }
-      json_append_member(json_srcmap, "sourcesContent", json_contents);
     }
 
     /**********************************************/
     // So far we have no implementation for names
     /**********************************************/
-    json_append_member(json_srcmap, "names", json_mkarray());
+    json_append_owned_member(json_srcmap.get(), "names", JsonNodeOwner(json_mkarray()));
 
     /**********************************************/
     // Create source remapping lookup table
@@ -396,16 +395,13 @@ namespace Sass {
     // Remap context srcidx to consecutive ordering
     /**********************************************/
     sass::string mappings(source_map.render(idxremap));
-    JsonNode* json_mappings = json_mkstring(mappings.c_str());
-    json_append_member(json_srcmap, "mappings", json_mappings);
+    json_append_owned_member(json_srcmap.get(), "mappings", JsonNodeOwner(json_mkstring(mappings.c_str())));
 
     /**********************************************/
     // Render the json and return result
     // Memory must be freed by consumer!
     /**********************************************/
-    char* data = json_stringify(json_srcmap, "\t");
-    json_delete(json_srcmap);
-    return data;
+    return json_stringify(json_srcmap.get(), "\t");
 
   }
   // EO renderSrcMapJson
