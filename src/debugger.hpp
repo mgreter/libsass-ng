@@ -1065,7 +1065,8 @@ inline void debug_ast(AstNode* node, std::string ind)
   }
 
 
-  else if (ItplFnExpression* ruleset = Cast<ItplFnExpression>(node)) {
+  else if (Cast<ItplFnExpression>(node)) {
+    ItplFnExpression* ruleset = Cast<ItplFnExpression>(node);
     std::cerr << ind << "PlainCssCallable " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     // std::cerr << " [indent: " << ruleset->tabs() << "]";
@@ -1073,7 +1074,8 @@ inline void debug_ast(AstNode* node, std::string ind)
     std::cerr << std::endl;
     // debug_ast(ruleset->content(), ind + " @ ");
   }
-  else if (IncludeRule* ruleset = Cast<IncludeRule>(node)) {
+  else if (Cast<IncludeRule>(node)) {
+    IncludeRule* ruleset = Cast<IncludeRule>(node);
     std::cerr << ind << "IncludeRule " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     std::cerr << " [indent: " << ruleset->tabs() << "]";
@@ -1081,7 +1083,8 @@ inline void debug_ast(AstNode* node, std::string ind)
     std::cerr << std::endl;
     debug_ast(ruleset->content(), ind + " @ ");
   }
-  else if (ContentBlock* ruleset = Cast<ContentBlock>(node)) {
+  else if (Cast<ContentBlock>(node)) {
+    ContentBlock* ruleset = Cast<ContentBlock>(node);
     std::cerr << ind << "ContentBlock " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     std::cerr << " [indent: " << ruleset->tabs() << "]";
@@ -1090,7 +1093,8 @@ inline void debug_ast(AstNode* node, std::string ind)
     debug_block(ruleset, ind + " ");
   }
 
-  else if (MixinRule* ruleset = Cast<MixinRule>(node)) {
+  else if (Cast<MixinRule>(node)) {
+    MixinRule* ruleset = Cast<MixinRule>(node);
     std::cerr << ind << "MixinRule " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     std::cerr << " [indent: " << ruleset->tabs() << "]";
@@ -1109,7 +1113,8 @@ inline void debug_ast(AstNode* node, std::string ind)
     // debug_ast(ruleset, ind + " ");
   }
 
-  else if (FunctionRule* ruleset = Cast<FunctionRule>(node)) {
+  else if (Cast<FunctionRule>(node)) {
+    FunctionRule* ruleset = Cast<FunctionRule>(node);
     std::cerr << ind << "FunctionRule " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     std::cerr << " [indent: " << ruleset->tabs() << "]";
@@ -1118,7 +1123,8 @@ inline void debug_ast(AstNode* node, std::string ind)
     std::cerr << std::endl;
     debug_block(ruleset, ind + " ");
   }
-  else if (StyleRule* ruleset = Cast<StyleRule>(node)) {
+  else if (Cast<StyleRule>(node)) {
+    StyleRule* ruleset = Cast<StyleRule>(node);
     std::cerr << ind << "StyleRule " << ruleset;
     std::cerr << " (" << pstate_source_position(node) << ")";
     std::cerr << " [" << parent_block(ruleset->idxs) << "]";
