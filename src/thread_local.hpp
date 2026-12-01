@@ -2,7 +2,8 @@
  * Copyright (c) 2016-2021 WangBin <wbsecg1 at gmail.com>
  * https://github.com/wang-bin/ThreadLocal
  * https://github.com/wang-bin/cppcompat/blob/master/include/cppcompat/thread_local.hpp
- * Under MPL-2.0 license => https://softwareengineering.stackexchange.com/a/317946
+ * https://softwareengineering.stackexchange.com/a/317946
+ * Under MPL-2.0: see MPL-2.0.txt or https://mozilla.org/MPL/2.0/
  */
 #pragma once
 #include <functional>
