@@ -63,7 +63,7 @@ namespace Sass {
       const char* exp = strchr(buf, 'e');
       int exponent = exp ? sass::atoi(exp + 1) : 0;
       // Zeros after the point plus significant digits
-      return (exponent < 0 ? -exponent - 1 : 0) + (digits + 1);
+      return static_cast<size_t>((exponent < 0 ? -exponent - 1 : 0) + (digits + 1));
     }
     return sizeof(buf);
   }
@@ -108,9 +108,10 @@ namespace Sass {
       if (std::fabs(nr) < 1e21) result += ".0";
     }
     else {
-      result.append(significant.data(), point);
+      size_t pointOffset = static_cast<size_t>(point);
+      result.append(significant.data(), pointOffset);
       result += '.';
-      result.append(significant.data() + point, significant.size() - point);
+      result.append(significant.data() + pointOffset, significant.size() - pointOffset);
     }
     return result;
   }
