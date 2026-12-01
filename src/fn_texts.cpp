@@ -207,13 +207,13 @@ namespace Sass {
             found = text.find(delim, start))
           {
             results.push_back(SASS_MEMORY_NEW(String, pstate,
-              sass::string(begin + start, begin + found), quoted));
+              text.substr(start, found - start), quoted));
             start = found + delim.size();
           }
           // Always add the rest, even if empty (like dart-sass),
           // e.g. splitting "a,b," by "," returns ["a", "b", ""]
           results.push_back(SASS_MEMORY_NEW(String, pstate,
-            sass::string(begin + start, text.end()), quoted));
+            text.substr(start), quoted));
         }
         return SASS_MEMORY_NEW(List, pstate,
           std::move(results), SASS_COMMA, true);

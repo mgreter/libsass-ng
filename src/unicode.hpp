@@ -39,6 +39,7 @@ namespace Sass {
     }
 
     // Return number of code points in utf8 string up to bytes offset.
+    // Throws if the offset exceeds the string or ends within invalid UTF-8.
     size_t codePointCount(const sass::string& utf8, size_t bytes);
 
     // Return number of code points in utf8 string

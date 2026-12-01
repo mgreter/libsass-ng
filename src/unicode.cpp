@@ -17,6 +17,8 @@
 
 #include "unicode.hpp"
 
+#include <stdexcept>
+
 namespace Sass {
   namespace Unicode {
 
@@ -32,13 +34,21 @@ namespace Sass {
 
     // Return number of code points in utf8 string
     size_t codePointCount(const sass::string& utf8) {
-      return utf8::distance(utf8.begin(), utf8.end());
+      return codePointCount(utf8, utf8.size());
     }
     // EO codePointCount
 
     // Return number of code points in utf8 string up to bytes offset.
     size_t codePointCount(const sass::string& utf8, size_t bytes) {
-      return utf8::distance(utf8.begin(), utf8.begin() + bytes);
+      if (bytes > utf8.size()) throw std::out_of_range("UTF-8 byte offset exceeds string length");
+      const char* it = utf8.data();
+      const char* end = it + bytes;
+      size_t count = 0;
+      while (it < end) {
+        utf8::next(it, end);
+        ++count;
+      }
+      return count;
     }
     // EO codePointCount
 
@@ -46,7 +56,7 @@ namespace Sass {
     size_t byteOffsetAtPosition(const sass::string& utf8, size_t position) {
       sass::string::const_iterator it = utf8.begin();
       advance(it, position, utf8.end());
-      return std::distance(utf8.begin(), it);
+      return static_cast<size_t>(std::distance(utf8.begin(), it));
     }
     // EO byteOffsetAtPosition
 
