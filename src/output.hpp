@@ -54,6 +54,10 @@ namespace Sass {
 
     // Value constructor
     Output(OutputOptions& opt);
+    Output(const Output&) = delete;
+    Output& operator=(const Output&) = delete;
+    Output(Output&&) = delete;
+    Output& operator=(Output&&) = delete;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
