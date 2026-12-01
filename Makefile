@@ -12,9 +12,9 @@ ifeq ($(OS),SunOS)
 INSTALL  ?= ginstall
 endif
 INSTALL  ?= install
-CFLAGS   ?= -Wall -g -O0
-CXXFLAGS ?= -Wall -g -O0
-LDFLAGS  ?= -Wall -g -O0
+CFLAGS   ?= -Wall -g -O2
+CXXFLAGS ?= -Wall -g -O2
+LDFLAGS  ?= -Wall -g -O2
 ifeq "$(LIBSASS_GPO)" "generate"
   CFLAGS   += -fprofile-generate
   CXXFLAGS += -fprofile-generate
