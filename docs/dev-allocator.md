@@ -67,6 +67,15 @@ Mainly by only using thead local POD (plain old data) objects.
 
 See https://isocpp.org/wiki/faq/ctors#static-init-order
 
+### Deferred object destruction
+
+Reference-counted objects defer nested deletions into a per-thread queue to
+avoid recursive destruction of deeply nested values. On the native TLS path,
+the outermost release keeps this queue on its stack with eight inline entries;
+larger cascades spill into storage allocated with the standard allocator.
+This avoids heap allocation for small cascades without retaining queue storage
+past thread-local or static destruction.
+
 ### Performance gains
 
 My tests indicate that the custom allocator brings around 15% performance

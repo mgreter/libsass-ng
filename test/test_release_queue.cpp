@@ -1,0 +1,75 @@
+#include "../src/shared_ptr.hpp"
+
+#include <atomic>
+#include <cassert>
+#include <cstdlib>
+#include <new>
+#include <thread>
+#include <vector>
+
+namespace {
+bool countAllocations = false;
+size_t allocations = 0;
+std::atomic<size_t> destroyed(0);
+
+struct Node : Sass::RefCounted {
+  // Count queue allocations independently of the pooled allocator.
+  static void* operator new(size_t size) { return ::operator new(size); }
+  static void operator delete(void* ptr) { ::operator delete(ptr); }
+  Sass::SharedPtr<Node> next;
+  std::vector<Sass::SharedPtr<Node>> children;
+  ~Node() { ++destroyed; }
+};
+
+Sass::SharedPtr<Node> chain(size_t depth)
+{
+  Sass::SharedPtr<Node> root;
+  while (depth--) {
+    Sass::SharedPtr<Node> parent = new Node;
+    parent->next = std::move(root);
+    root = std::move(parent);
+  }
+  return root;
+}
+
+Sass::SharedPtr<Node> staticRoot;
+}
+
+void* operator new(size_t size)
+{
+  if (countAllocations) ++allocations;
+  if (void* ptr = std::malloc(size ? size : 1)) return ptr;
+  throw std::bad_alloc();
+}
+
+void operator delete(void* ptr) noexcept
+{
+  std::free(ptr);
+}
+
+int main()
+{
+  {
+    Sass::SharedPtr<Node> root = new Node;
+    for (int i = 0; i < 4; ++i) root->children.emplace_back(new Node);
+    countAllocations = true;
+    root = nullptr;
+    countAllocations = false;
+    assert(allocations == 0);
+    assert(destroyed == 5);
+  }
+  {
+    Sass::SharedPtr<Node> root = new Node;
+    for (int i = 0; i < 1000; ++i) root->children.emplace_back(new Node);
+  }
+  assert(destroyed == 1006);
+  chain(100000);
+  assert(destroyed == 101006);
+  std::thread worker([] {
+    static thread_local Sass::SharedPtr<Node> late;
+    late = chain(10000);
+  });
+  worker.join();
+  assert(destroyed == 111006);
+  staticRoot = chain(10000);
+}

@@ -6,6 +6,7 @@
 /*****************************************************************************/
 
 #include "shared_ptr.hpp"
+#include "sfl/small_vector.hpp"
 
 // See `releaseStateSlot` below (GCC on MinGW uses slow emutls)
 #if defined(__MINGW32__) && defined(__GNUC__) && !defined(__clang__)
@@ -29,8 +30,12 @@
 namespace Sass {
 
   // Queue of objects whose deletion was deferred by `RefCounted::release`.
-  // Uses `std::vector` to stay independent of the custom allocator.
+  // Uses the standard allocator to avoid recursion into pooled allocation.
+  #ifdef SASS_RELEASE_WIN32_TLS
   typedef std::vector<const RefCounted*> ReleaseQueue;
+  #else
+  typedef sfl::small_vector<const RefCounted*, 8> ReleaseQueue;
+  #endif
 
   #ifdef SASS_RELEASE_WIN32_TLS
 
