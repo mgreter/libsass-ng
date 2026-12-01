@@ -10,6 +10,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #elif defined(__APPLE__) || defined(__linux__)
@@ -24,6 +27,8 @@ namespace Sass {
     // ASan may move an address-taken local onto its fake stack. The frame
     // address stays on the real thread stack used to compute the bound.
     return reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
+#elif defined(_MSC_VER)
+    return reinterpret_cast<uintptr_t>(_AddressOfReturnAddress());
 #else
     char probe = 0;
     return reinterpret_cast<uintptr_t>(&probe);
