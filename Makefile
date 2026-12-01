@@ -18,12 +18,12 @@ LDFLAGS  ?= -Wall -g -O2
 ifeq "$(LIBSASS_GPO)" "generate"
   override CFLAGS   += -fprofile-generate
   override CXXFLAGS += -fprofile-generate
-  override LDFLAGS  += -fprofile-generate -Wl,-fprofile-instr-generate
+  override LDFLAGS  += -fprofile-generate
 endif
 ifeq "$(LIBSASS_GPO)" "use"
   override CFLAGS   += -fprofile-use
   override CXXFLAGS += -fprofile-use
-  override LDFLAGS  += -fprofile-use -Wl,-fprofile-instr-use
+  override LDFLAGS  += -fprofile-use
 endif
 CAT ?= $(if $(filter $(OS),Windows_NT),type,cat)
 
