@@ -208,7 +208,7 @@ namespace Sass {
     bool is_absolute_path(sass::string_view path)
     {
       #ifdef _WIN32
-        if (path.length() >= 3 && Character::isAlphabetic(path[0]) && path[1] == ':') return true;
+        if (path.length() >= 3 && Character::isAlphabetic(static_cast<uint8_t>(path[0])) && path[1] == ':') return true;
       #endif
       size_t i = 0;
       // check if we have a protocol
@@ -313,9 +313,9 @@ namespace Sass {
       // windows drive letter (`C:/`). This used to post-increment past the
       // first non-alphanumeric char (and past the first char after the
       // slashes), so e.g. `a//b` was not collapsed and `C://x` was kept.
-      if (proto < path.size() && Character::isAlphabetic(path[proto])) {
+      if (proto < path.size() && Character::isAlphabetic(static_cast<uint8_t>(path[proto]))) {
         // skip over all alphanumeric characters
-        while (proto < path.size() && Character::isAlphanumeric(path[proto])) ++proto;
+        while (proto < path.size() && Character::isAlphanumeric(static_cast<uint8_t>(path[proto]))) ++proto;
         // then skip over the mandatory colon
         if (proto >= 2 && proto < path.size() && path[proto] == ':') ++proto;
         else proto = 0; // not a protocol
@@ -500,7 +500,8 @@ namespace Sass {
         // absolute link must have a drive letter, and we know that we
         // can only create relative links if both are on the same drive
         // (drive letters are case insensitive)
-        if (!Character::characterEqualsIgnoreCase(abs_base[0], abs_path[0])) return abs_path;
+        if (!Character::characterEqualsIgnoreCase(static_cast<uint8_t>(abs_base[0]),
+          static_cast<uint8_t>(abs_path[0]))) return abs_path;
       #endif
 
       sass::string stripped_uri = "";
@@ -515,7 +516,8 @@ namespace Sass {
         #else
           // compare the characters in a case insensitive manner
           // windows FS is only case insensitive in ASCII ranges
-          if (!Character::characterEqualsIgnoreCase(abs_path[i], abs_base[i])) break;
+          if (!Character::characterEqualsIgnoreCase(static_cast<uint8_t>(abs_path[i]),
+            static_cast<uint8_t>(abs_base[i]))) break;
         #endif
         if (abs_path[i] == '/') index = i + 1;
       }

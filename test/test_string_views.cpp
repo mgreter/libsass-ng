@@ -156,6 +156,9 @@ void testPathViews()
   const char scheme[] = {'h', 't', 't', 'p', ':', '/', 'X'};
   assert(!Sass::File::is_absolute_path(sass::string_view(scheme, 5)));
   assert(Sass::File::is_absolute_path(sass::string_view(scheme, 6)));
+  assert(Sass::File::make_canonical_path("http://host//\xC3\xA9") == "http://host/\xC3\xA9");
+  assert(Sass::File::make_canonical_path("\xC3\xA9//file") == "\xC3\xA9/file");
+  assert(!Sass::File::is_absolute_path("\xC3\xA9:/file"));
 #ifdef _WIN32
   assert(Sass::File::join_paths("C:\\folder\\sub", "..\\file.scss") == "C:/folder/file.scss");
   assert(Sass::File::join_paths("C:/ignored", "\\\\server\\share") == "//server/share");
