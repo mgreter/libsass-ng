@@ -852,7 +852,7 @@ namespace Sass {
   void Eval::_extendModules(const sass::vector<StylesheetObj>& sortedModules)
   {
 
-    std::unordered_map<sass::string, sass::vector<ExtensionStoreObj>> downstreamExtensionStores;
+    STD_UNSORTED_STL_MAP<sass::string, sass::vector<ExtensionStoreObj>> downstreamExtensionStores;
 
     /// Extensions that haven't yet been satisfied by some upstream module. This
     /// adds extensions when they're defined but not satisfied, and removes them

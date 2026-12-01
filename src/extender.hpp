@@ -95,15 +95,15 @@ namespace Sass {
     struct BoxIndex {
       ModifiableBoxObj box; // keeps the box (and thus the key) alive
       const SelectorList* list = nullptr; // list the index belongs to
-      std::unordered_map<size_t, sass::vector<const ComplexSelector*>> byHash;
+      STD_UNSORTED_STL_MAP<size_t, sass::vector<const ComplexSelector*>> byHash;
       // Counts include every occurrence, even when a selector object is shared.
-      std::unordered_map<const ComplexSelector*, size_t> occurrences;
+      STD_UNSORTED_STL_MAP<const ComplexSelector*, size_t> occurrences;
       sass::vector<const ComplexSelector*> withPseudo;
       void add(const ComplexSelector* complex);
       void removeOccurrence(const ComplexSelector* complex);
       void remove(const ComplexSelector* complex);
     };
-    std::unordered_map<const ModifiableBox*, BoxIndex> boxIndexes;
+    STD_UNSORTED_STL_MAP<const ModifiableBox*, BoxIndex> boxIndexes;
 
     /////////////////////////////////////////////////////////////////////////
     // A map from all extended simple selectors

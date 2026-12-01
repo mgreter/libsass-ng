@@ -183,7 +183,7 @@ namespace Sass {
   }
   // EO addCloseMapping
 
-  sass::string SourceMap::render(const std::unordered_map<size_t, size_t>& idxremap) const
+  sass::string SourceMap::render(const STD_UNSORTED_STL_MAP<size_t, size_t>& idxremap) const
   {
 
     sass::string result;

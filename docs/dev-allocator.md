@@ -1,8 +1,29 @@
 ## Custom memory allocator
 
 LibSass comes with a custom memory allocator to improve performance.
-First included in LibSass 3.6 and currently disabled by default.
-Needs to be enabled by defining `SASS_CUSTOM_ALLOCATOR`.
+First included in LibSass 3.6 and enabled by `SASS_CUSTOM_ALLOCATOR` in
+`settings.hpp` on supported compilers.
+
+### Container coverage
+
+Compilation-local containers use the allocator through `sass::vector`,
+`sass::deque`, the string/stream aliases, and the allocator-aware aliases in
+`containers.hpp`. This includes permutation state, selector indexes, module
+traversal bookkeeping, and source-map source-index remapping. The standard
+container aliases preserve their original hash, equality and ordering functions;
+only allocation changes. They use the standard allocator when
+`SASS_CUSTOM_ALLOCATOR` is disabled.
+
+Allocator-internal bookkeeping must keep using the standard allocator to avoid
+allocating recursively through the pool. Deferred-deletion queues and existing
+standard-allocated static lookup tables also keep their storage unchanged rather
+than adding pooled allocations during thread-local or static teardown.
+
+Run the focused selector-index and permutation allocation regression with:
+
+```bash
+make -C libsass/test test_allocator_containers
+```
 
 ### Overview
 

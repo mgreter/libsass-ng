@@ -153,7 +153,7 @@ namespace Sass {
 
 
     void _visitUpstreamModule(Stylesheet* upstream, CssRoot* css, sass::vector<StylesheetObj>& sorted,
-      std::set<sass::string>& seen, sass::vector<CssNodeObj>& imports, bool clone);
+      STD_SORTED_STL_SET<sass::string>& seen, sass::vector<CssNodeObj>& imports, bool clone);
 
     CssRoot* _combineCss(Stylesheet* module, bool clone = false);
     sass::vector<StylesheetObj> _topologicalModules(Stylesheet* root, CssRoot* css, sass::vector<CssNodeObj>& imports, bool clone);

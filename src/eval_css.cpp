@@ -12,7 +12,7 @@ namespace Sass {
 
 
   void Eval::_visitUpstreamModule(Stylesheet* modu, CssRoot* css, sass::vector<StylesheetObj>& sorted,
-    std::set<sass::string>& seen, sass::vector<CssNodeObj>& imports, bool clone)
+    STD_SORTED_STL_SET<sass::string>& seen, sass::vector<CssNodeObj>& imports, bool clone)
   {
 
     StylesheetObj module = modu; // SASS_MEMORY_NEW(Stylesheet, modu);
@@ -78,7 +78,7 @@ namespace Sass {
     CssRootObj css = SASS_MEMORY_NEW(CssRoot, root->pstate());
     sass::vector<CssNodeObj> imports;
 
-    std::set<sass::string> seen;
+    STD_SORTED_STL_SET<sass::string> seen;
     sass::vector<StylesheetObj> modules;
     // Probably more efficient to push and resort
     _visitUpstreamModule(root, css, modules, seen, imports, clone);

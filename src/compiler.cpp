@@ -383,7 +383,7 @@ namespace Sass {
     // consecutive manner, but we might have used various
     // different stylesheets from the prolonged context
     /**********************************************/
-    std::unordered_map<size_t, size_t> idxremap;
+    STD_UNSORTED_STL_MAP<size_t, size_t> idxremap;
     for (auto& source : included_sources) {
       idxremap.insert(std::make_pair(
         source->getSrcIdx(),

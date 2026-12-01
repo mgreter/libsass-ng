@@ -11,7 +11,7 @@
 #include "capi_sass.hpp"
 
 #include <cstddef>
-#include <vector>
+#include "memory_allocator.hpp"
 #include "backtrace.hpp"
 #include "exceptions.hpp"
 
@@ -95,7 +95,7 @@ namespace Sass {
     }
 
     // std::array<size_t, L + 1> state;
-    std::vector<size_t> state;
+    sass::vector<size_t> state;
     state.resize(L + 1);
     // size_t* state = new size_t[L + 1]{};
     sass::vector<sass::vector<T>> out;
@@ -179,7 +179,7 @@ namespace Sass {
       if (in[i].size() == 0) return {};
     }
 
-    std::vector<size_t> state;
+    sass::vector<size_t> state;
     state.resize(L + 1);
     // size_t* state = new size_t[L];
     sass::vector<sass::vector<T>> out;

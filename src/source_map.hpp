@@ -13,6 +13,7 @@
 #include "ast_fwd_decl.hpp"
 #include "source_span.hpp"
 #include "backtrace.hpp"
+#include "containers.hpp"
 #include "base64vlq.hpp"
 #include "mapping.hpp"
 #include <memory>
@@ -89,7 +90,7 @@ namespace Sass {
     void enableOptionalClosers(bool enable) { useOptionalClosers = enable; }
 
     // Render the source-map into comma-separated base64 encoded representation
-    sass::string render(const std::unordered_map<size_t, size_t>& remap_srcidx) const;
+    sass::string render(const STD_UNSORTED_STL_MAP<size_t, size_t>& remap_srcidx) const;
 
   };
 
