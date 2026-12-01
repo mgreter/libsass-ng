@@ -248,7 +248,6 @@ namespace Sass {
     else if (name == "has" || name == "host" || name == "host-context") {
       PseudoSelectors pseudos =
         _selectorPseudoArgs(compound2, pseudo1->name(), name != "slotted");
-      const SelectorList* selector1 = pseudo1->selector();
       for (const PseudoSelector* pseudo2 : pseudos) {
         const SelectorList* selector = pseudo2->selector();
         if (selector1->isSuperselectorOf(selector)) {

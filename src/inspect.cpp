@@ -1861,8 +1861,8 @@ namespace Sass {
     else if (auto val = dynamic_cast<Value*>(node)) {
       val->accept(this);
     }
-    else if (auto val = dynamic_cast<CalcOperation*>(node)) {
-      val->accept(this);
+    else if (auto operation = dynamic_cast<CalcOperation*>(node)) {
+      operation->accept(this);
     }
     else {
       append_string("[NOSUP]");

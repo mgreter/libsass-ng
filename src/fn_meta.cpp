@@ -436,8 +436,8 @@ namespace Sass {
               return SASS_MEMORY_NEW(Boolean, pstate, false);
             }
           }
-          else if (UserDefinedCallable* mixfn = callable->isaUserDefinedCallable()) {
-            if (CallableDeclaration* decl = mixfn->declaration()) {
+          else if (UserDefinedCallable* userCallable = callable->isaUserDefinedCallable()) {
+            if (CallableDeclaration* decl = userCallable->declaration()) {
               return SASS_MEMORY_NEW(Boolean, pstate, decl->hasContent());
             }
           }
