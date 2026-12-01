@@ -712,7 +712,7 @@ namespace Sass {
       }
 
       if (showPos) {
-        os << traceIndent << traced[i].first;
+        os << traceIndent << std::left << std::setfill(' ') << traced[i].first;
         os << sass::string(max - traced[i].first.size(), ' ') << "  ";
         os << traced[i].second;
         os << STRMLF;
