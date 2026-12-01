@@ -37,7 +37,7 @@ namespace Sass {
     // Load optional fixed seed from environment
     // Mainly used to pass the seed to plugins
     if (const char* envseed = GET_ENV("SASS_HASH_SEED")) {
-      seed = std::atol(envseed);
+      seed = static_cast<uint32_t>(std::atol(envseed));
     }
     else {
       #ifdef SassStaticHashSeed
