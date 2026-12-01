@@ -1087,7 +1087,7 @@ namespace Sass {
       for (const ComplexSelectorObj& item : extended) index.add(item);
       added.insert(added.end(), extended.begin(), extended.end());
       items[i] = extended[0];
-      items.insert(items.begin() + i + 1,
+      items.insert(items.begin() + static_cast<ComplexSelectors::difference_type>(i) + 1,
         std::make_move_iterator(extended.begin() + 1),
         std::make_move_iterator(extended.end()));
       offset += extended.size() - 1;
@@ -1392,7 +1392,7 @@ namespace Sass {
           if (i != 0) {
             SimpleSelectors children;
             children.insert(children.begin(),
-              compound->begin(), compound->begin() + i);
+              compound->begin(), compound->begin() + static_cast<SimpleSelectors::difference_type>(i));
             // std::cerr << "Options Add 2\n";
             Extender sel = extenderForCompound(SASS_MEMORY_NEW(
               CompoundSelector, compound->pstate(), std::move(children)),
@@ -1894,7 +1894,8 @@ namespace Sass {
             // std::cerr << "ROTATE SLICES\n";
             rotateSlice(result, 0, j + 1);
             // Same rotation as `rotateSlice` (last element to the front)
-            std::rotate(keys.begin(), keys.begin() + j, keys.begin() + j + 1);
+            auto middle = keys.begin() + static_cast<sass::vector<size_t>::difference_type>(j);
+            std::rotate(keys.begin(), middle, middle + 1);
             //std::cerr << "SKIP SLICE\n";
             skip = true;
             break;

@@ -15,7 +15,8 @@ int main()
     "e: selector.is-superselector(\".a .b\", \".a > .b\");"
     "f: selector.is-superselector(\".a ~ .b\", \".a .c .b\");"
     "g: selector.is-superselector(\"[data=x i]\", \"[data=x i]\");"
-    "h: selector.is-superselector(\"[data=x i]\", \"[data=x s]\"); }",
+    "h: selector.is-superselector(\"[data=x i]\", \"[data=x s]\"); }"
+    ".a.b, .c .a { color: red; } .d { @extend .a; } .e { @extend .d; }",
     "test.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
@@ -33,5 +34,6 @@ int main()
   assert(std::strstr(output, "f: false;"));
   assert(std::strstr(output, "g: true;"));
   assert(std::strstr(output, "h: false;"));
+  assert(std::strstr(output, ".a.b, .b.d, .b.e, .c .a, .c .d, .c .e"));
   sass_delete_compiler(compiler);
 }
