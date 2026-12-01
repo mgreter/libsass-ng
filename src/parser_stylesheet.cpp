@@ -721,7 +721,7 @@ namespace Sass {
       return readAtRootRule(start);
     }
     else if (plain == "charset") {
-      scanWhitespace(true);
+      scanWhitespace(!isIndented());
       isUseAllowed = wasUseAllowed;
       if (!root) throwDisallowedAtRule(start);
       sass::string throwaway(string());
