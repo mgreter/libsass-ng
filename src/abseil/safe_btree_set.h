@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 // Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+// LibSass added this notice.
 //
 // The safe_btree_set<> is like btree_set<> except that it removes the caveat
 // about insertion and deletion invalidating existing iterators at a small cost

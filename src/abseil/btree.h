@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 // Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+// LibSass added this notice.
 //
 // A btree implementation of the STL set and map interfaces. A btree is both
 // smaller and faster than STL set/map. The red-black tree implementation of

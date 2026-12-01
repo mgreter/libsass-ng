@@ -1,3 +1,5 @@
+LibSass modified this README to add import information.
+
 This library is a C++ template library and, as such, there is no
 library to build and install.  Copy the .h files and use them!
 

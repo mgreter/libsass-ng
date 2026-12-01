@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 // Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+// LibSass added this notice.
 
 #ifndef UTIL_BTREE_BTREE_CONTAINER_H__
 #define UTIL_BTREE_BTREE_CONTAINER_H__
