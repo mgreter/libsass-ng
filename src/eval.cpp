@@ -2551,11 +2551,11 @@ namespace Sass {
   /// Returns the index of the first node in [statements] that comes after all
 /// static imports.
   size_t Eval::_indexAfterImports(const sass::vector<CssNodeObj>& statements) {
-    size_t lastImport = -1;
+    size_t indexAfterImports = 0;
 
     for (size_t i = 0; i < statements.size(); i++) {
       if (statements[i]->isaCssImport()) {
-        lastImport = i;
+        indexAfterImports = i + 1;
       }
       else if (statements[i]->isaCssComment()) {
         continue;
@@ -2564,7 +2564,7 @@ namespace Sass {
         break;
       }
     }
-    return lastImport + 1;
+    return indexAfterImports;
   }
 
 
