@@ -147,9 +147,9 @@ namespace Sass {
       text.write(str);
     }
 
-    void write(const sass::string& str, const SourceSpan& pstate)
+    void write(const sass::string& str, const SourceSpan& span)
     {
-      text.write(str, pstate);
+      text.write(str, span);
     }
 
     void write(sass::string&& str)
@@ -157,9 +157,9 @@ namespace Sass {
       text.write(std::move(str));
     }
 
-    void write(sass::string&& str, const SourceSpan& pstate)
+    void write(sass::string&& str, const SourceSpan& span)
     {
-      text.write(std::move(str), pstate);
+      text.write(std::move(str), span);
     }
 
     void write(const ItplString* str)

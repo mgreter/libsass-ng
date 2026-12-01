@@ -9,9 +9,9 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
 
   // Create new interpolation object from the interpolation buffer
-  Interpolation* InterpolationBuffer::getInterpolation(const SourceSpan& pstate, bool rtrim)
+  Interpolation* InterpolationBuffer::getInterpolation(const SourceSpan& span, bool rtrim)
   {
-    InterpolationObj itpl = SASS_MEMORY_NEW(Interpolation, pstate);
+    InterpolationObj itpl = SASS_MEMORY_NEW(Interpolation, span);
     // Append all content Expressions
     for (auto& item : contents) {
       itpl->append(item);
@@ -19,7 +19,7 @@ namespace Sass {
     if (!text.empty()) {
       // Appends a ItplString from the remaining text in the string buffer
       if (rtrim) StringUtils::makeRightTrimmed(text.buffer);
-      itpl->append(SASS_MEMORY_NEW(ItplString, pstate, text.buffer));
+      itpl->append(SASS_MEMORY_NEW(ItplString, span, text.buffer));
     }
     // ToDo: get rid of detach?
     return itpl.detach();

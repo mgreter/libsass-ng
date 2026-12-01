@@ -73,8 +73,7 @@ namespace Sass {
       if (withcfg->hasShowFilter && !withcfg->varFilters.count(key.norm())) break;
       // Should we apply some prefixes
       if (!withcfg->prefix.empty()) {
-        sass::string prefix = withcfg->prefix;
-        key = EnvKey(prefix + key.orig());
+        key = EnvKey(withcfg->prefix + key.orig());
       }
       // Only `@forward` and imports pass outer configs
       if (withcfg->isolated) break;
@@ -95,8 +94,7 @@ namespace Sass {
       if (withcfg->hasShowFilter && !withcfg->varFilters.count(key.norm())) break;
       // Should we apply some prefixes
       if (!withcfg->prefix.empty()) {
-        sass::string prefix = withcfg->prefix;
-        key = EnvKey(prefix + key.orig());
+        key = EnvKey(withcfg->prefix + key.orig());
       }
       // Only `@forward` and imports pass outer configs
       if (withcfg->isolated) break;

@@ -170,16 +170,16 @@ namespace Sass {
     char nr_sprintf[32];
 
     // Update precision and epsilon etc.
-    void setPrecision(int precision)
+    void setPrecision(int newPrecision)
     {
       // Clamp to a sane range: negative values would create an invalid
       // format string, and huge ones would not fit the output buffer.
-      if (precision < 0) precision = 0;
-      if (precision > SassMaxPrecision) precision = SassMaxPrecision;
-      this->precision = precision;
-      this->epsilon = std::pow(0.1, precision);
+      if (newPrecision < 0) newPrecision = 0;
+      if (newPrecision > SassMaxPrecision) newPrecision = SassMaxPrecision;
+      this->precision = newPrecision;
+      this->epsilon = std::pow(0.1, newPrecision);
       // Update sprintf format to match precision
-      snprintf(this->nr_sprintf, 32, "%%.%df", precision);
+      snprintf(this->nr_sprintf, 32, "%%.%df", newPrecision);
     }
 
     // initialization list (constructor with defaults)
