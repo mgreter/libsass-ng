@@ -201,7 +201,7 @@ CLEANUPS += .build-config
 
 all: $(BUILD)
 
-debug: $(BUILD)
+debug: debug-static
 
 debug-static: LDFLAGS := -g $(filter-out -O2,$(LDFLAGS))
 debug-static: CFLAGS := -g -DDEBUG -DDEBUG_LVL="$(DEBUG_LVL)" $(filter-out -O2,$(CFLAGS))
