@@ -184,6 +184,7 @@ SASSC_BIN_PATH = $(realpath $(SASSC_BIN))
 include Makefile.conf
 OBJECTS = $(addprefix src/,$(SOURCES:.cpp=.o))
 COBJECTS = $(addprefix src/,$(CSOURCES:.c=.o))
+DEPFILES = $(OBJECTS:.o=.d) $(COBJECTS:.o=.d)
 HEADOBJS = $(addprefix src/,$(HPPFILES:.hpp=.hpp.gch))
 RCOBJECTS = $(RESOURCES:.rc=.o)
 
@@ -193,6 +194,7 @@ CLEANUPS ?=
 CLEANUPS += $(RCOBJECTS)
 CLEANUPS += $(COBJECTS)
 CLEANUPS += $(OBJECTS)
+CLEANUPS += $(DEPFILES)
 CLEANUPS += $(HEADOBJS)
 CLEANUPS += $(LIBSASS_LIB)
 
@@ -231,10 +233,10 @@ $(RCOBJECTS): %.o: %.rc
 	$(WINDRES) -i $< -o $@
 
 $(OBJECTS): %.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -MMD -MP -c -o $@ $<
 
 $(COBJECTS): %.o: %.c
-	$(CC) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) -MMD -MP -c -o $@ $<
 
 $(HEADOBJS): %.hpp.gch: %.hpp
 	$(CXX) $(CXXFLAGS) -x c++-header -c -o $@ $<
@@ -363,3 +365,5 @@ lib-opts-shared:
         lib-file lib-file-shared lib-file-static \
         test test_build test_full test_probe
 .DELETE_ON_ERROR:
+
+-include $(DEPFILES)
