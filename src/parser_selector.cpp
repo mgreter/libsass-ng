@@ -393,7 +393,7 @@ namespace Sass {
     return SASS_MEMORY_NEW(AttributeSelector, span,
       std::move(name), std::move(op),
       std::move(value), isIdent,
-      modifier);
+      static_cast<char>(modifier));
 
   }
   // EO readAttributeSelector

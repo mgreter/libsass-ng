@@ -333,7 +333,7 @@ namespace Sass {
       hash_combine(hash_, name_);
       hash_combine(hash_, value_);
       hash_combine(hash_, op_);
-      hash_combine(hash_, modifier_);
+      hash_combine(hash_, static_cast<size_t>(modifier_));
       hash_combine(hash_, isIdentifier_);
     }
     return hash_;
