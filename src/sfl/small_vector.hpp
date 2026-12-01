@@ -986,7 +986,7 @@ public:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    std::distance(data_.first_, data_.eos_)
+                    capacity()
                 );
             }
 
@@ -1163,7 +1163,7 @@ public:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    std::distance(data_.first_, data_.eos_)
+                    capacity()
                 );
             }
 

@@ -62,6 +62,23 @@ int main()
     assert(v.size() == 3 && v.capacity() >= 3);
     assert(v[0] == 1 && v[2] == 3);
     assert(allocated == v.capacity());
+    const std::size_t old_capacity = v.capacity();
+    while (v.size() <= old_capacity) v.push_back(static_cast<int>(v.size()));
+    assert(deallocated == old_capacity);
+    assert(allocated - deallocated == v.capacity());
+    assert(v[0] == 1 && v[2] == 3);
+  }
+  assert(deallocated == allocated);
+  allocated = deallocated = 0;
+  {
+    sfl::small_vector<int, 2, TrackingAllocator<int>> v;
+    v.reserve(4);
+    while (v.size() < v.capacity()) v.push_back(static_cast<int>(v.size()));
+    const std::size_t old_capacity = v.capacity();
+    auto inserted = v.emplace(v.cbegin() + 1, 42);
+    assert(*inserted == 42 && v[0] == 0 && v[2] == 1);
+    assert(deallocated == old_capacity);
+    assert(allocated - deallocated == v.capacity());
   }
   assert(deallocated == allocated);
   allocated = deallocated = 0;
