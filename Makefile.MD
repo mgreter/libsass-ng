@@ -1,0 +1,132 @@
+# LibSass Makefile build guide
+
+Run these commands from `libsass/`.
+
+## Primary builds
+
+```sh
+make -j16                 # optimized static library; default
+make -j16 static          # lib/libsass.a
+make -j16 shared          # lib/libsass.so/.dylib/.dll
+make -j16 debug-static
+make -j16 debug-shared
+make -j16 debug           # alias for debug-static
+```
+
+Release defaults use `-g -O2`. Debug targets remove O2 and define `DEBUG`.
+Generated dependency files rebuild objects when included headers change.
+A `.build-config` fingerprint rebuilds all objects when compilers, flags,
+linker flags, or `BUILD` change.
+
+## Flags and profiles
+
+Prefer the extension variables:
+
+```sh
+make -j16 EXTRA_CFLAGS='...' EXTRA_CXXFLAGS='...' EXTRA_LDFLAGS='...'
+```
+
+Direct overrides are supported:
+
+```sh
+make -j16 CXXFLAGS=-O3
+```
+
+Required include paths, C++ standard, version definitions, PIC, and platform
+flags are still appended. `EXTRA_*` is preferable when the default flags
+should be retained.
+
+Useful variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `BUILD` | `static` | Select static or shared output |
+| `LIBSASS_CPPSTD` | `c++11` | C++ language standard |
+| `LIBSASS_GPO` | empty | Set to `generate` or `use` for PGO |
+| `SASS_LIBSASS_PATH` | current directory | Source/include/library root |
+| `PREFIX` | `/usr/local` | Installation prefix |
+| `DESTDIR` | empty | Packaging/staging root |
+
+PGO uses compiler-driver flags compatible with GCC and Clang:
+
+```sh
+make clean
+make -j16 LIBSASS_GPO=generate
+# Run representative SassC/spec workloads to generate profiles.
+make clean
+make -j16 LIBSASS_GPO=use
+```
+
+The Makefile uses `git describe` for `LIBSASS_VERSION` when possible.
+
+## SassC and specs
+
+From this repository in the outer checkout, pass explicit paths:
+
+```sh
+make -j16 SASS_SASSC_PATH=../plugins/sassc sassc
+make -j16 SASS_SPEC_PATH=../t/sass-spec \
+  SASS_SASSC_PATH=../plugins/sassc test_build
+```
+
+Available spec targets:
+
+- `test` / `test_build`: active LibSass cases
+- `test_full`: also run todos
+- `test_probe`: probe todo behavior
+
+The targets invoke SassC through the configured path and run the TypeScript
+Sass-spec runner.
+
+## Install and inspect
+
+```sh
+make install
+make install-static
+make install-shared
+make install-headers
+make DESTDIR=/tmp/pkg PREFIX=/usr install
+make lib-file
+make lib-opts
+```
+
+Both static and shared installation include public headers. The static archive
+is recreated rather than incrementally updated, preventing stale members when
+the source list changes.
+
+## Cleanup
+
+```sh
+make clean
+make clean-all SASS_SASSC_PATH=../plugins/sassc
+```
+
+`clean` removes libraries, objects, dependency files, precompiled headers, and
+the build-configuration fingerprint. `clean-all` also cleans SassC without
+re-entering LibSass cleanup recursively.
+
+## Additional test Makefile
+
+Run focused C++ tests from `test/`:
+
+```sh
+make test
+make test_shared_ptr
+make test_memory_allocator
+make test_units
+```
+
+`make test` runs the shared-pointer, memory-allocator, and compiled utility
+tests. Other individually named targets include `test_ordered_map`,
+`test_character`, `test_string_utils`, `test_source_data`, `test_lurlparser`,
+`test_offset`, and `test_hash_mutation`. Hash-mutation testing links
+`../lib/libsass.a`, which the Makefile builds if necessary.
+
+## Notes
+
+- Use `-j16` on the 16-core development machine.
+- Run `make clean` when changing compiler driver toolchains across old trees;
+  current objects are normally invalidated by `.build-config`.
+- Static and shared builds share one object directory, so run configurations
+  sequentially rather than concurrently in the same checkout.
+- `.build-config` and generated dependency files are build artifacts.
