@@ -582,8 +582,9 @@ namespace Sass {
       // Calculate how much we must shorten
       size_t shorten = mid_len - mid_max + ellipsis_len;
       // Get the sizes for left and right parts and adjust for epsilon
-      size_t lhs_size = size_t(std::ceil(0.5 * (mid_len - shorten)));
-      size_t rhs_size = size_t(std::floor(0.5 * (mid_len - shorten)));
+      size_t remaining = mid_len - shorten;
+      size_t lhs_size = (remaining + 1) / 2;
+      size_t rhs_size = remaining / 2;
       // Prepare iterators for later substring operation
       auto lhs_start = mid.begin(), rhs_stop = mid.end();
       sass::string::iterator lhs_stop = lhs_start;
