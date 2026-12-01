@@ -20,11 +20,11 @@ namespace Sass {
   }
 
   static bool SkipStyleRules(CssNode* node) {
-    return node->isaCssStyleRule();
+    return node->isaCssStyleRule() != nullptr;
   }
 
   static bool SkipStyleAndMediaRules(CssNode* node) {
-    return SkipStyleRules(node) || node->isaCssMediaRule();
+    return SkipStyleRules(node) || node->isaCssMediaRule() != nullptr;
   }
 
   void Sass::ImportedCssVisitor::visitCssAtRule(CssAtRule* css)
