@@ -1,0 +1,71 @@
+#include "../src/logger.hpp"
+#include "../src/scanner_string.hpp"
+#include "../src/sources.hpp"
+#include <cassert>
+#include <limits>
+
+namespace {
+
+using namespace Sass;
+
+void testPeekOffsets()
+{
+  Logger logger;
+  SourceDataObj source(new SourceFile(
+    "scanner.scss", "scanner.scss", sass_copy_c_string("a b"), nullptr));
+  StringScanner scanner(logger, source);
+  assert(scanner.peekChar(-1) == 0);
+  assert(scanner.peekChar(3) == 0);
+  assert(scanner.peekChar(std::numeric_limits<std::ptrdiff_t>::min()) == 0);
+  assert(scanner.peekChar(std::numeric_limits<std::ptrdiff_t>::max()) == 0);
+
+  scanner.readChar();
+  scanner.readChar();
+  assert(scanner.peekChar(-2) == 'a');
+  assert(scanner.peekChar(-1) == ' ');
+  assert(scanner.peekChar(0) == 'b');
+  assert(scanner.peekChar(1) == 0);
+
+  scanner.readChar();
+  assert(scanner.peekChar(-3) == 'a');
+  assert(scanner.peekChar(-1) == 'b');
+  assert(scanner.peekChar(0) == 0);
+  assert(scanner.peekChar(-4) == 0);
+}
+
+void testPeekOutputOffsets()
+{
+  Logger logger;
+  SourceDataObj source(new SourceFile(
+    "scanner.scss", "scanner.scss", sass_copy_c_string("a b"), nullptr));
+  StringScanner scanner(logger, source);
+  uint8_t character = 'x';
+  assert(!scanner.peekChar(character, -1));
+  assert(character == 'x');
+  assert(!scanner.peekChar(character, std::numeric_limits<std::ptrdiff_t>::min()));
+  assert(!scanner.peekChar(character, std::numeric_limits<std::ptrdiff_t>::max()));
+  assert(character == 'x');
+  assert(scanner.peekChar(character, 2));
+  assert(character == 'b');
+
+  scanner.readChar();
+  scanner.readChar();
+  assert(scanner.peekChar(character, -1));
+  assert(character == ' ');
+  assert(!scanner.peekChar(character, 1));
+  assert(character == ' ');
+
+  scanner.readChar();
+  assert(scanner.peekChar(character, -3));
+  assert(character == 'a');
+  assert(!scanner.peekChar(character, 0));
+  assert(character == 'a');
+}
+
+}
+
+int main()
+{
+  testPeekOffsets();
+  testPeekOutputOffsets();
+}

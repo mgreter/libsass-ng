@@ -7,7 +7,7 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator
+test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string
 
 test_memory_allocator: build/test_memory_allocator
 	build/test_memory_allocator
@@ -26,6 +26,9 @@ test_string_utils: build/test_string_utils
 
 test_source_data: build/test_source_data
 	build/test_source_data
+
+test_scanner_string: build/test_scanner_string
+	build/test_scanner_string
 
 test_lurlparser: build/test_lurlparser
 	build/test_lurlparser
@@ -87,6 +90,9 @@ build/test_units: test_units.cpp ../src/units.cpp | build
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
+build/test_scanner_string: test_scanner_string.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
 build/test_crc: test_crc.cpp ../src/md5.hpp | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
@@ -108,4 +114,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 clean
+.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_scanner_string test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 clean

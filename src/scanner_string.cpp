@@ -103,28 +103,23 @@ namespace Sass {
 
   // Returns the character code of the character [offset] away
   // from [position]. [offset] defaults to zero, and may be negative
-  // to inspect already-consumed characters. This returns `null` if
+  // to inspect already-consumed characters. This returns zero if
   // [offset] points outside the string. It doesn't affect [lastMatch].
 
-  // Note: passed offset may lead to out of bound memory access
-  uint8_t StringScanner::peekChar(size_t offset) const
+  uint8_t StringScanner::peekChar(std::ptrdiff_t offset) const
   {
-    const char* cur = position + offset;
-    if (cur < startpos || cur >= endpos) {
-      return 0;
-    }
-    return *cur;
+    uint8_t character = 0;
+    peekChar(character, offset);
+    return character;
   }
 
   // Same as above, but stores next char into passed variable.
-  // Note: passed offset may lead to out of bound memory access
-  bool StringScanner::peekChar(uint8_t& chr, size_t offset) const
+  bool StringScanner::peekChar(uint8_t& chr, std::ptrdiff_t offset) const
   {
-    const char* cur = position + offset;
-    if (cur < startpos || cur >= endpos) {
+    if (offset < startpos - position || offset >= endpos - position) {
       return false;
     }
-    chr = *cur;
+    chr = position[offset];
     return true;
   }
 

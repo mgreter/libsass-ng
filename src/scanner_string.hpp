@@ -8,6 +8,8 @@
 // to get the __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
 
+#include <cstddef>
+
 #include "source.hpp"
 #include "backtrace.hpp"
 
@@ -83,7 +85,7 @@ namespace Sass {
 
     // Returns the character code of the character [offset] away
     // from [position]. [offset] defaults to zero, and may be negative
-    // to inspect already-consumed characters. This returns `null` if
+    // to inspect already-consumed characters. This returns zero if
     // [offset] points outside the string. It doesn't affect [lastMatch].
     uint8_t peekChar() const
     {
@@ -92,8 +94,8 @@ namespace Sass {
     }
     bool peekChar(uint8_t& chr) const;
     // Slightly more expensive code path
-    uint8_t peekChar(size_t offset) const;
-    bool peekChar(uint8_t& chr, size_t offset) const;
+    uint8_t peekChar(std::ptrdiff_t offset) const;
+    bool peekChar(uint8_t& chr, std::ptrdiff_t offset) const;
 
     // If the next character in the string is [character], consumes it.
     // Returns whether or not [character] was consumed.
