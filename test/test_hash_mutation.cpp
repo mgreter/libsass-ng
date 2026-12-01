@@ -21,6 +21,8 @@ static_assert(!std::is_copy_constructible<Sass::MemoryPool>::value, "MemoryPool 
 static_assert(!std::is_copy_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should be copy assignable");
+static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
 
 namespace {
 
@@ -78,6 +80,12 @@ int main()
   List list(span), expectedList(span);
   list.append(f);
   list.append(t);
+  Iterator first(&list, false), end(&list, true);
+  end = first;
+  require(end == first && *end == f.ptr(), "copy-assigned iterator position");
+  ++first;
+  end = std::move(first);
+  require(*end == t.ptr(), "move-assigned iterator position");
   list.hash();
   list.eraseIf(isFalse);
   expectedList.append(t);

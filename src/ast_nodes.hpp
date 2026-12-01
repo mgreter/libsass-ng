@@ -367,6 +367,9 @@ namespace Sass {
       last(it.last),
       cur(it.cur) {}
 
+    Iterator& operator=(const Iterator&) = default;
+    Iterator& operator=(Iterator&&) = default;
+
     // Dereference current item
     reference operator*();
     inline reference operator->() {
