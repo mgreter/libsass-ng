@@ -302,8 +302,8 @@ namespace Sass {
       // Check if more arguments provided than parameters
       if (positional.size() > parameters.size()) {
         // Move superfluous arguments into the array
-        std::move(positional.begin() + parameters.size(),
-          positional.end(), back_inserter(superflous));
+        auto restBegin = positional.begin() + static_cast<ValueVector::difference_type>(parameters.size());
+        std::move(restBegin, positional.end(), back_inserter(superflous));
         // Remove the consumed positional arguments
         positional.resize(parameters.size());
       }
@@ -440,7 +440,7 @@ namespace Sass {
       // This will leave the rest arguments behind
       if (positional.size() > parameters.size()) {
         positional.erase(positional.begin(),
-          positional.begin() + parameters.size());
+          positional.begin() + static_cast<ValueVector::difference_type>(parameters.size()));
       }
       else {
         positional.clear();
@@ -635,8 +635,8 @@ namespace Sass {
       // Check if more arguments provided than parameters
       if (positional.size() > parameters.size()) {
         // Move superfluous arguments into the array
-        std::move(positional.begin() + parameters.size(),
-          positional.end(), back_inserter(superflous));
+        auto restBegin = positional.begin() + static_cast<ValueVector::difference_type>(parameters.size());
+        std::move(restBegin, positional.end(), back_inserter(superflous));
         // Remove the consumed positional arguments
         positional.resize(parameters.size());
       }
