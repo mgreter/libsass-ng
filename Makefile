@@ -16,14 +16,14 @@ CFLAGS   ?= -Wall -g -O2
 CXXFLAGS ?= -Wall -g -O2
 LDFLAGS  ?= -Wall -g -O2
 ifeq "$(LIBSASS_GPO)" "generate"
-  CFLAGS   += -fprofile-generate
-  CXXFLAGS += -fprofile-generate
-  LDFLAGS  += -fprofile-generate -Wl,-fprofile-instr-generate
+  override CFLAGS   += -fprofile-generate
+  override CXXFLAGS += -fprofile-generate
+  override LDFLAGS  += -fprofile-generate -Wl,-fprofile-instr-generate
 endif
 ifeq "$(LIBSASS_GPO)" "use"
-  CFLAGS   += -fprofile-use
-  CXXFLAGS += -fprofile-use
-  LDFLAGS  += -fprofile-use -Wl,-fprofile-instr-use
+  override CFLAGS   += -fprofile-use
+  override CXXFLAGS += -fprofile-use
+  override LDFLAGS  += -fprofile-use -Wl,-fprofile-instr-use
 endif
 CAT ?= $(if $(filter $(OS),Windows_NT),type,cat)
 
@@ -54,13 +54,13 @@ ifndef LIBSASS_VERSION
 	endif
 endif
 ifdef LIBSASS_VERSION
-	CFLAGS   += -DLIBSASS_VERSION="\"$(LIBSASS_VERSION)\""
-	CXXFLAGS += -DLIBSASS_VERSION="\"$(LIBSASS_VERSION)\""
+	override CFLAGS   += -DLIBSASS_VERSION="\"$(LIBSASS_VERSION)\""
+	override CXXFLAGS += -DLIBSASS_VERSION="\"$(LIBSASS_VERSION)\""
 endif
 
 LIBSASS_CPPSTD ?= c++11
-CXXFLAGS += -std=$(LIBSASS_CPPSTD)
-LDFLAGS  += -std=$(LIBSASS_CPPSTD)
+override CXXFLAGS += -std=$(LIBSASS_CPPSTD)
+override LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 
 ifeq (Windows,$(UNAME))
 	ifneq ($(BUILD),shared)
@@ -79,20 +79,20 @@ ifndef SASS_LIBSASS_PATH
 	SASS_LIBSASS_PATH = $(CURDIR)
 endif
 ifdef SASS_LIBSASS_PATH
-	CFLAGS   += -I $(SASS_LIBSASS_PATH)/include
-	CXXFLAGS += -I $(SASS_LIBSASS_PATH)/include
+	override CFLAGS   += -I $(SASS_LIBSASS_PATH)/include
+	override CXXFLAGS += -I $(SASS_LIBSASS_PATH)/include
 else
 	# this is needed for mingw
-	CFLAGS   += -I include
-	CXXFLAGS += -I include
+	override CFLAGS   += -I include
+	override CXXFLAGS += -I include
 endif
 
-CFLAGS   += -I $(SASS_LIBSASS_PATH)/src
-CXXFLAGS += -I $(SASS_LIBSASS_PATH)/src
+override CFLAGS   += -I $(SASS_LIBSASS_PATH)/src
+override CXXFLAGS += -I $(SASS_LIBSASS_PATH)/src
 
-CFLAGS   += $(EXTRA_CFLAGS)
-CXXFLAGS += $(EXTRA_CXXFLAGS)
-LDFLAGS  += $(EXTRA_LDFLAGS)
+override CFLAGS   += $(EXTRA_CFLAGS)
+override CXXFLAGS += $(EXTRA_CXXFLAGS)
+override LDFLAGS  += $(EXTRA_LDFLAGS)
 
 LDLIBS = -lm
 ifneq ($(BUILD),shared)
@@ -105,25 +105,25 @@ endif
 # makes it a lot more portable
 # increases size by about 50KB
 ifeq ($(STATIC_ALL),1)
-	LDFLAGS += -static
+	override LDFLAGS += -static
 endif
 ifeq ($(STATIC_LIBGCC),1)
-	LDFLAGS += -static-libgcc
+	override LDFLAGS += -static-libgcc
 endif
 ifeq ($(STATIC_LIBSTDCPP),1)
-	LDFLAGS += -static-libstdc++
+	override LDFLAGS += -static-libstdc++
 endif
 
 ifeq ($(UNAME),Darwin)
-	CFLAGS += -stdlib=libc++
-	CXXFLAGS += -stdlib=libc++
-	LDFLAGS += -stdlib=libc++
+	override CFLAGS += -stdlib=libc++
+	override CXXFLAGS += -stdlib=libc++
+	override LDFLAGS += -stdlib=libc++
 endif
 
 ifneq (Windows,$(UNAME))
 	ifneq (FreeBSD,$(UNAME))
 		ifneq (OpenBSD,$(UNAME))
-			LDFLAGS += -ldl
+			override LDFLAGS += -ldl
 			LDLIBS += -ldl
 		endif
 	endif
@@ -167,15 +167,15 @@ ifeq (Windows,$(UNAME))
 	RESOURCES += res/resource.rc
 	SHAREDLIB  = lib/libsass.dll
 	ifeq (shared,$(BUILD))
-		CFLAGS    += -D ADD_EXPORTS
-		CXXFLAGS  += -D ADD_EXPORTS
+		override CFLAGS    += -D ADD_EXPORTS
+		override CXXFLAGS  += -D ADD_EXPORTS
 		LIB_SHARED  = $(SASS_LIBSASS_PATH)/lib/libsass.dll
 	endif
 else
 ifneq (Cygwin,$(UNAME))
-	CFLAGS   += -fPIC
-	CXXFLAGS += -fPIC
-	LDFLAGS  += -fPIC
+	override CFLAGS   += -fPIC
+	override CXXFLAGS += -fPIC
+	override LDFLAGS  += -fPIC
 endif
 endif
 
