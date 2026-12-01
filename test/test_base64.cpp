@@ -47,4 +47,24 @@ int main()
   base64::encoder encoder(2);
   encoder.encode(source, encoded);
   assert(encoded.str() == expected);
+  for (int bufferSize : {1, 2, 3, 4}) {
+    for (const auto& pair : {std::make_pair("", ""), std::make_pair("f", "Zg=="),
+      std::make_pair("fo", "Zm8="), std::make_pair("foo", "Zm9v"),
+      std::make_pair("foobar", "Zm9vYmFy")}) {
+      std::istringstream in(pair.first);
+      std::ostringstream out;
+      base64::encoder small(bufferSize);
+      small.encode(in, out);
+      assert(out.str() == pair.second);
+    }
+  }
+  for (int bufferSize : {0, -1, INT_MAX}) {
+    std::istringstream in("abc");
+    std::ostringstream out;
+    base64::encoder invalid(bufferSize);
+    bool threw = false;
+    try { invalid.encode(in, out); }
+    catch (const std::invalid_argument&) { threw = true; }
+    assert(threw && out.str().empty());
+  }
 }

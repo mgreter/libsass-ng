@@ -10,6 +10,9 @@
 #define BASE64_ENCODE_HPP
 
 #include <iostream>
+#include <limits>
+#include <memory>
+#include <stdexcept>
 #include "cencode.hpp"
 
 #ifndef BASE64_BUFFERSIZE
@@ -46,31 +49,29 @@ namespace base64
 
 		void encode(std::istream& istream_in, std::ostream& ostream_in)
 		{
+			if (_buffersize <= 0 || _buffersize > (std::numeric_limits<int>::max)() / 2)
+				throw std::invalid_argument("Invalid base64 buffer size");
 			base64_init_encodestate(&_state);
-			//
-      size_t N = _buffersize;
-			char* plaintext = new char[N];
-			char* code = new char[N*2];
+			const size_t N = static_cast<size_t>(_buffersize);
+			std::unique_ptr<char[]> plaintext(new char[N]);
+			std::unique_ptr<char[]> code(new char[N < 2 ? 4 : N * 2]);
 			int plainlength;
 			int codelength;
 
 			do
 			{
-				istream_in.read(plaintext, N);
+				istream_in.read(plaintext.get(), static_cast<std::streamsize>(_buffersize));
 				plainlength = static_cast<int>(istream_in.gcount());
 				//
-				codelength = encode(plaintext, plainlength, code);
-				ostream_in.write(code, codelength);
+				codelength = encode(plaintext.get(), plainlength, code.get());
+				ostream_in.write(code.get(), codelength);
 			}
 			while (istream_in.good() && plainlength > 0);
 
-			codelength = encode_end(code);
-			ostream_in.write(code, codelength);
+			codelength = encode_end(code.get());
+			ostream_in.write(code.get(), codelength);
 			//
 			base64_init_encodestate(&_state);
-
-			delete [] code;
-			delete [] plaintext;
 		}
 	};
 
