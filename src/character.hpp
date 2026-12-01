@@ -167,9 +167,9 @@ namespace Sass {
     inline uint8_t asHex(uint8_t character)
     {
       // assert(isHex(character));
-      if (character <= $9) return character - $0;
-      if (character <= $F) return 10 + character - $A;
-      return 10 + character - $a;
+      if (character <= $9) return static_cast<uint8_t>(character - $0);
+      if (character <= $F) return static_cast<uint8_t>(10 + character - $A);
+      return static_cast<uint8_t>(10 + character - $a);
     }
 
     // Returns the hexadecimal digit for [number].
@@ -177,8 +177,8 @@ namespace Sass {
     inline uint8_t hexCharFor(uint8_t number)
     {
       // assert(number < 0x10);
-      return number < 0xA ? $0 + number
-        : $a - 0xA + number;
+      return static_cast<uint8_t>(number < 0xA ? $0 + number
+        : $a - 0xA + number);
     }
 
     // Returns the value of [character] as a decimal digit.
@@ -194,7 +194,7 @@ namespace Sass {
     inline uint8_t decimalCharFor(uint8_t number)
     {
       // assert(number < 10);
-      return $0 + number;
+      return static_cast<uint8_t>($0 + number);
     }
 
     // Assumes that [character] is a left-hand brace-like
@@ -221,8 +221,8 @@ namespace Sass {
     // ToDo: duplicate in StringUtils (who's faster)!?
     inline uint8_t toUpperCase(uint8_t character)
     {
-      return (character >= $a && character <= $z)
-        ? character & ~asciiCaseBit : character;
+      return static_cast<uint8_t>((character >= $a && character <= $z)
+        ? character & ~asciiCaseBit : character);
     }
 
     // Returns [character], converted to lower-
@@ -230,8 +230,8 @@ namespace Sass {
     // ToDo: duplicate in StringUtils (who's faster)!?
     inline uint8_t toLowerCase(uint8_t character)
     {
-      return (character >= $A && character <= $Z)
-        ? character | asciiCaseBit : character;
+      return static_cast<uint8_t>((character >= $A && character <= $Z)
+        ? character | asciiCaseBit : character);
     }
 
     // Returns whether [character1] and [character2] are the same, modulo ASCII case.
@@ -245,7 +245,7 @@ namespace Sass {
       if ((character1 ^ character2) != asciiCaseBit) return false;
 
       // Now we just need to verify that one of the characters is an ASCII letter.
-      uint8_t upperCase1 = character1 & ~asciiCaseBit;
+      uint8_t upperCase1 = static_cast<uint8_t>(character1 & ~asciiCaseBit);
       return upperCase1 >= $A && upperCase1 <= $Z;
     }
 
