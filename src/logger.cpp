@@ -70,17 +70,58 @@ namespace Sass {
   // EO setPrecision
 
   // Write warning header to error stream
-  void Logger::writeWarnHead(bool deprecation)
+  const char* Logger::deprecationId(WarningType type)
+  {
+    switch (type) {
+      case WARN_MATH_DIV: return "slash-div";
+      case WARN_NUMBER_ARG: return "color-module-compat";
+      case WARN_NUMBER_PERCENT: return "function-units";
+      case WARN_STRICT_UNARY: return "strict-unary";
+      case WARN_GLOBAL_ASSIGN:
+      case WARN_GLOBAL_ASSIGN_ROOT: return "new-global";
+      case WARN_STRING_CALL: return "call-string";
+      case WARN_MOZ_DOC: return "moz-document";
+      case WARN_SEL_USELESS:
+      case WARN_SEL_USELESS_EXTEND:
+      case WARN_SEL_ERROR:
+      case WARN_SEL_BOGUS: return "bogus-combinators";
+      case WARN_ELSEIF: return "elseif";
+      case WARN_ANGLE_CONVERT:
+      case WARN_FN_UNITS: return "function-units";
+      case WARN_DUPE_VAR_FLAG: return "duplicate-var-flags";
+      case WARN_ABS_PERCENT: return "abs-percent";
+      case WARN_MS_ALPHA: return "color-module-compat";
+      case WARN_FUNCTION_NAME: return "function-name";
+      case WARN_IF_FUNCTION: return "if-function";
+      case WARN_ADJACENT_COMPOUNDS: return "adjacent-compounds";
+      case WARN_COLOR_OPACITY: return "color-opacity";
+      case WARN_WITH_PRIVATE: return "with-private";
+      case WARN_FEATURE_EXISTS: return "feature-exists";
+      case WARN_MISPLACED_REST: return "misplaced-rest";
+      case DEPR_COLOR_FUNCTIONS: return "color-functions";
+      case DEPR_GLOBAL_BUILTIN: return "global-builtin";
+      default: return nullptr;
+    }
+  }
+
+  // Write warning header to error stream
+  void Logger::writeWarnHead(bool deprecation, WarningType type)
   {
     if (support_colors) {
       logstrm << getTerm(Terminal::yellow);
       if (!deprecation) logstrm << "Warning";
       else logstrm << "Deprecation Warning";
+      if (deprecation && deprecationId(type)) {
+        logstrm << " [" << deprecationId(type) << "]";
+      }
       logstrm << getTerm(Terminal::reset);
     }
     else {
       if (!deprecation) logstrm << "WARNING";
       else logstrm << "DEPRECATION WARNING";
+      if (deprecation && deprecationId(type)) {
+        logstrm << " [" << deprecationId(type) << "]";
+      }
     }
   }
   // EO writeWarnHead
@@ -170,17 +211,21 @@ namespace Sass {
     // Don't add the position again if it is already the current frame,
     // e.g. for deprecations raised by built-in functions at their call.
     if (!callStack.empty() && callStack.back().pstate == pstate) {
-      printWarningInFrame(message, pstate, deprecation);
+      printWarningInFrame(message, pstate, type, deprecation);
       return;
     }
     CallStackFrame frame(*this, pstate);
-    printWarningInFrame(message, pstate, deprecation);
+    printWarningInFrame(message, pstate, type, deprecation);
   }
   // EO printWarning
 
-  void Logger::printWarningInFrame(const sass::string& message, const SourceSpan& pstate, bool deprecation)
+  void Logger::printWarningInFrame(
+    const sass::string& message,
+    const SourceSpan& pstate,
+    WarningType type,
+    bool deprecation)
   {
-    writeWarnHead(deprecation);
+    writeWarnHead(deprecation, type);
     logstrm << " on line " << pstate.getLine();
     logstrm << ", column " << pstate.getColumn();
     logstrm << " of " << pstate.getDebugPath(PWD) << ':' << STRMLF;

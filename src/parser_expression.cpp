@@ -144,7 +144,7 @@ namespace Sass {
         if (isCalcSafe == 1) {
           CallStackFrame frame(parser.compiler, pstate);
           parser.compiler.addDeprecation(opstate,
-            Logger::WARN_NUMBER_PERCENT, [&]() {
+            Logger::WARN_STRICT_UNARY, [&]() {
               sass::string opstr(sass_op_separator(op));
               sass::string instr = op == SassOperator::ADD ?
                 "the plus sign (+)" : "the minus sign (-)";

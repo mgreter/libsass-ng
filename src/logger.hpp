@@ -60,6 +60,7 @@ namespace Sass {
       WARN_MISPLACED_REST,
       DEPR_COLOR_FUNCTIONS,
       DEPR_GLOBAL_BUILTIN,
+      WARN_STRICT_UNARY,
     };
 
     // Epsilon for precision
@@ -120,7 +121,11 @@ namespace Sass {
 
     // Write warning header to error stream
     void writeWarnHead(
-      bool deprecation = false);
+      bool deprecation = false,
+      WarningType type = WARN_CAPI_FN);
+
+    static const char* deprecationId(
+      WarningType type);
 
     // Print to stderr stream
     void printWarning(
@@ -133,6 +138,7 @@ namespace Sass {
     void printWarningInFrame(
       const sass::string& message,
       const SourceSpan& pstate,
+      WarningType type,
       bool deprecation);
 
   public:
