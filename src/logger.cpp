@@ -53,12 +53,12 @@ namespace Sass {
   // EO setLogUnicode
 
   // Set available columns to break debug text
-  void Logger::setLogColumns(size_t columns)
+  void Logger::setLogColumns(size_t columnCount)
   {
     // Clamp into a sensible range
-    if (columns > 800) { columns = 800; }
-    else if (columns < 40) { columns = 40; }
-    this->columns = columns;
+    if (columnCount > 800) { columnCount = 800; }
+    else if (columnCount < 40) { columnCount = 40; }
+    this->columns = columnCount;
   }
   // EO setLogColumns
 
@@ -522,7 +522,7 @@ namespace Sass {
 
   // Helper function for `printSourceSpan` to split lines to be printed
   void Logger::splitLine(sass::string line, size_t lhs_len, size_t mid_len,
-    size_t columns, sass::string& lhs, sass::string& mid, sass::string& rhs) const
+    size_t columnCount, sass::string& lhs, sass::string& mid, sass::string& rhs) const
   {
 
     // Get the ellipsis character(s) either in unicode or ASCII
@@ -575,7 +575,7 @@ namespace Sass {
     min_right = std::min(min_right, rhs_len);
 
     // Calculate available size for highlighted part
-    size_t mid_max = columns - min_left - min_right;
+    size_t mid_max = columnCount - min_left - min_right;
 
     // Check if middle parts needs shortening
     if (mid_len > mid_max) {
@@ -648,7 +648,7 @@ namespace Sass {
 
   // Print `amount` of `traces` to output stream `os`.
   void Logger::writeStackTraces(sass::ostream& os, const StackTraces& traces,
-    const sass::string& indent, bool showPos, size_t amount)
+    const sass::string& traceIndent, bool showPos, size_t amount)
   {
     sass::sstream strm;
 
@@ -712,7 +712,7 @@ namespace Sass {
       }
 
       if (showPos) {
-        os << indent;
+        os << traceIndent;
         os << std::left << std::setfill(' ')
           << std::setw(max + 2) << traced[i].first;
         os << traced[i].second;

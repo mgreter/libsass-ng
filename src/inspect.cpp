@@ -436,7 +436,7 @@ namespace Sass {
     }
   }
 
-  void Inspect::renderQuotedString(sass::string_view text, uint8_t quotes)
+  void Inspect::renderQuotedString(sass::string_view text, uint8_t quoteCharacter)
   {
 
     // Scan the string first, dart-sass seems to do some fancy
@@ -446,26 +446,26 @@ namespace Sass {
     bool includesDoubleQuote = text.find($quote) != sass::string::npos;
 
     // If both quotes are encountered
-    if (quotes == $nul) {
-      if (includesSingleQuote) quotes = $quote;
-      else if (includesDoubleQuote) quotes = $apos;
-      else quotes = $quote;
+    if (quoteCharacter == $nul) {
+      if (includesSingleQuote) quoteCharacter = $quote;
+      else if (includesDoubleQuote) quoteCharacter = $apos;
+      else quoteCharacter = $quote;
     }
 
-    append_char(quotes);
+    append_char(quoteCharacter);
 
     uint8_t chr, next;
     for (size_t i = 0, iL = text.size(); i < iL; i++) {
       chr = text[i];
       switch (chr) {
       case $apos:
-        if (quotes == $apos) {
+        if (quoteCharacter == $apos) {
           append_char($backslash);
         }
         append_char($apos);
         break;
       case $quote:
-        if (quotes == $quote) {
+        if (quoteCharacter == $quote) {
           append_char($backslash);
         }
         append_char($quote);
@@ -524,7 +524,7 @@ namespace Sass {
       }
     }
 
-    append_char(quotes);
+    append_char(quoteCharacter);
 
   }
   // EO renderQuotedString
