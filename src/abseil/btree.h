@@ -768,6 +768,9 @@ struct btree_iterator {
       : node(n),
         position(p) {
   }
+  btree_iterator(const btree_iterator &) = default;
+  template <typename N = Node,
+            typename std::enable_if<std::is_const<N>::value, int>::type = 0>
   btree_iterator(const iterator &x)
       : node(x.node),
         position(x.position) {
