@@ -29,6 +29,11 @@ namespace Sass {
         imp_path(std::move(imp)),
         abs_path(std::move(abs))
       {}
+      Paths(const Paths&) = default;
+      Paths(Paths&&) = default;
+      // Shared path records are immutable; updates replace the entire record.
+      Paths& operator=(const Paths&) = delete;
+      Paths& operator=(Paths&&) = delete;
     };
 
     SharedPtr<Paths> paths;

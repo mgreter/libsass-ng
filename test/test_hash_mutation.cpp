@@ -9,6 +9,7 @@
 #include "../src/plugins.hpp"
 #include "../src/css_imported.hpp"
 #include "../src/exceptions.hpp"
+#include "../src/eval.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -52,6 +53,12 @@ static_assert(std::is_copy_constructible<Sass::InterpolationMethod>::value, "Int
 static_assert(std::is_move_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be moved");
 static_assert(!std::is_copy_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");
 static_assert(!std::is_move_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");
+static_assert(std::is_copy_constructible<Sass::Color>::value, "Color construction remains available");
+static_assert(std::is_move_constructible<Sass::Color>::value, "Color move construction remains available");
+static_assert(!std::is_copy_assignable<Sass::Color>::value, "Color has reference-counted identity");
+static_assert(!std::is_move_assignable<Sass::Color>::value, "Color has reference-counted identity");
+static_assert(!std::is_copy_assignable<Sass::Eval>::value, "Eval cannot rebind context");
+static_assert(!std::is_move_assignable<Sass::Eval>::value, "Eval cannot rebind context");
 static_assert(!std::is_copy_constructible<Sass::Emitter>::value, "Emitter owns its output");
 static_assert(!std::is_copy_assignable<Sass::Emitter>::value, "Emitter owns its output");
 static_assert(std::is_move_constructible<Sass::Emitter>::value, "Emitter can transfer its output");

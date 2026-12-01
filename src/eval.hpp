@@ -222,6 +222,9 @@ namespace Sass {
     Eval(Compiler& compiler,
       Logger& logger,
       bool isCss = false);
+    Eval(const Eval&) = default;
+    // Assignment cannot rebind the compiler and logger or replace owned evaluation state.
+    Eval& operator=(const Eval&) = delete;
 
     bool _operandAllowsSlash(const Expression* node) const;
 

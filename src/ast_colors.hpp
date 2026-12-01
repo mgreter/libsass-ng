@@ -369,6 +369,11 @@ namespace Sass {
 
     // Copy constructor
     Color(const Color* ptr);
+    Color(const Color&) = default;
+    Color(Color&&) = default;
+    // Assignment cannot rebind the color space or replace AST reference-counted identity.
+    Color& operator=(const Color&) = delete;
+    Color& operator=(Color&&) = delete;
 
     double channel(const sass::string& channel) const;
 
