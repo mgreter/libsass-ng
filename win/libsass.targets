@@ -186,6 +186,8 @@
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\modules.hpp" />
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\backtrace.hpp" />
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\cssize.hpp" />
+    <ClInclude Include="$(LIBSASS_HEADERS_DIR)\col_spaces.hpp" />
+    <ClInclude Include="$(LIBSASS_HEADERS_DIR)\css_clone.hpp" />
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\emitter.hpp" />
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\environment.hpp" />
     <ClInclude Include="$(LIBSASS_HEADERS_DIR)\extender.hpp" />
@@ -232,6 +234,8 @@
     <ClCompile Include="$(LIBSASS_SRC_DIR)\constants.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\compiler.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\color_maps.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_spaces.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\css_clone.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\environment.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\import.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\logger.cpp" />

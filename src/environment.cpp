@@ -85,7 +85,8 @@ namespace Sass {
 #if defined(_WIN32)
     // The allocation base of the region is the end of the reserved stack
     MEMORY_BASIC_INFORMATION mbi;
-    if (VirtualQuery(&probe, &mbi, sizeof(mbi)) != 0) {
+    char stackProbe = 0;
+    if (VirtualQuery(&stackProbe, &mbi, sizeof(mbi)) != 0) {
       low = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
     }
 #elif defined(__APPLE__)
