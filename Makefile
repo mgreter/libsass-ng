@@ -217,6 +217,7 @@ lib:
 	$(MKDIR) lib
 
 lib/libsass.a: $(COBJECTS) $(OBJECTS) | lib
+	$(RM) $@
 	$(AR) rcvs $@ $(COBJECTS) $(OBJECTS)
 
 lib/libsass.so: $(COBJECTS) $(OBJECTS) | lib
