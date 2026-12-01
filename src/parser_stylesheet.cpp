@@ -3280,7 +3280,7 @@ namespace Sass {
         ++end;
       }
       if (end != runStart) {
-        buffer.text.buffer.append(runStart, end - runStart);
+        buffer.text.buffer.append(runStart, static_cast<size_t>(end - runStart));
         scanner.position = end;
         scanner.offset.column += static_cast<uint32_t>(end - runStart);
         scanner.relevant = scanner.offset;
