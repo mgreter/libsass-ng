@@ -388,7 +388,17 @@ static void getopt_check_and_consume_arguments(struct SassGetOpt* getopt)
     if (arg.optional) requiring -= 1;
   }
   size_t have_size = getopt->args.size();
-  for (size_t i = 0; i < have_size; i += 1) {
+  size_t check_size = have_size > requiring ? have_size : requiring;
+  for (size_t i = 0; i < check_size; i += 1) {
+    if (i >= have_size) {
+      sass::sstream strm;
+      sass::string value(getopt->arguments[i].name);
+      StringUtils::replaceAll(value, "'", "\\'");
+      strm << "missing required argument '" << value << "'";
+      sass::string msg(strm.str());
+      getopt_error(getopt, msg.c_str());
+      return; // return after error
+    }
     if (want_size <= i) {
       sass::sstream strm;
       sass::string value(getopt->args[i]);
@@ -398,21 +408,9 @@ static void getopt_check_and_consume_arguments(struct SassGetOpt* getopt)
       getopt_error(getopt, msg.c_str());
       return; // return after error
     }
-    else {
-      // Call back to registered handler
-      getopt->arguments[i].cb(getopt, getopt->args[i].c_str());
-    }
+    // Call back to registered handler
+    getopt->arguments[i].cb(getopt, getopt->args[i].c_str());
   }
-  for (size_t i = have_size; i < requiring; i += 1) {
-    sass::sstream strm;
-    sass::string value(getopt->arguments[i].name);
-    StringUtils::replaceAll(value, "'", "\\'");
-    strm << "missing required argument '" << value << "'";
-    sass::string msg(strm.str());
-    getopt_error(getopt, msg.c_str());
-    return; // return after error
-  }
-
 }
 
 // Find the enum with the exact name (case-insensitive)

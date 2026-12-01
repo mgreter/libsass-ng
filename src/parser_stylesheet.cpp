@@ -139,7 +139,6 @@ namespace Sass {
 
     case $rbrace:
       error("unmatched \"}\".", scanner.rawSpan());
-      return nullptr; // satisfy falltrhough warning
 
     default:
       if (inStyleRule || inUnknownAtRule || inMixin || inContentBlock) {
@@ -150,7 +149,6 @@ namespace Sass {
       }
 
     }
-    return nullptr;
   }
   // EO readStatement
 

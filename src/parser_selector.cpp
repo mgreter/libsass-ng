@@ -453,7 +453,6 @@ namespace Sass {
     default:
       error("Expected \"]\".",
         scanner.rawSpanFrom(start));
-      throw "Unreachable";
     }
   }
   // EO readAttributeOperator

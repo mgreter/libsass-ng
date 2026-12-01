@@ -53,7 +53,6 @@ namespace Sass {
     lastSilentComment = ScssParser::readSilentComment();
     error("Silent comments aren't allowed in plain CSS.",
       scanner.relevantSpanFrom(start));
-    return lastSilentComment.detach();
   }
   // EO readSilentComment
 
@@ -65,7 +64,6 @@ namespace Sass {
     lastSilentComment = ScssParser::readSilentComment();
     error("Silent comments aren't allowed in plain CSS.",
       scanner.relevantSpanFrom(start));
-    return !lastSilentComment.isNull();
   }
   // EO readSilentComment
 
@@ -317,6 +315,5 @@ namespace Sass {
     SourceSpan pstate(scanner.relevantSpanFrom(start));
     ExpressionObj expression = ScssParser::readNamespacedExpression(ns, start);
     error("Module namespaces aren't allowed in plain CSS.", pstate);
-    return expression;
   }
 }

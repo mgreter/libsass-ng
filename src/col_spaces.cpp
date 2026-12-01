@@ -298,7 +298,6 @@ namespace Sass {
         return rv;
 
       }
-      return SASS_MEMORY_NEW(Color, pstate, ColorSpaces::rgb, 1, 1, 1, 1);
     }
     else if (dest == ColorSpaces::rgb) {
       return Color::rgb(pstate,
@@ -319,7 +318,6 @@ namespace Sass {
         pstate, red, green, blue, alpha,
         missingLightness, missingChroma, missingHue);
     }
-    return nullptr;
   }
 
   /////////////////////////////////////////////////////////////////////////
@@ -480,8 +478,6 @@ namespace Sass {
         + ColorSpaces::lmsToOklab[7] * mediumScaled
         + ColorSpaces::lmsToOklab[8] * shortScaled,
         alpha);
-
-      return nullptr;
     }
     else if (dest == ColorSpaces::oklch) {
       // This is equivalent to converting to OKLab and then to OKLCH, but we

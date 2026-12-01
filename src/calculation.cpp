@@ -694,12 +694,6 @@ namespace Sass {
         return SASS_MEMORY_NEW(Calculation, pstate, str_round, { numberString });
       }
       return SASS_MEMORY_NEW(Calculation, pstate, str_round, { arg_0 });
-
-      CallStackFrame frame(logger, arg_0->pstate());
-      throw Exception::SassScriptException("Single argument " +
-        arg_0->toString() + " expected to be simplifiable.",
-        logger, arg_0->pstate()
-      );
     }
     // EO calc_round_1
 

@@ -420,7 +420,6 @@ namespace Sass {
           }
 
         }
-        return SASS_MEMORY_NEW(Boolean, pstate, false);
       }
 
       /*******************************************************************/

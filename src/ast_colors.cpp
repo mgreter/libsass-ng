@@ -367,8 +367,6 @@ namespace Sass {
     else {
       return converted.detach();
     }
-
-    return converted.detach();
   }
 
   Color::Color(const SourceSpan& pstate, const ColorSpace& space, double c0, double c1, double c2, double alpha, const sass::string& disp, bool parsed)

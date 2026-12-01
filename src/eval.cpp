@@ -1975,7 +1975,6 @@ namespace Sass {
           logger, node->pstate());
       }
     }
-    return node->accept(this);
   }
 
   void Eval::_checkCalculationArguments(Calc::CFN fn, FunctionExpression* node, size_t maxArgs)
@@ -3358,10 +3357,12 @@ namespace Sass {
           logger.addDeprecation(sels.str(), compound->pstate());
           #endif
 
+          #if !SassRestrictCompoundExtending
           // Make this an error once deprecation is over
           for (const SimpleSelectorObj& simple : compound->elements()) {
             _extensionStore->addExtension(readStyleRule->selector(), simple, mediaQueries, e, e->is_optional());
           }
+#endif
 
         }
         else {

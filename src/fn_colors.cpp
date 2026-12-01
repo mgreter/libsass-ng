@@ -87,22 +87,8 @@ namespace Sass {
     {
       if (value == nullptr) return false;
       return value->isSpecialNumber();
-      if (/*const Calculation* calc = */value->isaCalculation()) {
-        return true;
-      }
-      const String* str = value->isaString();
-      if (str == nullptr) return false;
-      if (str->hasQuotes()) return false;
-      if (str->value().size() < 6) return false;
-      return startsWith(str->value(), "calc(", 5)
-        || startsWith(str->value(), "var(", 4)
-        || startsWith(str->value(), "env(", 4)
-        || startsWith(str->value(), "min(", 4)
-        || startsWith(str->value(), "max(", 4)
-        || startsWith(str->value(), "attr(", 5)
-        || startsWith(str->value(), "clamp(", 6);
     }
-    // EO isSpecialNumber 
+    // EO isSpecialNumber
 
     // Implements regex check against /^[a-zA-Z]+\s*=/
     static bool isMsFilterStart(const sass::string& text)
@@ -848,7 +834,6 @@ namespace Sass {
 
         return rv;
       }
-      return nullptr;
     }
 
 
@@ -1480,10 +1465,6 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         // if (auto color = rv->isaColor())
         //   std::cerr << "fnHwb4arg: " << color->debug() << "\n";
         return rv;
-
-
-        return hwbFn(Strings::hwb,
-          arguments, pstate, compiler, false);
       }
 
       // static BUILT_IN_FN(fnHwb3arg)
@@ -1944,8 +1925,6 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
             InterpolationMethod(space),
             1.0 - w, false);
         }
-
-        return arguments[0];
 
 
 

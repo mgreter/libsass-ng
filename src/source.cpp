@@ -351,7 +351,6 @@ namespace Sass {
       return source->getLine(
         line - lineDelta);
     }
-    return sass::string();
   }
   // EO getLine
 

@@ -547,7 +547,6 @@ namespace Sass {
     else if (isNewline(first)) {
       error("Expected escape sequence.",
         scanner.rawSpan());
-      return 0;
     }
     else if (isHex(first)) {
       uint32_t value = 0;
