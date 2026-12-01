@@ -51,6 +51,9 @@ test_robin: build/test_robin
 test_json: build/test_json
 	build/test_json
 
+test_base64: build/test_base64
+	build/test_base64
+
 build:
 	@mkdir build
 
@@ -96,10 +99,13 @@ build/test_robin: test_robin.cpp ../src/tessil/robin_set.h ../src/tessil/robin_h
 build/test_json: test_json.cpp ../src/json.cpp ../src/json.hpp | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
+build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../src/b64/encode.hpp | build
+	$(CXX) $(CXXFLAGS) -o $@ test_base64.cpp ../src/cencode.cpp
+
 ../lib/libsass.a:
 	$(MAKE) -C .. static
 
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json clean
+.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 clean

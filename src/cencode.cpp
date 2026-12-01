@@ -80,7 +80,6 @@ namespace base64 {
       result = (fragment & 0x03f) >> 0;
       *codechar++ = base64_encode_value(result);
 
-      ++(state_in->stepcount);
       }
     }
     /* control should not reach here */
