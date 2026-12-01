@@ -256,22 +256,21 @@ namespace Sass {
     return buffer.buffer;
   }
 
-  // Consumes and returns a natural number.
+  // Consumes a natural number.
   // That is, a non - negative integer.
   // Doesn't support scientific notation.
-  double Parser::naturalNumber()
+  void Parser::naturalNumber()
   {
     if (!isDigit(scanner.peekChar())) {
       error("Expected digit.",
         scanner.rawSpan());
     }
-    uint8_t first = scanner.readChar();
-    double number = asDecimal(first);
-    while (isDigit(scanner.peekChar())) {
-      number = asDecimal(scanner.readChar())
-        + number * 10;
-    }
-    return number;
+    const char* start = scanner.position;
+    const char* end = start + 1;
+    while (end < scanner.endpos && isDigit(static_cast<uint8_t>(*end))) ++end;
+    scanner.position = end;
+    scanner.offset.column += static_cast<uint32_t>(end - start);
+    scanner.relevant = scanner.offset;
   }
   // EO naturalNumber
 

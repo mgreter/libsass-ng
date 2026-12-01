@@ -454,15 +454,14 @@ namespace Sass {
     // Consumes a number value.
     Number* readNumberValue();
 
-    // Consumes the decimal component of a number and returns its value, or 0
-    // if there is no decimal component. If [allowTrailingDot] is `false`, this
+    // Consumes the decimal component of a number, if present.
+    // If [allowTrailingDot] is `false`, this
     // will throw an error if there's a dot without any numbers following it.
     // Otherwise, it will ignore the dot without consuming it.
-    double tryDecimal(bool allowTrailingDot = false);
+    void tryDecimal(bool allowTrailingDot = false);
 
-    // Consumes the exponent component of a number and returns
-    // its value, or 1 if there is no exponent component.
-    double tryExponent();
+    // Consumes the exponent component of a number, if present.
+    void tryExponent();
 
     // Consumes a unicode range expression.
     StringExpression* readUnicodeRange();

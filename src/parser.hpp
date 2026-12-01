@@ -136,10 +136,10 @@ namespace Sass {
     // string—that is, it doesn't include quotes and its escapes are resolved.
     sass::string string();
 
-    // Consumes and returns a natural number.
+    // Consumes a natural number.
     // That is, a non - negative integer.
     // Doesn't support scientific notation.
-    double naturalNumber();
+    void naturalNumber();
 
     // Consumes tokens until it reaches a top-level `";"`, `")"`, `"]"`,
     // or `"}"` and returns their contents as a string. If [allowEmpty]

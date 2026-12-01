@@ -3037,47 +3037,36 @@ namespace Sass {
     return strtod(str, NULL);
   }
 
-  // Consumes the decimal component of a number and returns its value, or 0
-  // if there is no decimal component. If [allowTrailingDot] is `false`, this
+  // Consumes the decimal component of a number, if present.
+  // If [allowTrailingDot] is `false`, this
   // will throw an error if there's a dot without any numbers following it.
   // Otherwise, it will ignore the dot without consuming it.
-  double StylesheetParser::tryDecimal(bool allowTrailingDot)
+  void StylesheetParser::tryDecimal(bool allowTrailingDot)
   {
-    // Offset start(scanner.offset);
-    StringScannerState state(scanner.state());
-    if (scanner.peekChar() != $dot) return 0.0;
+    if (scanner.peekChar() != $dot) return;
 
     if (!isDigit(scanner.peekChar(1))) {
-      if (allowTrailingDot) return 0.0;
+      if (allowTrailingDot) return;
       scanner.consumedChar($dot);
       error("Expected digit.",
         scanner.rawSpan());
     }
 
     scanner.readChar();
-    while (isDigit(scanner.peekChar())) {
-      scanner.readChar();
-    }
-
-    // Use built-in double parsing so that we don't accumulate
-    // floating-point errors for numbers with lots of digits.
-    sass::string nr(scanner.substring(state.position));
-    return sass_strtod(nr.c_str());
+    naturalNumber();
   }
   // EO tryDecimal
 
-  // Consumes the exponent component of a number and returns
-  // its value, or 1 if there is no exponent component.
-  double StylesheetParser::tryExponent()
+  // Consumes the exponent component of a number, if present.
+  void StylesheetParser::tryExponent()
   {
     uint8_t first = scanner.peekChar();
-    if (first != $e && first != $E) return 1.0;
+    if (first != $e && first != $E) return;
 
     uint8_t next = scanner.peekChar(1);
-    if (!isDigit(next) && next != $minus && next != $plus) return 1.0;
+    if (!isDigit(next) && next != $minus && next != $plus) return;
 
     scanner.readChar();
-    double exponentSign = next == $minus ? -1.0 : 1.0;
     if (next == $plus || next == $minus) scanner.readChar();
     if (!isDigit(scanner.peekChar())) {
       SourceSpan span(scanner.relevantSpan());
@@ -3088,13 +3077,7 @@ namespace Sass {
         scanner.relevantSpan());
     }
 
-    double exponent = 0.0;
-    while (isDigit(scanner.peekChar())) {
-      exponent *= 10.0;
-      exponent += scanner.readChar() - $0;
-    }
-
-    return sass::pow(10.0, exponentSign * exponent);
+    naturalNumber();
   }
   // EO tryExponent
 
