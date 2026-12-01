@@ -690,8 +690,8 @@ namespace Sass {
         return nr_number->copyWithNewValue(
           sass::round(nr_number->value()));
       }
-      if (auto str_number = SASS_CAST(String, arg_0)) {
-        return SASS_MEMORY_NEW(Calculation, pstate, str_round, { str_number });
+      if (auto numberString = SASS_CAST(String, arg_0)) {
+        return SASS_MEMORY_NEW(Calculation, pstate, str_round, { numberString });
       }
       return SASS_MEMORY_NEW(Calculation, pstate, str_round, { arg_0 });
 
@@ -726,8 +726,8 @@ namespace Sass {
         Round::RNDSTRAT strategy = Round::Parse(strat->value());
         if (strategy != Round::RNDSTRAT::OTHER)
         {
-          if (const String* str_number = SASS_CAST(String, arg_1)) {
-            if (str_number->isVar()) {
+          if (const String* stepString = SASS_CAST(String, arg_1)) {
+            if (stepString->isVar()) {
               return SASS_MEMORY_NEW(Calculation, pstate,
                 str_round, { arg_0, arg_1 });
             }

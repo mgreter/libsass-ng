@@ -229,8 +229,8 @@ namespace Sass {
     const SimpleSelectors& rhs)
   {
     for (const SimpleSelector* sel : rhs) {
-      if (const IDSelector* ids = sel->isaIDSelector()) {
-        if (ids->name() != name()) return {};
+      if (const IDSelector* idSelector = sel->isaIDSelector()) {
+        if (idSelector->name() != name()) return {};
       }
     }
     // Dispatch to base implementation
