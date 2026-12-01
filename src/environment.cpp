@@ -178,9 +178,9 @@ namespace Sass {
 
   EnvRefs* EnvRoot::createInternalScope()
   {
-    EnvRefs* idxs = new EnvRefs(*this, nullptr, false, true, false);
-    scopes57.push_back(idxs);
-    return idxs;
+    EnvRefs* scope = new EnvRefs(*this, nullptr, false, true, false);
+    scopes57.push_back(scope);
+    return scope;
   }
 
   bool EnvRefs::hoistsVariables() const

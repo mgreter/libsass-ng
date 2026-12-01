@@ -249,12 +249,12 @@ namespace Sass {
   // The input `pstate` is relative to the interpolation, will
   // return a source span with absolute position in regard of
   // the original document with the interpolation inserted.
-  SourceSpan SourceItpl::adjustSourceSpan(SourceSpan& pstate) const
+  SourceSpan SourceItpl::adjustSourceSpan(SourceSpan& span) const
   {
-    pstate.position =
+    span.position =
       this->pstate.position
-      + pstate.position;
-    return pstate;
+      + span.position;
+    return span;
   }
 
   // Account additional lines if needed.

@@ -40,18 +40,18 @@ namespace Sass {
   OutputBuffer Output::getBuffer(void)
   {
     // Create an identical rendered for the hoisted part
-    Inspect inspect(outopt);
+    Inspect importInspect(outopt);
 
     // Render the hoisted imports with comments
     for (size_t i = 0; i < imports.size(); i++) {
-      imports[i]->accept(&inspect);
-      inspect.append_mandatory_linefeed();
+      imports[i]->accept(&importInspect);
+      importInspect.append_mandatory_linefeed();
     }
 
     // maybe omit semicolon if possible
-    inspect.finalize(wbuf.buffer.size() == 0);
+    importInspect.finalize(wbuf.buffer.size() == 0);
     // prepend buffer on top
-    prepend_output(inspect.output());
+    prepend_output(importInspect.output());
     // flush trailing comments
     flushCssComments();
 
