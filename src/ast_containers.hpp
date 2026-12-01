@@ -529,6 +529,27 @@ namespace Sass {
       elements_(std::move(values)),
       hash_(0) {};
 
+    Hashed& operator=(const Hashed& other)
+    {
+      if (this != &other) {
+        hash_ = 0;
+        elements_ = other.elements_;
+      }
+      return *this;
+    }
+
+    Hashed& operator=(Hashed&& other)
+    {
+      if (this != &other) {
+        hash_ = 0;
+        other.hash_ = 0;
+        // Exposed iterators may follow moved elements into this container.
+        hashCacheable_ = hashCacheable_ && other.hashCacheable_;
+        elements_ = std::move(other.elements_);
+      }
+      return *this;
+    }
+
     size_t size() const { return elements_.size(); }
     bool empty() const { return elements_.empty(); }
 

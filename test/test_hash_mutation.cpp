@@ -57,6 +57,10 @@ static_assert(std::is_copy_constructible<Sass::Color>::value, "Color constructio
 static_assert(std::is_move_constructible<Sass::Color>::value, "Color move construction remains available");
 static_assert(!std::is_copy_assignable<Sass::Color>::value, "Color has reference-counted identity");
 static_assert(!std::is_move_assignable<Sass::Color>::value, "Color has reference-counted identity");
+static_assert(std::is_copy_assignable<Sass::Hashed<Sass::ValueObj, Sass::ValueObj>>::value, "Hashed supports copy assignment");
+static_assert(std::is_move_assignable<Sass::Hashed<Sass::ValueObj, Sass::ValueObj>>::value, "Hashed supports move assignment");
+static_assert(!std::is_copy_assignable<Sass::Map>::value, "Map has reference-counted identity");
+static_assert(!std::is_move_assignable<Sass::Map>::value, "Map has reference-counted identity");
 static_assert(!std::is_copy_assignable<Sass::Eval>::value, "Eval cannot rebind context");
 static_assert(!std::is_move_assignable<Sass::Eval>::value, "Eval cannot rebind context");
 static_assert(!std::is_copy_constructible<Sass::Emitter>::value, "Emitter owns its output");
@@ -94,6 +98,31 @@ int main()
   using namespace Sass;
   const SourceSpan span;
   ValueObj f(new Boolean(span, false)), t(new Boolean(span, true));
+
+  {
+    Hashed<ValueObj, ValueObj> source, destination, expected;
+    source.insertOrSet(f, t);
+    destination.insertOrSet(t, f);
+    destination.hash();
+    destination = source;
+    require(destination.hash() == source.hash() && destination.at(f) == t, "hashed copy assignment");
+    auto& retained = destination.elements();
+    destination.hash();
+    destination = source;
+    retained[f] = f;
+    expected.insertOrSet(f, f);
+    require(destination.hash() == expected.hash(), "hashed assignment preserves exposed-reference invalidation");
+    source.hash();
+    destination = std::move(source);
+    expected.insertOrSet(f, t);
+    require(destination.hash() == expected.hash() && destination.at(f) == t, "hashed move assignment");
+    retained[f] = f;
+    expected.insertOrSet(f, f);
+    require(destination.hash() == expected.hash(), "hashed move preserves exposed-reference invalidation");
+    destination = destination;
+    destination = std::move(destination);
+    require(destination.hash() == expected.hash(), "hashed self assignment");
+  }
 
   Map map(span), expectedMap(span);
   map.insertOrSet(f, f);

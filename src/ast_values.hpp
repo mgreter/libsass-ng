@@ -508,6 +508,9 @@ namespace Sass {
 
     // Copy constructor
     Map(const Map* ptr);
+    Map(const Map&) = default;
+    // Assignment must not copy the identity of a reference-counted AST node.
+    Map& operator=(const Map&) = delete;
 
     // Return the list separator
     SassSeparator separator() const final {
