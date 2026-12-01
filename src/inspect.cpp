@@ -1361,7 +1361,7 @@ namespace Sass {
 
   static char hexCharFor(int number) {
     // return number < 0xA ? $0 + number : $a - 0xA + number;
-    return number < 0xA ? 0x30 + number : 0x61 - 0xA + number;
+    return static_cast<char>(number < 0xA ? 0x30 + number : 0x61 - 0xA + number);
   }
 
   void Inspect::_writeHexComponent(int color) {
