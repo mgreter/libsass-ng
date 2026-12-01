@@ -656,6 +656,34 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
 /////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////
 
+static void getopt_register_option(struct SassGetOpt* getopt,
+  const char short_name, const char* long_name, const char* description,
+  const bool boolean, const char* argument, const bool optional,
+  const char* default_value, const struct SassGetOptEnum* enums,
+  void (*cb) (struct SassGetOpt*, union SassOptionValue))
+{
+  getopt_guard(getopt->compiler, [&]() {
+    if (default_value && enums && !find_option_enum(enums, default_value)) {
+      sass::sstream strm;
+      strm << "default '" << default_value << "' is not valid for option '--"
+        << (long_name ? long_name : "") << "'";
+      sass::string msg(strm.str());
+      getopt_error(getopt, msg.c_str());
+      return;
+    }
+    getopt->options.emplace_back(SassOption{ short_name, long_name,
+      description, boolean, argument, optional, default_value, enums, cb });
+  });
+}
+
+static void getopt_register_argument(struct SassGetOpt* getopt,
+  bool optional, const char* name, void (*cb) (struct SassGetOpt*, const char*))
+{
+  getopt_guard(getopt->compiler, [&]() {
+    getopt->arguments.emplace_back(SassArgument{ optional, name, cb });
+  });
+}
+
 extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
@@ -732,19 +760,8 @@ extern "C" {
     // Callback function, where we pass back the given option value
     void (*cb) (struct SassGetOpt* getopt, union SassOptionValue value))
   {
-    getopt_guard(getopt->compiler, [&]() {
-      // An enum default must be one of the enums
-      if (default_value && enums && !find_option_enum(enums, default_value)) {
-        sass::sstream strm;
-        strm << "default '" << default_value << "' is not valid for option '--"
-          << (long_name ? long_name : "") << "'";
-        sass::string msg(strm.str());
-        getopt_error(getopt, msg.c_str());
-        return;
-      }
-      getopt->options.emplace_back(SassOption{ short_name, long_name,
-        description, boolean, argument, optional, default_value, enums, cb });
-    });
+    getopt_register_option(getopt, short_name, long_name, description,
+      boolean, argument, optional, default_value, enums, cb);
   }
   // EO sass_getopt_register_option
 
@@ -757,9 +774,7 @@ extern "C" {
     // Callback function, where we pass back the given argument value
     void (*cb) (struct SassGetOpt* getopt, const char* value))
   {
-    getopt_guard(getopt->compiler, [&]() {
-      getopt->arguments.emplace_back(SassArgument{ optional, name, cb });
-    });
+    getopt_register_argument(getopt, optional, name, cb);
   }
   // EO sass_getopt_register_argument
 
@@ -767,21 +782,21 @@ extern "C" {
   void ADDCALL sass_getopt_populate_options(struct SassGetOpt* getopt)
   {
 
-    /* enum: style */ sass_getopt_register_option(getopt, 't', "style", "Set output style (nested, expanded, compact or compressed).", false, "STYLE", false, nullptr, style_options, getopt_set_output_style);
-    /* enum: format */ sass_getopt_register_option(getopt, 'f', "format", "Set explicit input syntax (scss, sass, css or auto).", false, "SYNTAX", true, "auto", format_options, getopt_set_input_format);
-    /* path */ sass_getopt_register_option(getopt, 'I', "include-path", "Add include path to look for imports.", false, "PATH", false, nullptr, nullptr, getopt_add_include_path);
-    /* path */ sass_getopt_register_option(getopt, '\0', "load-path", "Add include path to look for imports.", false, "PATH", false, nullptr, nullptr, getopt_add_include_path);
-    /* path */ sass_getopt_register_option(getopt, 'P', "plugin-path", "Add plugin path to auto load plugins.", false, "PATH", false, nullptr, nullptr, getopt_load_plugins);
-    /* enum: mode */ sass_getopt_register_option(getopt, 'm', "sourcemap", "Set how to create and emit source mappings.", false, "TYPE", true, "create", srcmap_options, getopt_set_srcmap_mode);
-    /* bool */ sass_getopt_register_option(getopt, '\0', "sourcemap-file-urls", "Emit absolute file:// urls in includes array.", true, nullptr, true, nullptr, nullptr, getopt_set_srcmap_file_urls);
-    /* bool */ sass_getopt_register_option(getopt, 'C', "sourcemap-contents", "Embed contents of imported files in source map.", true, nullptr, true, nullptr, nullptr, getopt_set_srcmap_contents);
-    /* path */ sass_getopt_register_option(getopt, 'M', "sourcemap-path", "Set path where source map file is saved.", false, "PATH", false, nullptr, nullptr, getopt_set_srcmap_path);
-    /* int */ sass_getopt_register_option(getopt, 'p', "precision", "Set floating-point precision for numbers.", false, "{0-12}", false, nullptr, nullptr, getopt_set_precision);
-    /* bool */ // sass_getopt_register_option(getopt, '\0', "unicode", "Enable or disable unicode in generated css output.", true, nullptr, false, nullptr, nullptr, getopt_set_unicode);
-    /* bool */ sass_getopt_register_option(getopt, 'l', "line-comments", "Emit comments showing original line numbers.", true, nullptr, false, nullptr, nullptr, cli_sass_compiler_set_line_numbers);
-    /* bool */ sass_getopt_register_option(getopt, '\0', "term-unicode", "Enable or disable terminal unicode output.", true, nullptr, false, nullptr, nullptr, getopt_set_term_unicode);
-    /* bool */ sass_getopt_register_option(getopt, '\0', "term-colors", "Enable or disable terminal ANSI color output.", true, nullptr, false, nullptr, nullptr, getopt_set_term_colors);
-    /* bool */ sass_getopt_register_option(getopt, '\0', "quiet", "Do not print any warnings to stderr.", false, nullptr, false, nullptr, nullptr, getopt_set_suppress_stderr);
+    /* enum: style */ getopt_register_option(getopt, 't', "style", "Set output style (nested, expanded, compact or compressed).", false, "STYLE", false, nullptr, style_options, getopt_set_output_style);
+    /* enum: format */ getopt_register_option(getopt, 'f', "format", "Set explicit input syntax (scss, sass, css or auto).", false, "SYNTAX", true, "auto", format_options, getopt_set_input_format);
+    /* path */ getopt_register_option(getopt, 'I', "include-path", "Add include path to look for imports.", false, "PATH", false, nullptr, nullptr, getopt_add_include_path);
+    /* path */ getopt_register_option(getopt, '\0', "load-path", "Add include path to look for imports.", false, "PATH", false, nullptr, nullptr, getopt_add_include_path);
+    /* path */ getopt_register_option(getopt, 'P', "plugin-path", "Add plugin path to auto load plugins.", false, "PATH", false, nullptr, nullptr, getopt_load_plugins);
+    /* enum: mode */ getopt_register_option(getopt, 'm', "sourcemap", "Set how to create and emit source mappings.", false, "TYPE", true, "create", srcmap_options, getopt_set_srcmap_mode);
+    /* bool */ getopt_register_option(getopt, '\0', "sourcemap-file-urls", "Emit absolute file:// urls in includes array.", true, nullptr, true, nullptr, nullptr, getopt_set_srcmap_file_urls);
+    /* bool */ getopt_register_option(getopt, 'C', "sourcemap-contents", "Embed contents of imported files in source map.", true, nullptr, true, nullptr, nullptr, getopt_set_srcmap_contents);
+    /* path */ getopt_register_option(getopt, 'M', "sourcemap-path", "Set path where source map file is saved.", false, "PATH", false, nullptr, nullptr, getopt_set_srcmap_path);
+    /* int */ getopt_register_option(getopt, 'p', "precision", "Set floating-point precision for numbers.", false, "{0-12}", false, nullptr, nullptr, getopt_set_precision);
+    /* bool */ // getopt_register_option(getopt, '\0', "unicode", "Enable or disable unicode in generated css output.", true, nullptr, false, nullptr, nullptr, getopt_set_unicode);
+    /* bool */ getopt_register_option(getopt, 'l', "line-comments", "Emit comments showing original line numbers.", true, nullptr, false, nullptr, nullptr, cli_sass_compiler_set_line_numbers);
+    /* bool */ getopt_register_option(getopt, '\0', "term-unicode", "Enable or disable terminal unicode output.", true, nullptr, false, nullptr, nullptr, getopt_set_term_unicode);
+    /* bool */ getopt_register_option(getopt, '\0', "term-colors", "Enable or disable terminal ANSI color output.", true, nullptr, false, nullptr, nullptr, getopt_set_term_colors);
+    /* bool */ getopt_register_option(getopt, '\0', "quiet", "Do not print any warnings to stderr.", false, nullptr, false, nullptr, nullptr, getopt_set_suppress_stderr);
 
   }
   // EO sass_getopt_populate_options
@@ -789,8 +804,8 @@ extern "C" {
   // Utility function to tell LibSass to register its default arguments
   void ADDCALL sass_getopt_populate_arguments(struct SassGetOpt* getopt)
   {
-    sass_getopt_register_argument(getopt, false, "INPUT_FILE|--", cli_sass_compiler_input_file_arg);
-    sass_getopt_register_argument(getopt, true, "OUTPUT_FILE|--", cli_sass_compiler_output_file_arg);
+    getopt_register_argument(getopt, false, "INPUT_FILE|--", cli_sass_compiler_input_file_arg);
+    getopt_register_argument(getopt, true, "OUTPUT_FILE|--", cli_sass_compiler_output_file_arg);
   }
   // EO sass_getopt_populate_arguments
 
