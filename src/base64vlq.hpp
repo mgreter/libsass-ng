@@ -17,10 +17,12 @@ namespace Sass {
 
     const char* CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-    const int VLQ_BASE_SHIFT = 5;
-    const int VLQ_BASE = 1 << VLQ_BASE_SHIFT;
-    const int VLQ_BASE_MASK = VLQ_BASE - 1;
-    const int VLQ_CONTINUATION_BIT = VLQ_BASE;
+    enum {
+      VLQ_BASE_SHIFT = 5,
+      VLQ_BASE = 1 << VLQ_BASE_SHIFT,
+      VLQ_BASE_MASK = VLQ_BASE - 1,
+      VLQ_CONTINUATION_BIT = VLQ_BASE
+    };
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
