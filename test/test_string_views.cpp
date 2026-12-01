@@ -75,6 +75,16 @@ void testBorrowedText()
   Inspect unquoted(options);
   unquoted.renderUnquotedString(sass::string_view("ab\n  cdX", 7));
   assert(unquoted.buffer() == "ab cd");
+  Inspect unicodeQuoted(options);
+  unicodeQuoted.renderQuotedString(high + "\xEE\x80\x80" "a");
+  assert(unicodeQuoted.buffer() == "\"\xC3\xA9\\e000 a\"");
+  Inspect unicodeUnquoted(options);
+  unicodeUnquoted.renderUnquotedString(high + "\n  " + high);
+  assert(unicodeUnquoted.buffer() == high + " " + high);
+  Emitter bytes(options);
+  bytes.append_char(0xC3);
+  bytes.write_char(0xA9);
+  assert(bytes.buffer() == high && !bytes.endsWithWhitespace());
 }
 
 void testOwnedKeys()

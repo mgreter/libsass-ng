@@ -384,7 +384,7 @@ namespace Sass {
         offset += asd - 1;
         // Like dart-sass, separate it from a following hex digit or space
         if (begin + offset + 1 < end) {
-          uint8_t next = *(begin + offset + 1);
+          uint8_t next = static_cast<uint8_t>(*(begin + offset + 1));
           if (isHex(next) || next == $space || next == $tab) append_char($space);
         }
         return true;
@@ -399,7 +399,8 @@ namespace Sass {
     // Newlines and non-ASCII bytes need the per-character handling below.
     if (!text.empty()) {
       bool plain = true;
-      for (unsigned char chr : text) {
+      for (char character : text) {
+        uint8_t chr = static_cast<uint8_t>(character);
         if (chr == $lf || chr >= 0x80) {
           plain = false;
           break;
@@ -413,7 +414,7 @@ namespace Sass {
 
     bool afterNewline = false;
     for (size_t i = 0; i < text.size(); i++) {
-      uint8_t chr = text[i];
+      uint8_t chr = static_cast<uint8_t>(text[i]);
       switch (chr) {
       case $lf:
         append_char($space);
@@ -456,7 +457,7 @@ namespace Sass {
 
     uint8_t chr, next;
     for (size_t i = 0, iL = text.size(); i < iL; i++) {
-      chr = text[i];
+      chr = static_cast<uint8_t>(text[i]);
       switch (chr) {
       case $apos:
         if (quoteCharacter == $apos) {
@@ -504,10 +505,10 @@ namespace Sass {
       case $us:
       case $del:
         append_char($backslash);
-        if (chr > 0xF) append_char(hexCharFor(chr >> 4));
-        append_char(hexCharFor(chr & 0xF));
+        if (chr > 0xF) append_char(hexCharFor(static_cast<uint8_t>(chr >> 4)));
+        append_char(hexCharFor(static_cast<uint8_t>(chr & 0xF)));
         if (iL == i + 1) break;
-        next = text[i+1];
+        next = static_cast<uint8_t>(text[i+1]);
         if (isHex(next) || next == $space || next == $tab) {
           append_mandatory_space();
         }
@@ -879,7 +880,7 @@ namespace Sass {
         }
       }
       if (attribute->modifier() != 0) {
-        append_char(attribute->modifier());
+        append_char(static_cast<uint8_t>(attribute->modifier()));
       }
     }
     // add_close_mapping(attribute);
@@ -1359,9 +1360,9 @@ namespace Sass {
     return false;
   }
 
-  static char hexCharFor(int number) {
+  static uint8_t hexCharFor(int number) {
     // return number < 0xA ? $0 + number : $a - 0xA + number;
-    return static_cast<char>(number < 0xA ? 0x30 + number : 0x61 - 0xA + number);
+    return static_cast<uint8_t>(number < 0xA ? 0x30 + number : 0x61 - 0xA + number);
   }
 
   void Inspect::_writeHexComponent(int color) {

@@ -172,7 +172,7 @@ namespace Sass {
   bool Emitter::endsWithWhitespace() const
   {
     const sass::string& buffer = wbuf.buffer;
-    if (buffer.empty() || !isWhitespace(buffer.back())) return false;
+    if (buffer.empty() || !isWhitespace(static_cast<uint8_t>(buffer.back()))) return false;
     // Count backslashes in front, an odd number escapes it
     size_t backslashes = 0;
     for (size_t i = buffer.size() - 1; i > 0 && buffer[i - 1] == '\\'; --i) {
@@ -188,7 +188,7 @@ namespace Sass {
     flush_schedules();
     parentheses_opened = false;
       // add to buffer
-    wbuf.buffer.push_back((unsigned char) chr);
+    wbuf.buffer.push_back(static_cast<char>(chr));
     // account for data in source-maps
     if (wbuf.srcmap) wbuf.srcmap->append(Offset(chr));
   }
@@ -198,7 +198,7 @@ namespace Sass {
   {
     parentheses_opened = false;
     // add to buffer
-    wbuf.buffer.push_back((unsigned char)chr);
+    wbuf.buffer.push_back(static_cast<char>(chr));
     // account for data in source-maps
     if (wbuf.srcmap) wbuf.srcmap->append(Offset(chr));
   }
@@ -297,7 +297,7 @@ namespace Sass {
     size_t minIndent = sass::string::npos;
     for (size_t pos = i + 1; pos < size;) {
       size_t start = pos;
-      while (pos < size && Character::isSpaceOrTab(text[pos])) ++pos;
+      while (pos < size && Character::isSpaceOrTab(static_cast<uint8_t>(text[pos]))) ++pos;
       if (pos == size) break;
       if (text[pos] == '\n') { ++pos; continue; }
       minIndent = std::min(minIndent, pos - start);
@@ -324,7 +324,7 @@ namespace Sass {
           append_string(" ");
           return;
         }
-        uint8_t chr = text[i++];
+        uint8_t chr = static_cast<uint8_t>(text[i++]);
         if (Character::isSpaceOrTab(chr)) continue;
         if (chr == '\n') { lineStart = i; ++newlines; continue; }
         break;

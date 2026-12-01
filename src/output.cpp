@@ -291,7 +291,7 @@ namespace Sass {
         }
         folded += ' ';
         while (i + 1 < value.size() &&
-          Character::isWhitespace(value[i + 1])) i++;
+          Character::isWhitespace(static_cast<uint8_t>(value[i + 1]))) i++;
       }
       append_token(folded, s);
     }
@@ -307,13 +307,13 @@ namespace Sass {
       }
       bool content = false;
       for (size_t i = lf + 1; i < value.size(); i++) {
-        if (!Character::isWhitespace(value[i])) { content = true; break; }
+        if (!Character::isWhitespace(static_cast<uint8_t>(value[i]))) { content = true; break; }
       }
       if (!content) {
         // Only whitespace after the first line: trim it (but not
         // escaped whitespace) and keep the fact that it existed.
         size_t end = value.size();
-        while (end > 0 && Character::isWhitespace(value[end - 1])) {
+        while (end > 0 && Character::isWhitespace(static_cast<uint8_t>(value[end - 1]))) {
           if (end >= 2 && value[end - 2] == $backslash) break;
           end--;
         }
