@@ -17,6 +17,7 @@
 //    misrepresented as being the original software.
 // 3. This notice may not be removed or altered from any source distribution.
 //
+// Modified by LibSass: explicitly convert ordered storage distances to size_type.
 
 #ifndef SFL_SMALL_VECTOR_HPP_INCLUDED
 #define SFL_SMALL_VECTOR_HPP_INCLUDED
@@ -319,7 +320,7 @@ public:
             (
                 data_.ref_to_alloc(),
                 data_.first_,
-                std::distance(data_.first_, data_.eos_)
+                capacity()
             );
         }
     }
@@ -510,7 +511,7 @@ public:
     SFL_NODISCARD
     size_type size() const noexcept
     {
-        return std::distance(data_.first_, data_.last_);
+        return static_cast<size_type>(std::distance(data_.first_, data_.last_));
     }
 
     SFL_NODISCARD
@@ -526,7 +527,7 @@ public:
     SFL_NODISCARD
     size_type capacity() const noexcept
     {
-        return std::distance(data_.first_, data_.eos_);
+        return static_cast<size_type>(std::distance(data_.first_, data_.eos_));
     }
 
     SFL_NODISCARD
@@ -1830,7 +1831,7 @@ private:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    std::distance(data_.first_, data_.eos_)
+                    capacity()
                 );
             }
 

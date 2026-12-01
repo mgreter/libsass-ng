@@ -1,0 +1,81 @@
+#include "../src/sfl/small_vector.hpp"
+
+#include <cassert>
+#include <iterator>
+#include <memory>
+#include <stdexcept>
+
+namespace {
+std::size_t allocated = 0;
+std::size_t deallocated = 0;
+int active = 0;
+
+template <class T>
+struct TrackingAllocator {
+  typedef T value_type;
+  TrackingAllocator() = default;
+  template <class U> TrackingAllocator(const TrackingAllocator<U>&) {}
+  T* allocate(std::size_t n) {
+    T* p = std::allocator<T>().allocate(n);
+    allocated += n;
+    return p;
+  }
+  void deallocate(T* p, std::size_t n) {
+    deallocated += n;
+    std::allocator<T>().deallocate(p, n);
+  }
+};
+
+struct Value {
+  explicit Value(int v = 0) : value(v) { ++active; }
+  Value(const Value& rhs) : value(rhs.value) {
+    if (value == 4) throw std::runtime_error("copy failed");
+    ++active;
+  }
+  Value(Value&& rhs) noexcept : value(rhs.value) { ++active; }
+  ~Value() { --active; }
+  int value;
+};
+
+struct InputIterator {
+  typedef std::input_iterator_tag iterator_category;
+  typedef Value value_type;
+  typedef std::ptrdiff_t difference_type;
+  typedef const Value* pointer;
+  typedef const Value& reference;
+  pointer ptr;
+  reference operator*() const { return *ptr; }
+  InputIterator& operator++() { ++ptr; return *this; }
+  bool operator==(const InputIterator& other) const { return ptr == other.ptr; }
+  bool operator!=(const InputIterator& other) const { return !(*this == other); }
+};
+}
+
+int main()
+{
+  {
+    sfl::small_vector<int, 2, TrackingAllocator<int>> v;
+    assert(v.size() == 0 && v.capacity() == 2);
+    v.push_back(1);
+    v.push_back(2);
+    v.push_back(3);
+    assert(v.size() == 3 && v.capacity() >= 3);
+    assert(v[0] == 1 && v[2] == 3);
+    assert(allocated == v.capacity());
+  }
+  assert(deallocated == allocated);
+  allocated = deallocated = 0;
+  {
+    Value values[] = {Value(0), Value(1), Value(2), Value(3), Value(4)};
+    bool caught = false;
+    try {
+      sfl::small_vector<Value, 2, TrackingAllocator<Value>> v(
+        InputIterator{values}, InputIterator{values + 5});
+    } catch (const std::runtime_error&) {
+      caught = true;
+    }
+    assert(caught && active == 5);
+    assert(allocated > 2 && deallocated == allocated);
+  }
+  assert(active == 0);
+}
