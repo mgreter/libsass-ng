@@ -194,7 +194,7 @@ namespace Sass {
     }
     // Avoid streams (precision is clamped, so the result always fits)
     char buf[1024];
-    int len = snprintf(buf, sizeof(buf), outopt.nr_sprintf, nr);
+    int len = snprintf(buf, sizeof(buf), "%.*f", outopt.precision, nr);
     if (len < 0) return sass::string();
     if (len >= int(sizeof(buf))) len = int(sizeof(buf)) - 1;
     buf[len] = 0;
