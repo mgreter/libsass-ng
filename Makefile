@@ -356,8 +356,8 @@ clean-objects: | lib
 clean: clean-objects
 	$(RM) $(CLEANUPS)
 
-clean-all:
-	$(MAKE) -C $(SASS_SASSC_PATH) clean
+clean-all: clean
+	$(MAKE) -C $(SASS_SASSC_PATH) clean SASS_LIBSASS_PATH=
 
 lib-file: lib-file-$(BUILD)
 lib-opts: lib-opts-$(BUILD)
