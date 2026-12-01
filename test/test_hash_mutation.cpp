@@ -1,5 +1,6 @@
 #include "../src/ast_selectors.hpp"
 #include "../src/ast_values.hpp"
+#include "../src/ast_colors.hpp"
 #include "../src/environment.hpp"
 #include "../src/memory_pool.hpp"
 #include "../src/sources.hpp"
@@ -25,6 +26,10 @@ static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool 
 static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should be copy assignable");
 static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
+static_assert(std::is_copy_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be passed by value");
+static_assert(std::is_move_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be moved");
+static_assert(!std::is_copy_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");
+static_assert(!std::is_move_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");
 static_assert(!std::is_copy_constructible<Sass::Emitter>::value, "Emitter owns its output");
 static_assert(!std::is_copy_assignable<Sass::Emitter>::value, "Emitter owns its output");
 static_assert(std::is_move_constructible<Sass::Emitter>::value, "Emitter can transfer its output");

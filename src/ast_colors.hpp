@@ -50,6 +50,12 @@ namespace Sass {
       space(space), hue(hue)
     {}
 
+    InterpolationMethod(const InterpolationMethod&) = default;
+    InterpolationMethod(InterpolationMethod&&) = default;
+    // Assignment cannot rebind the referenced color space.
+    InterpolationMethod& operator=(const InterpolationMethod&) = delete;
+    InterpolationMethod& operator=(InterpolationMethod&&) = delete;
+
     static InterpolationMethod fromValue(Logger& ctx, Value* value, const sass::string& name);
 
     static HueInterpolationMethod hueFromValue(Logger& ctx, Value* value, const sass::string& name);
