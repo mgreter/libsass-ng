@@ -580,9 +580,9 @@ namespace Sass {
     uint8_t lead = scanner.readChar();
     if (lead < 0x80) return lead;
     size_t length; uint32_t value; uint32_t minimum;
-    if ((lead & 0xE0) == 0xC0) { length = 1; value = lead & 0x1F; minimum = 0x80; }
-    else if ((lead & 0xF0) == 0xE0) { length = 2; value = lead & 0x0F; minimum = 0x800; }
-    else if ((lead & 0xF8) == 0xF0) { length = 3; value = lead & 0x07; minimum = 0x10000; }
+    if ((lead & 0xE0) == 0xC0) { length = 1; value = lead & 0x1Fu; minimum = 0x80; }
+    else if ((lead & 0xF0) == 0xE0) { length = 2; value = lead & 0x0Fu; minimum = 0x800; }
+    else if ((lead & 0xF8) == 0xF0) { length = 3; value = lead & 0x07u; minimum = 0x10000; }
     else return 0xFFFD; // stray continuation or invalid lead byte
     for (size_t i = 0; i < length; i++) {
       uint8_t next;
@@ -645,7 +645,7 @@ namespace Sass {
     if (scanIdentCharSensitive(letter)) return;
 
     sass::string msg = "Expected \"";
-    msg += letter; msg += "\".";
+    msg += static_cast<char>(letter); msg += "\".";
     scanner.offset = start;
     error(msg, scanner.rawSpan());
   }
@@ -656,7 +656,7 @@ namespace Sass {
     if (scanIdentCharInsensitive(letter)) return;
 
     sass::string msg = "Expected \"";
-    msg += letter; msg += "\".";
+    msg += static_cast<char>(letter); msg += "\".";
     scanner.offset = start;
     error(msg, scanner.rawSpan());
   }
@@ -724,7 +724,7 @@ namespace Sass {
 
     StringScannerState state = scanner.state();
     for (size_t i = 0; text[i]; i++) {
-      if (scanIdentChar(text[i], sensitive)) continue;
+      if (scanIdentChar(static_cast<uint8_t>(text[i]), sensitive)) continue;
       scanner.backtrack(state);
       return false;
     }
@@ -747,7 +747,7 @@ namespace Sass {
   {
     Offset start(scanner.offset);
     for (uint8_t i = 0; text[i]; i++) {
-      if (scanIdentChar(text[i], sensitive)) continue;
+      if (scanIdentChar(static_cast<uint8_t>(text[i]), sensitive)) continue;
       error("Expected " + name + ".",
         scanner.rawSpanFrom(start));
     }
