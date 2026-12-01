@@ -289,25 +289,25 @@ static int utf8_write_char(uint32_t unicode, char *out)
 
   if (unicode <= 0x7F) {
     /* U+0000..U+007F */
-    *o++ = unicode;
+    *o++ = static_cast<unsigned char>(unicode);
     return 1;
   } else if (unicode <= 0x7FF) {
     /* U+0080..U+07FF */
-    *o++ = 0xC0 | unicode >> 6;
-    *o++ = 0x80 | (unicode & 0x3F);
+    *o++ = static_cast<unsigned char>(0xC0 | unicode >> 6);
+    *o++ = static_cast<unsigned char>(0x80 | (unicode & 0x3F));
     return 2;
   } else if (unicode <= 0xFFFF) {
     /* U+0800..U+FFFF */
-    *o++ = 0xE0 | unicode >> 12;
-    *o++ = 0x80 | (unicode >> 6 & 0x3F);
-    *o++ = 0x80 | (unicode & 0x3F);
+    *o++ = static_cast<unsigned char>(0xE0 | unicode >> 12);
+    *o++ = static_cast<unsigned char>(0x80 | (unicode >> 6 & 0x3F));
+    *o++ = static_cast<unsigned char>(0x80 | (unicode & 0x3F));
     return 3;
   } else {
     /* U+10000..U+10FFFF */
-    *o++ = 0xF0 | unicode >> 18;
-    *o++ = 0x80 | (unicode >> 12 & 0x3F);
-    *o++ = 0x80 | (unicode >> 6 & 0x3F);
-    *o++ = 0x80 | (unicode & 0x3F);
+    *o++ = static_cast<unsigned char>(0xF0 | unicode >> 18);
+    *o++ = static_cast<unsigned char>(0x80 | (unicode >> 12 & 0x3F));
+    *o++ = static_cast<unsigned char>(0x80 | (unicode >> 6 & 0x3F));
+    *o++ = static_cast<unsigned char>(0x80 | (unicode & 0x3F));
     return 4;
   }
 }
@@ -1249,7 +1249,7 @@ void emit_string(SB *out, const char *str)
           if (unicode <= 0xFFFF) {
             *b++ = '\\';
             *b++ = 'u';
-            b += write_hex16(b, unicode);
+            b += write_hex16(b, static_cast<uint16_t>(unicode));
           } else {
             /* Produce a surrogate pair. */
             uint16_t uc, lc;
