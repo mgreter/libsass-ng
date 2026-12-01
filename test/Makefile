@@ -7,7 +7,10 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names
+test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer
+
+test_interpolation_buffer: build/test_interpolation_buffer
+	build/test_interpolation_buffer
 
 test_calc_names: build/test_calc_names
 	build/test_calc_names
@@ -82,6 +85,9 @@ build/test_scope_guard_semantics: test_scope_guard_semantics.cpp | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
 build/test_calc_names: test_calc_names.cpp ../src/calc_names.hpp build
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
+build/test_interpolation_buffer: test_interpolation_buffer.cpp ../src/interpolation.hpp build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
 build/test_shared_ptr: test_shared_ptr.cpp ../src/memory/shared_ptr.cpp | build

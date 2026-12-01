@@ -38,7 +38,7 @@ namespace Sass {
 
     void write(unsigned char character)
     {
-      buffer.push_back(character);
+      buffer.push_back(static_cast<char>(character));
     }
 
     void write(char character)
