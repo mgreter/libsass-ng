@@ -6,6 +6,7 @@
 #include "../src/file.hpp"
 #include "../src/string_utils.hpp"
 #include "../src/sources.hpp"
+#include "../src/exceptions.hpp"
 
 #include <cassert>
 #include <cerrno>
@@ -34,6 +35,7 @@ void testBorrowedText()
   assert(!StringUtils::isWhitespaceOnly(high));
   assert(StringUtils::equalsIgnoreCase(high, high));
   assert(!StringUtils::equalsIgnoreCase(high, sass::string("\xC3\x89")));
+  assert(toSentence({"one", "two", "three"}, "or", "", "", '\'') == "'one', 'two' or 'three'");
   sass::string trailing = high + " \t";
   StringUtils::makeRightTrimmed(trailing);
   assert(trailing == high);

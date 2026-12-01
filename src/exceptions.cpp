@@ -63,9 +63,9 @@ namespace Sass {
         }
       }
       buffer += prefix;
-      if (quote) buffer += quote;
+      if (quote) buffer += static_cast<char>(quote);
       buffer += *it;
-      if (quote) buffer += quote;
+      if (quote) buffer += static_cast<char>(quote);
       buffer += postfix;
       it++; i++;
     }
