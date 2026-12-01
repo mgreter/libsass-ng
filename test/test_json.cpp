@@ -136,5 +136,13 @@ int main()
   check_failures(encode_string);
   check_failures(construct_tree);
   assert(!json_decode("{\"key\":[true,]}"));
+  {
+    JsonNodeOwner node(json_decode("\"\\u00e9\\uD83D\\uDE00\\/\\\"\\\\\""));
+    assert(node);
+    char* result = json_stringify(node.get(), nullptr);
+    assert(std::strcmp(result, "\"\xC3\xA9\xF0\x9F\x98\x80/\\\"\\\\\"") == 0);
+    test_free(result);
+  }
+  assert(!json_decode("\"\\uD83D\\u0041\""));
   for (void* allocation : allocations) assert(!allocation);
 }

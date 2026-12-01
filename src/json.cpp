@@ -169,7 +169,7 @@ static void sb_free(SB *sb)
  */
 static int utf8_validate_cz(const char *s)
 {
-  unsigned char c = *s++;
+  unsigned char c = static_cast<unsigned char>(*s++);
 
   if (c <= 0x7F) {        /* 00..7F */
     return 1;
@@ -852,16 +852,16 @@ bool parse_string(const char **sp, char **out)
   }
 
   while (*s != '"') {
-    unsigned char c = *s++;
+    unsigned char c = static_cast<unsigned char>(*s++);
 
     /* Parse next character, and write it to b. */
     if (c == '\\') {
-      c = *s++;
+      c = static_cast<unsigned char>(*s++);
       switch (c) {
         case '"':
         case '\\':
         case '/':
-          *b++ = c;
+          *b++ = static_cast<char>(c);
           break;
         case 'b':
           *b++ = '\b';
@@ -1182,7 +1182,7 @@ void emit_string(SB *out, const char *str)
 
   *b++ = '"';
   while (*s != 0) {
-    unsigned char c = *s++;
+    unsigned char c = static_cast<unsigned char>(*s++);
 
     /* Encode the next character, and write it to b. */
     switch (c) {
@@ -1339,11 +1339,11 @@ static bool parse_hex16(const char **sp, uint16_t *out)
   for (i = 0; i < 4; i++) {
     c = *s++;
     if (c >= '0' && c <= '9')
-      tmp = c - '0';
+      tmp = static_cast<uint16_t>(c - '0');
     else if (c >= 'A' && c <= 'F')
-      tmp = c - 'A' + 10;
+      tmp = static_cast<uint16_t>(c - 'A' + 10);
     else if (c >= 'a' && c <= 'f')
-      tmp = c - 'a' + 10;
+      tmp = static_cast<uint16_t>(c - 'a' + 10);
     else
       return false;
 
