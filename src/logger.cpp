@@ -302,7 +302,7 @@ namespace Sass {
         StringUtils::makeRightTrimmed(lines[i]);
         // Adjust position if it is impacted
         if (beg.column > lines[i].size())
-          beg.column = lines[i].size();
+          beg.column = static_cast<uint32_t>(lines[i].size());
 
         // Write the line number and the code
         stream
