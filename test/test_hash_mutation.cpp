@@ -3,6 +3,8 @@
 #include "../src/environment.hpp"
 #include "../src/memory_pool.hpp"
 #include "../src/sources.hpp"
+#include "../src/cssize.hpp"
+#include "../src/logger.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -23,6 +25,18 @@ static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool 
 static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should be copy assignable");
 static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
+static_assert(!std::is_copy_constructible<Sass::Emitter>::value, "Emitter owns its output");
+static_assert(!std::is_copy_assignable<Sass::Emitter>::value, "Emitter owns its output");
+static_assert(std::is_move_constructible<Sass::Emitter>::value, "Emitter can transfer its output");
+static_assert(!std::is_move_assignable<Sass::Emitter>::value, "Emitter options cannot be rebound");
+static_assert(!std::is_copy_constructible<Sass::Inspect>::value, "Inspect owns its output");
+static_assert(!std::is_move_constructible<Sass::Inspect>::value, "Inspect remains immovable");
+static_assert(!std::is_copy_constructible<Sass::Cssize>::value, "Cssize owns its output");
+static_assert(!std::is_move_constructible<Sass::Cssize>::value, "Cssize remains immovable");
+static_assert(!std::is_copy_constructible<Sass::Logger>::value, "Logger owns its stream");
+static_assert(!std::is_copy_assignable<Sass::Logger>::value, "Logger owns its stream");
+static_assert(std::is_move_constructible<Sass::Logger>::value, "Logger can transfer its stream");
+static_assert(std::is_move_assignable<Sass::Logger>::value, "Logger can transfer its stream");
 
 namespace {
 

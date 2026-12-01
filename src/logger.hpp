@@ -170,6 +170,10 @@ namespace Sass {
       int precision = SassDefaultPrecision,
       size_t columns = SassDefaultColumns,
       SassOutputStyle style = SASS_STYLE_NESTED);
+    Logger(const Logger&) = delete;
+    Logger& operator=(const Logger&) = delete;
+    Logger(Logger&&) = default;
+    Logger& operator=(Logger&&) = default;
 
     // Auto-detect if colors and unicode is supported
     // Mostly depending if a terminal is connected

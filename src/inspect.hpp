@@ -62,6 +62,8 @@ namespace Sass {
     // We should probably pass an emitter, so we can switch implementation?
     Inspect(const OutputOptions& opt);
     // Inspect(Logger& logger, const OutputOptions& opt);
+    Inspect(const Inspect&) = delete;
+    Inspect& operator=(const Inspect&) = delete;
 
     void visitBlockStatements(CssNode* parent, const CssNodeVector& children);
 

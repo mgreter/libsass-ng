@@ -18,6 +18,10 @@ namespace Sass {
 
     public:
       Emitter(const OutputOptions& outopt);
+      Emitter(const Emitter&) = delete;
+      Emitter& operator=(const Emitter&) = delete;
+      Emitter(Emitter&&) = default;
+      Emitter& operator=(Emitter&&) = delete;
 
     protected:
       OutputBuffer wbuf;
