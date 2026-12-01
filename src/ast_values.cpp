@@ -1481,16 +1481,20 @@ namespace Sass {
   {
     auto kv = elements_.begin() + idx;
     // ToDo: really can't re-use memory?
-    if (false && itpair->size() == 2) {
+#if 0
+    if (itpair->size() == 2) {
       itpair->set(0, kv->first);
       itpair->set(1, kv->second);
     }
     else {
+#endif
       itpair = SASS_MEMORY_NEW(
         List, pstate(),
         { kv->first, kv->second },
         SASS_SPACE);
+#if 0
     }
+#endif
     return itpair.detach();
   }
 

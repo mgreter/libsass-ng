@@ -328,7 +328,8 @@ namespace Sass {
   // Convert to string (only for debugging)
   sass::string BinaryOpExpression::toString() const
   {
-    if (false && operand_ == SassOperator::DIV) {
+#if 0
+    if (operand_ == SassOperator::DIV) {
       sass::sstream buffer;
       buffer << "math.div(";
       const auto& left = this->left(); // Hack to make analysis work.
@@ -348,6 +349,7 @@ namespace Sass {
       return buffer.str();
     }
     else {
+#endif
       sass::sstream buffer;
       const auto& left = this->left(); // Hack to make analysis work.
       auto lhs = left->isaBinaryOpExpression();
@@ -365,7 +367,9 @@ namespace Sass {
       buffer << right->toString();
       if (rightNeedsParens) buffer << Character::$rparen;
       return buffer.str();
+#if 0
     }
+#endif
   }
 
   /////////////////////////////////////////////////////////////////////////
