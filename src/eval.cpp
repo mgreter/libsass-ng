@@ -65,10 +65,10 @@ namespace Sass {
 
   // Helper function for the division
   Value* Eval::doDivision(Value* left, Value* right,
-    BinaryOpExpression* node, Logger& logger, const SourceSpan& pstate) const
+    BinaryOpExpression* node, Logger& divisionLogger, const SourceSpan& pstate) const
   {
     // bool allowSlash = node->allowsSlash();
-    ValueObj result = left->dividedBy(right, logger, pstate);
+    ValueObj result = left->dividedBy(right, divisionLogger, pstate);
     if (Number* rv = result->isaNumber()) {
       if (left && right) {
         if (node->allowsSlash()
@@ -79,7 +79,7 @@ namespace Sass {
           rv->rhsAsSlash(right->isaNumber());
         }
         else {
-          logger.addDeprecation(pstate, Logger::WARN_MATH_DIV, [node]() {
+          divisionLogger.addDeprecation(pstate, Logger::WARN_MATH_DIV, [node]() {
             sass::string msg = "Using the division operator `/` outside of calc() is deprecated.";
             msg += "\nThis will be removed in LibSass 5.0.0.\n";
             msg += "\nRecommendation: " + node->recommendation() + " or " + node->toCalc() + "\n";
@@ -536,7 +536,7 @@ namespace Sass {
       for (const ValueObj& item : list->elements()) {
         if (item.ptr() == needle) return true;
         if (const List* inner = item->isaList()) hasContainers |= !inner->empty();
-        else if (const Map* inner = item->isaMap()) hasContainers |= !inner->empty();
+        else if (const Map* innerMap = item->isaMap()) hasContainers |= !innerMap->empty();
       }
     }
     else if (const Map* map = root->isaMap()) {
@@ -586,10 +586,10 @@ namespace Sass {
     for (size_t i = positional.size(); i < parameters.size(); i++) {
       // Try to find name in passed arguments
       Argument* argument = parameters[i];
-      const auto& name(argument->name());
+      const auto& argumentName(argument->name());
       if (named)
       {
-        const auto& it(named->find(name));
+        const auto& it(named->find(argumentName));
         // Check if we found the name
         if (it != named->end()) {
           // Append it to our positional args
@@ -1002,7 +1002,7 @@ namespace Sass {
   }
 
   /// Evaluates [interpolation] and parses the result into a [SelectorList].
-  SelectorListObj Eval::interpolationToSelector(Interpolation* itpl, bool plainCss, bool allowParent)
+  SelectorListObj Eval::interpolationToSelector(Interpolation* itpl, bool parsePlainCss, bool allowParent)
   {
     // Create a new source data object from the evaluated interpolation
     if (SourceDataObj synthetic = interpolationToSource(itpl, true, false, false)) {
@@ -1012,8 +1012,8 @@ namespace Sass {
       // Is a parser state solely represented by a source map or do we
       // need an intermediate format for them?
       // std::cerr << "EVAL STYLE RULE " << synthetic->content() << "\n";
-      SelectorParser parser(compiler, synthetic, true, plainCss);
-      parser.allowParent = allowParent; // && plainCss == false;
+      SelectorParser parser(compiler, synthetic, true, parsePlainCss);
+      parser.allowParent = allowParent; // && parsePlainCss == false;
       return parser.parseSelectorList(); // comes detached!
     }
     // Otherwise interpolation resulted in white-space only
@@ -1203,8 +1203,8 @@ namespace Sass {
       if (const ItplString* lit = item->isaItplString()) {
         combined += lit->text();
       }
-      else if (const String* lit = item->isaString()) {
-        combined += lit->value();
+      else if (const String* stringItem = item->isaString()) {
+        combined += stringItem->value();
       }
       else {
         ValueObj result;
@@ -1214,8 +1214,8 @@ namespace Sass {
         else {
           result = item->isaValue();
         }
-        if (const String* lit = result->isaString()) {
-          combined += lit->value();
+        if (const String* stringResult = result->isaString()) {
+          combined += stringResult->value();
         }
         else if (!result->isNull()) {
           combined += result->toCss(false);
@@ -1729,10 +1729,10 @@ namespace Sass {
       }
       else {
         bool hasNs = false;
-        for (const EnvRefs* current = stack.back(); current; current = current->nextScope())
+        for (const EnvRefs* scope = stack.back(); scope; scope = scope->nextScope())
         {
-         // if (current->isImport) continue;
-          Module* mod = current->module;
+         // if (scope->isImport) continue;
+          Module* mod = scope->module;
           if (mod == nullptr) continue;
           auto it = mod->moduse.find(ns);
           if (it == mod->moduse.end()) continue;
@@ -1788,11 +1788,11 @@ namespace Sass {
     }
     else if (isPlainCss) {
       // Create inner new object to execute and throw away
-      CallableObj callable = SASS_MEMORY_NEW(PlainCssCallable,
+      CallableObj cssCallable = SASS_MEMORY_NEW(PlainCssCallable,
         function->pstate(), function->name());
       RAII_FLAG(inFunction, true);
       // CallStackFrame frame(logger, function->pstate(), true);
-      return callable->execute(*this,
+      return cssCallable->execute(*this,
         args, function->pstate(),
         function->ns().empty());
     }
@@ -1825,8 +1825,8 @@ namespace Sass {
   {
     for (size_t i = 1; i < elements.size(); i++) {
       const auto& previous = elements[i - 1];
-      const auto& current = elements[i];
-      if (previous->isaString() || current->isaString()) continue;
+      const auto& currentValue = elements[i];
+      if (previous->isaString() || currentValue->isaString()) continue;
 
       const auto& previousNode = node->items()[i - 1];
       const auto& currentNode = node->items()[i];
@@ -1872,24 +1872,24 @@ namespace Sass {
         inner->pstate(), "(" + result->inspect() + ")");
       else return result.detach();
     }
-    else if (auto inner = node->isaStringExpression()) {
-      if (inner->isCalcSafe()) {
+    else if (auto stringExpression = node->isaStringExpression()) {
+      if (stringExpression->isCalcSafe()) {
         // if (node.isCalculationSafe)
         // assert(!nod_visitCalculationExpressione.hasQuotes);
-        sass::string text(inner->text()->getPlainString());
+        sass::string text(stringExpression->text()->getPlainString());
         StringUtils::makeLowerCase(text);
-        if (text == str_pi) return SASS_MEMORY_NEW(Number, inner->pstate(), Constants::Math::C_PI);
-        else if (text == str_e) return SASS_MEMORY_NEW(Number, inner->pstate(), Constants::Math::C_E);
-        else if (text == str_infinity) return SASS_MEMORY_NEW(Number, inner->pstate(), std::numeric_limits<double>::infinity());
-        else if (text == str_neg_infinity) return SASS_MEMORY_NEW(Number, inner->pstate(), -std::numeric_limits<double>::infinity());
-        else if (text == str_nan) return SASS_MEMORY_NEW(Number, inner->pstate(), std::numeric_limits<double>::quiet_NaN());
-        else { return SASS_MEMORY_NEW(String, inner->pstate(), acceptInterpolation(inner->text(), false), false); }
+        if (text == str_pi) return SASS_MEMORY_NEW(Number, stringExpression->pstate(), Constants::Math::C_PI);
+        else if (text == str_e) return SASS_MEMORY_NEW(Number, stringExpression->pstate(), Constants::Math::C_E);
+        else if (text == str_infinity) return SASS_MEMORY_NEW(Number, stringExpression->pstate(), std::numeric_limits<double>::infinity());
+        else if (text == str_neg_infinity) return SASS_MEMORY_NEW(Number, stringExpression->pstate(), -std::numeric_limits<double>::infinity());
+        else if (text == str_nan) return SASS_MEMORY_NEW(Number, stringExpression->pstate(), std::numeric_limits<double>::quiet_NaN());
+        else { return SASS_MEMORY_NEW(String, stringExpression->pstate(), acceptInterpolation(stringExpression->text(), false), false); }
       }
       else {
-        CallStackFrame frame(logger, inner->pstate());
+        CallStackFrame frame(logger, stringExpression->pstate());
         throw Exception::SassScriptException(
           "This expression can't be used in a calculation.",
-          logger, inner->pstate());
+          logger, stringExpression->pstate());
       }
     }
     else if (node->isaNumberExpression()
@@ -1916,28 +1916,28 @@ namespace Sass {
         throw Exception::SassScriptException(logger, node->pstate(),
           "Value " + result->toString() + " can't be used in a calculation.");
     }
-    else if (auto inner = node->isaBinaryOpExpression()) {
+    else if (auto binaryExpression = node->isaBinaryOpExpression()) {
 
-      if (inner->isCalcSafeOp() == false) {
-        if (inner->operand() == SassOperator::ADD)
-          throw Exception::OpNotCalcSafe(logger, inner);
-        if (inner->operand() == SassOperator::SUB)
-          throw Exception::OpNotCalcSafe(logger, inner);
+      if (binaryExpression->isCalcSafeOp() == false) {
+        if (binaryExpression->operand() == SassOperator::ADD)
+          throw Exception::OpNotCalcSafe(logger, binaryExpression);
+        if (binaryExpression->operand() == SassOperator::SUB)
+          throw Exception::OpNotCalcSafe(logger, binaryExpression);
       }
 
-      CallStackFrame frame(logger, inner->pstate());
-      if (inner->operand() != ADD && inner->operand() != SUB) {
-        if (inner->operand() != MUL && inner->operand() != DIV) {
+      CallStackFrame frame(logger, binaryExpression->pstate());
+      if (binaryExpression->operand() != ADD && binaryExpression->operand() != SUB) {
+        if (binaryExpression->operand() != MUL && binaryExpression->operand() != DIV) {
           // Optimize to report span at operator
           throw Exception::SassScriptException(
             "This operation can't be used in a calculation.",
-            compiler, inner->pstate());
+            compiler, binaryExpression->pstate());
         }
       }
       // Evaluate the arguments first in case second one throws an error
-      ValueObj lhs(_visitCalculationExpression(inner->left(), inLegacySassFunction));
-      ValueObj rhs(_visitCalculationExpression(inner->right(), inLegacySassFunction));
-      return Calc::operate(logger, inner->pstate(), inner->operand(),
+      ValueObj lhs(_visitCalculationExpression(binaryExpression->left(), inLegacySassFunction));
+      ValueObj rhs(_visitCalculationExpression(binaryExpression->right(), inLegacySassFunction));
+      return Calc::operate(logger, binaryExpression->pstate(), binaryExpression->operand(),
         lhs, rhs, inLegacySassFunction, !inSupportsDeclaration);
     }
     else {
@@ -2257,7 +2257,7 @@ namespace Sass {
     if (content == nullptr) return nullptr;
 
     // Get local reference to current content block
-    UserDefinedCallable* current = content;
+    UserDefinedCallable* currentContent = content;
 
     // Reset lexical status (RAII)
     // Influences e.g. `content-exists`
@@ -2271,10 +2271,10 @@ namespace Sass {
     // content block where the now invoked mixin was seen. This
     // allows the content calls to be "wrapped recursively".
     // Note: could have been implemented with a regular stack.
-    RAII_PTR(UserDefinedCallable, content, current->content());
+    RAII_PTR(UserDefinedCallable, content, currentContent->content());
 
     // Execute the callable and return value which must be collected
-    return _runUserDefinedCallable(c->arguments(), current, c->pstate());
+    return _runUserDefinedCallable(c->arguments(), currentContent, c->pstate());
 
   }
   // EO visitContentRule
@@ -2694,9 +2694,9 @@ namespace Sass {
 
       CssParentNode* newParent = innerCopy == nullptr ? root.ptr() : innerCopy;
 
-      RAII_FLAG(inKeyframes, inKeyframes);
-      RAII_FLAG(inUnknownAtRule, inUnknownAtRule);
-      RAII_FLAG(atRootExcludingStyleRule, atRootExcludingStyleRule);
+      LocalOption<bool> nestedKeyframes(inKeyframes, inKeyframes);
+      LocalOption<bool> nestedUnknownAtRule(inUnknownAtRule, inUnknownAtRule);
+      LocalOption<bool> nestedRootExclusion(atRootExcludingStyleRule, atRootExcludingStyleRule);
       CssMediaQueryVectorObj oldQueries = mediaQueries;
       CssMediaQueryVector oldSources(mediaQuerySources);
 
@@ -3561,7 +3561,7 @@ namespace Sass {
     for (const ImportBaseObj& import : rule->elements()) {
       // std::cerr << "Visit import rule " << typeid(*import).name() << "\n";
       if (StaticImport* stimp = import->isaStaticImport()) { acceptStaticCssImport(stimp); }
-      else if (IncludeImport* stimp = import->isaIncludeImport()) { acceptDynamicSassImport(stimp); }
+      else if (IncludeImport* dynamicImport = import->isaIncludeImport()) { acceptDynamicSassImport(dynamicImport); }
       else throw std::runtime_error("undefined behavior");
     }
     return nullptr;
@@ -3641,9 +3641,9 @@ namespace Sass {
         // This check may not be needed, but we create a
         // superfluous variable slot in the scope
         for (auto& fwds : rframe->forwards) {
-          auto it = fwds->varIdxs.find(a->variable());
-          if (it != fwds->varIdxs.end()) {
-            EnvRef vidx(it->second);
+          auto forwardedVar = fwds->varIdxs.find(a->variable());
+          if (forwardedVar != fwds->varIdxs.end()) {
+            EnvRef vidx(forwardedVar->second);
             auto& value = compiler.varRoot.getVariable(vidx);
             if (value != nullptr) hasVar = true;
           }
