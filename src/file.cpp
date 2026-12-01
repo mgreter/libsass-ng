@@ -24,10 +24,13 @@
 #endif
 
 #include <sys/stat.h>
+#include <memory>
 #include <new>
+#include <vector>
 #include "import.hpp"
 #include "sources.hpp"
 #include "unicode.hpp"
+#include "utf8/checked.h"
 #include "character.hpp"
 #include "exceptions.hpp"
 #include "string_utils.hpp"
@@ -37,6 +40,55 @@ namespace Sass {
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
+
+  static char* decode_utf16(char* contents, size_t size)
+  {
+    struct AllocatedBuffer {
+      void operator()(char* buffer) const { sass_free_memory(buffer); }
+    };
+    std::unique_ptr<char, AllocatedBuffer> original(contents);
+
+    bool big_endian = (
+      size >= 2 &&
+      static_cast<unsigned char>(contents[0]) == 0xFE &&
+      static_cast<unsigned char>(contents[1]) == 0xFF
+    );
+    bool little_endian = (
+      size >= 2 &&
+      static_cast<unsigned char>(contents[0]) == 0xFF &&
+      static_cast<unsigned char>(contents[1]) == 0xFE
+    );
+    if (!big_endian && !little_endian) return original.release();
+
+    sass::string decoded;
+    try {
+      if ((size - 2) % 2 != 0) throw utf8::invalid_utf16(0);
+
+      std::vector<utf8::uint16_t> source;
+      source.reserve((size - 2) / 2);
+      for (size_t i = 2; i < size; i += 2) {
+        unsigned char first = static_cast<unsigned char>(contents[i]);
+        unsigned char second = static_cast<unsigned char>(contents[i + 1]);
+        source.push_back(
+          big_endian
+            ? static_cast<utf8::uint16_t>((first << 8) | second)
+            : static_cast<utf8::uint16_t>((second << 8) | first)
+        );
+      }
+      utf8::utf16to8(source.begin(), source.end(), std::back_inserter(decoded));
+    }
+    catch (const utf8::exception&) {
+      decoded.assign(1, static_cast<char>(0xFF));
+    }
+
+    std::unique_ptr<char, AllocatedBuffer> converted(
+      static_cast<char*>(sass_alloc_memory(decoded.size() + 1))
+    );
+    if (converted == nullptr) throw std::bad_alloc();
+    std::copy(decoded.begin(), decoded.end(), converted.get());
+    converted.get()[decoded.size()] = '\0';
+    return converted.release();
+  }
 
   // return the current directory
   // always with forward slashes
@@ -619,6 +671,7 @@ namespace Sass {
     // returned memory must be freed
     char* slurp_file(const sass::string& path, const sass::string& CWD)
     {
+      size_t size;
       #ifdef _WIN32
         char* contents;
         DWORD dwBytes;
@@ -650,6 +703,7 @@ namespace Sass {
         if (fileSize.QuadPart < 0 || fileSize.QuadPart >= MAXDWORD)
           throw Exception::OperationError("File is too large");
         DWORD dwFileLength = DWORD(fileSize.QuadPart);
+        size = dwFileLength;
         // allocate an extra byte for the null terminator
         contents = (char*) sass_alloc_memory(size_t(dwFileLength) + 1);
         // Reported as a memory error by the compiler (the handle is closed)
@@ -677,7 +731,7 @@ namespace Sass {
           std::fclose(fd);
           return nullptr;
         }
-        const std::size_t size = st.st_size;
+        size = st.st_size;
         char* contents = static_cast<char*>(sass_alloc_memory(size + 1));
         // Reported as a memory error by the compiler
         if (contents == nullptr) {
@@ -695,7 +749,7 @@ namespace Sass {
         }
         contents[size] = '\0';
       #endif
-      return contents;
+      return decode_utf16(contents, size);
     }
     // EO slurp_file
 
