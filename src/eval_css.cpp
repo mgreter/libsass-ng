@@ -62,9 +62,10 @@ namespace Sass {
         // /*if (clone)*/ copy = SASS_MEMORY_CLONE(copy);
         auto& statements = copy->elements();
         auto index = _indexAfterImports(statements);
+        auto boundary = statements.begin() + static_cast<CssNodeVector::difference_type>(index);
         sass::vector<CssNodeObj> rest;
-        imports.insert(imports.end(), statements.begin(), statements.begin() + index);
-        css->elements().insert(css->elements().end(), statements.begin() + index, statements.end());
+        imports.insert(imports.end(), statements.begin(), boundary);
+        css->elements().insert(css->elements().end(), boundary, statements.end());
 
 
     }

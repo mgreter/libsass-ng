@@ -821,8 +821,10 @@ namespace Sass {
       // if (value) delete value;
     }
 
+    if (_endOfImports > root->compiled->size())
+      throw std::logic_error("CSS import position exceeds compiled output");
     root->compiled->elements().insert(
-      root->compiled->begin() + _endOfImports,
+      root->compiled->begin() + static_cast<CssNodeVector::difference_type>(_endOfImports),
       std::make_move_iterator(_outOfOrderImports.begin()),
       std::make_move_iterator(_outOfOrderImports.end()));
     _outOfOrderImports.clear(); // moved all, reset it
@@ -848,7 +850,8 @@ namespace Sass {
     }
     // Remove leading comments from compiled module css
     // Consumers must ensure to add the comments back in
-    current->erase(current->begin(), current->begin() + i);
+    current->erase(current->begin(),
+      current->begin() + static_cast<CssNodeVector::difference_type>(i));
 
     assert(current->size() == 0);
 
