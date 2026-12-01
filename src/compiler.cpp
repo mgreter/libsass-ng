@@ -446,10 +446,10 @@ namespace Sass {
     for (struct SassImporter* importer : importers) {
 
       // Get the external importer function
-      SassImporterLambda fn = importer->lambda;
+      SassImporterLambda callback = importer->lambda;
 
       // Call the external function, then check what it returned
-      struct SassImportList* imports = fn(imp_path.c_str(), importer, this->wrap());
+      struct SassImportList* imports = callback(imp_path.c_str(), importer, this->wrap());
       // External provider want to handle this
       if (imports != nullptr) {
         // Released when leaving this block (incl. exceptions)
@@ -475,7 +475,7 @@ namespace Sass {
             uniq_path = path_strm.str();
           }
           // create the importer struct
-          ImportRequest importer(uniq_path, ctx_path, false);
+          ImportRequest importRequest(uniq_path, ctx_path, false);
           // Check if importer returned and error state.
           // Should only happen if importer knows that
           // this import must only be handled by itself.
@@ -507,13 +507,13 @@ namespace Sass {
               if (import.syntax == SASS_IMPORT_AUTO)
                 import.syntax = SASS_IMPORT_SCSS;
               ImportStackFrame iframe(*this, &import);
-              Stylesheet* sheet = registerImport(&import);
+              Stylesheet* importedSheet = registerImport(&import);
               // Add a dynamic import to the import rule
               IncludeImport* inc = SASS_MEMORY_NEW(IncludeImport,
                 pstate, ctx_path, path_key, &import);
               // Same as `Eval::resolveIncludeImport` (module and root)
-              inc->module32(sheet);
-              inc->root47(sheet);
+              inc->module32(importedSheet);
+              inc->root47(importedSheet);
               rule->append(inc);
             }
             // Only a path was returned
@@ -543,13 +543,13 @@ namespace Sass {
               // We made sure exactly one entry was found, load its content
               if (ImportObj loaded = loadImport(resolved[0])) {
                 ImportStackFrame iframe(*this, loaded);
-                Stylesheet* sheet = registerImport(loaded);
+                Stylesheet* importedSheet = registerImport(loaded);
                 const sass::string& url(resolved[0].abs_path);
                 IncludeImport* inc = SASS_MEMORY_NEW(IncludeImport,
                   pstate, ctx_path, url, &import);
                 // Same as `Eval::resolveIncludeImport` (module and root)
-                inc->module32(sheet);
-                inc->root47(sheet);
+                inc->module32(importedSheet);
+                inc->root47(importedSheet);
                 rule->append(inc);
               }
               // Import failed to load
@@ -682,8 +682,8 @@ namespace Sass {
   uint32_t Compiler::registerBuiltInFunction(const EnvKey& name,
     const sass::string& signature, SassFnSig cb)
   {
-    auto fn = createBuiltInFunction(name, signature, cb);
-    return varRoot.idxs->fnIdxs[name] = fn; // Expose
+    auto index = createBuiltInFunction(name, signature, cb);
+    return varRoot.idxs->fnIdxs[name] = index; // Expose
   }
   // EO registerBuiltInFunction
 
@@ -691,8 +691,8 @@ namespace Sass {
   uint32_t Compiler::registerInternalFunction(const EnvKey& name,
     const sass::string& signature, SassFnSig cb)
   {
-    auto fn = createInternalFunction(name, signature, cb);
-    return varRoot.idxs->fnIdxs[name] = fn; // Expose
+    auto index = createInternalFunction(name, signature, cb);
+    return varRoot.idxs->fnIdxs[name] = index; // Expose
   }
   // EO registerBuiltInFunction
 
@@ -706,8 +706,8 @@ namespace Sass {
   uint32_t Compiler::registerBuiltInOverloadFns(const EnvKey& name,
     const sass::vector<std::pair<const sass::string, SassFnSig>>& overloads)
   {
-    auto fn = createBuiltInOverloadFns(name, overloads);
-    return varRoot.idxs->fnIdxs[name] = fn; // Expose
+    auto index = createBuiltInOverloadFns(name, overloads);
+    return varRoot.idxs->fnIdxs[name] = index; // Expose
   }
   // EO registerBuiltInOverloadFns
 
@@ -939,8 +939,8 @@ namespace Sass {
       if (!fidx.isValid()) continue;
       Callable* callable = varRoot.getFunction(fidx);
       if (callable == nullptr) continue;
-      if (BuiltInCallable* fn = callable->isaBuiltInCallable()) {
-        fn->globalReplacement(entry[1]);
+      if (BuiltInCallable* builtin = callable->isaBuiltInCallable()) {
+        builtin->globalReplacement(entry[1]);
       }
       else if (BuiltInCallables* fns = callable->isaBuiltInCallables()) {
         fns->globalReplacement(entry[1]);
@@ -968,7 +968,7 @@ namespace Sass {
 
     // load and register import
     ImportStackFrame iframe(*this, import);
-    Stylesheet* sheet = registerImport(import);
+    Stylesheet* rootSheet = registerImport(import);
 
     #ifdef DEBUG_SHARED_PTR
     // Disable reference tracking
@@ -976,7 +976,7 @@ namespace Sass {
     #endif
 
     // Return root node
-    return sheet;
+    return rootSheet;
 
   }
   // EO parseRoot
