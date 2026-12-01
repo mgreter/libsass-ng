@@ -188,8 +188,11 @@ namespace Sass {
       double value, Units units);
 
     // Copy constructor
-    Number(const Number* ptr,
-      bool childless = false);
+		Number(const Number* ptr,
+			bool childless = false);
+
+		// AST nodes are reference-counted; assignment must not copy their identity.
+		Number& operator=(const Number&) = delete;
 
 		// Numbers can't be simplified further
 		AstNode* simplify(Logger& logger) final { return this; }

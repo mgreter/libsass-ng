@@ -1,9 +1,40 @@
 #include "../src/units.hpp"
+#include "../src/ast_values.hpp"
 
 #include <cassert>
+#include <type_traits>
+#include <utility>
+
+static_assert(std::is_copy_assignable<Sass::Units>::value, "Units should be copy assignable");
+static_assert(std::is_move_assignable<Sass::Units>::value, "Units should be move assignable");
+static_assert(!std::is_copy_assignable<Sass::Number>::value, "Number has reference-counted identity");
+static_assert(!std::is_move_assignable<Sass::Number>::value, "Number has reference-counted identity");
 
 int main()
 {
+  Sass::Units source("px*em/s"), destination("deg*rad/ms");
+  assert(source.unit() == "px*em/s");
+  assert(destination.unit() == "deg*rad/ms");
+  destination = source;
+  assert(destination.unit() == "px*em/s");
+  source.unit("vh*vw/s");
+  assert(destination.unit() == "px*em/s");
+  destination = std::move(source);
+  assert(destination.unit() == "vh*vw/s");
+  assert(source.unit() == Sass::Units(source).unit());
+  destination = destination;
+  assert(destination.unit() == "vh*vw/s");
+  destination = std::move(destination);
+  assert(destination.unit() == "vh*vw/s");
+  Sass::Units unitless;
+  destination = unitless;
+  assert(destination.unit().empty());
+  Sass::Units moveSource("em*px/s");
+  assert(moveSource.unit() == "em*px/s");
+  Sass::Units moved(std::move(moveSource));
+  assert(moved.unit() == "em*px/s");
+  assert(moveSource.unit() == Sass::Units(moveSource).unit());
+
   struct TestCase {
     const char* left;
     const char* right;

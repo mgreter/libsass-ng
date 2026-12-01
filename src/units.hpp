@@ -115,7 +115,28 @@ namespace Sass {
       // stringified(std::move(other.stringified)),
       numerators(std::move(other.numerators)),
       denominators(std::move(other.denominators))
-    { }
+    { other.stringified.clear(); }
+
+    Units& operator=(const Units& other)
+    {
+      if (this != &other) {
+        stringified.clear();
+        numerators = other.numerators;
+        denominators = other.denominators;
+      }
+      return *this;
+    }
+
+    Units& operator=(Units&& other)
+    {
+      if (this != &other) {
+        stringified.clear();
+        other.stringified.clear();
+        numerators = std::move(other.numerators);
+        denominators = std::move(other.denominators);
+      }
+      return *this;
+    }
 
     // Convert units to string
     const sass::string& unit() const;
