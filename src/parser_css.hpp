@@ -27,6 +27,11 @@ namespace Sass {
       SourceDataObj source) :
       ScssParser(context, std::move(source))
     {}
+    CssParser(const CssParser&) = default;
+    CssParser(CssParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    CssParser& operator=(const CssParser&) = delete;
+    CssParser& operator=(CssParser&&) = delete;
 
   protected:
 

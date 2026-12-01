@@ -39,6 +39,11 @@ namespace Sass {
       allowParent(allowParent),
       plainCss(plainCss)
     {}
+    SelectorParser(const SelectorParser&) = default;
+    SelectorParser(SelectorParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    SelectorParser& operator=(const SelectorParser&) = delete;
+    SelectorParser& operator=(SelectorParser&&) = delete;
 
     // Parse content into selector list
     // Throws if not everything is consumed

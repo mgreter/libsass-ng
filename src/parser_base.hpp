@@ -27,6 +27,11 @@ namespace Sass {
       SourceDataObj source) :
       Parser(context, std::move(source))
     {}
+    BaseParser(const BaseParser&) = default;
+    BaseParser(BaseParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    BaseParser& operator=(const BaseParser&) = delete;
+    BaseParser& operator=(BaseParser&&) = delete;
 
   };
 

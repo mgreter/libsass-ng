@@ -27,6 +27,11 @@ namespace Sass {
       SourceDataObj source) :
       Parser(context, std::move(source))
     {}
+    MediaQueryParser(const MediaQueryParser&) = default;
+    MediaQueryParser(MediaQueryParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    MediaQueryParser& operator=(const MediaQueryParser&) = delete;
+    MediaQueryParser& operator=(MediaQueryParser&&) = delete;
 
     // Consume multiple media queries delimited by commas.
     CssMediaQueryVector* parse();

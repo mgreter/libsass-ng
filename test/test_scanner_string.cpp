@@ -1,6 +1,13 @@
 #include "../src/logger.hpp"
 #include "../src/scanner_string.hpp"
 #include "../src/sources.hpp"
+#include "../src/parser_at_root_query.hpp"
+#include "../src/parser_keyframe_selector.hpp"
+#include "../src/parser_media_query.hpp"
+#include "../src/parser_selector.hpp"
+#include "../src/parser_sass.hpp"
+#include "../src/parser_css.hpp"
+#include "../src/parser_expression.hpp"
 #include <cassert>
 #include <limits>
 #include <type_traits>
@@ -10,6 +17,15 @@ static_assert(std::is_copy_constructible<Sass::StringScanner>::value, "scanner s
 static_assert(std::is_move_constructible<Sass::StringScanner>::value, "scanner snapshots can be moved");
 static_assert(!std::is_copy_assignable<Sass::StringScanner>::value, "scanner logger cannot be rebound");
 static_assert(!std::is_move_assignable<Sass::StringScanner>::value, "scanner logger cannot be rebound");
+
+template <typename T>
+void checkParserTraits()
+{
+  static_assert(std::is_copy_constructible<T>::value, "parser copy construction must remain available");
+  static_assert(std::is_move_constructible<T>::value, "parser construction from rvalues must remain available");
+  static_assert(!std::is_copy_assignable<T>::value, "parser context cannot be rebound");
+  static_assert(!std::is_move_assignable<T>::value, "parser context cannot be rebound");
+}
 
 namespace {
 
@@ -104,6 +120,15 @@ void testBoundedPatterns()
 
 int main()
 {
+  checkParserTraits<Sass::BaseParser>();
+  checkParserTraits<Sass::AtRootQueryParser>();
+  checkParserTraits<Sass::KeyframeSelectorParser>();
+  checkParserTraits<Sass::MediaQueryParser>();
+  checkParserTraits<Sass::SelectorParser>();
+  checkParserTraits<Sass::ScssParser>();
+  checkParserTraits<Sass::SassParser>();
+  checkParserTraits<Sass::CssParser>();
+  checkParserTraits<Sass::ExpressionParser>();
   testPeekOffsets();
   testScannerSnapshots();
   testPeekOutputOffsets();

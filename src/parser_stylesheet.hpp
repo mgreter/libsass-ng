@@ -91,6 +91,9 @@ namespace Sass {
       _exclusiveAtForRule(false),
       _foundForRuleExpression(false)
     {}
+    StylesheetParser(const StylesheetParser&) = default;
+    // The inherited parser context cannot be rebound.
+    StylesheetParser& operator=(const StylesheetParser&) = delete;
 
     // Main parser entry function
     Stylesheet* parseRoot();

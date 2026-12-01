@@ -27,6 +27,11 @@ namespace Sass {
       SourceDataObj source) :
       Parser(context, std::move(source))
     {}
+    KeyframeSelectorParser(const KeyframeSelectorParser&) = default;
+    KeyframeSelectorParser(KeyframeSelectorParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    KeyframeSelectorParser& operator=(const KeyframeSelectorParser&) = delete;
+    KeyframeSelectorParser& operator=(KeyframeSelectorParser&&) = delete;
 
     StringVector parse();
 

@@ -35,6 +35,11 @@ namespace Sass {
         Offset() }),
       indentType(SassIndentType::AUTO)
     {}
+    SassParser(const SassParser&) = default;
+    SassParser(SassParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    SassParser& operator=(const SassParser&) = delete;
+    SassParser& operator=(SassParser&&) = delete;
 
   protected:
 

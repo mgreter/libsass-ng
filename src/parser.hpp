@@ -28,6 +28,9 @@ namespace Sass {
   public:
 
     virtual ~Parser() {}
+    Parser(const Parser&) = default;
+    // Parser and scanner references stay bound to the original compiler context.
+    Parser& operator=(const Parser&) = delete;
 
     // Compiler context
     Compiler& compiler;

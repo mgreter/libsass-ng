@@ -27,6 +27,11 @@ namespace Sass {
       SourceDataObj source) :
       Parser(context, std::move(source))
     {}
+    AtRootQueryParser(const AtRootQueryParser&) = default;
+    AtRootQueryParser(AtRootQueryParser&&) = default;
+    // The inherited parser context cannot be rebound.
+    AtRootQueryParser& operator=(const AtRootQueryParser&) = delete;
+    AtRootQueryParser& operator=(AtRootQueryParser&&) = delete;
 
     // Main entry function
     AtRootQuery* parse();

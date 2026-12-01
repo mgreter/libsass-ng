@@ -28,6 +28,9 @@ namespace Sass {
     // Value constructor
     ExpressionParser(
       StylesheetParser& parser);
+    ExpressionParser(const ExpressionParser&) = default;
+    // Assignment cannot rebind the enclosing stylesheet parser.
+    ExpressionParser& operator=(const ExpressionParser&) = delete;
 
   protected:
 
