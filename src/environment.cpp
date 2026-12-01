@@ -474,11 +474,11 @@ namespace Sass {
           }
           if (Module* mod = fwds->module) {
             if (!mod->idxs->isImport) {
-              const auto& fwd = mod->mergedFwdMix.find(name);
-              if (fwd != mod->mergedFwdMix.end()) {
-                assertFromOneModule(current, it, current->forwards.rend(), name, fwd->second,
+              const auto& merged = mod->mergedFwdMix.find(name);
+              if (merged != mod->mergedFwdMix.end()) {
+                assertFromOneModule(current, it, current->forwards.rend(), name, merged->second,
                   &EnvRefs::mixIdxs, &Module::mergedFwdMix, root.compiler, "mixin");
-                return { fwd->second };
+                return { merged->second };
               }
             }
           }
@@ -529,11 +529,11 @@ namespace Sass {
           }
           if (Module* mod = fwds->module) {
             if (!mod->idxs->isImport) {
-              const auto& fwd = mod->mergedFwdFn.find(name);
-              if (fwd != mod->mergedFwdFn.end()) {
-                assertFromOneModule(current, it, current->forwards.rend(), name, fwd->second,
+              const auto& merged = mod->mergedFwdFn.find(name);
+              if (merged != mod->mergedFwdFn.end()) {
+                assertFromOneModule(current, it, current->forwards.rend(), name, merged->second,
                   &EnvRefs::fnIdxs, &Module::mergedFwdFn, root.compiler, "function");
-                return { fwd->second };
+                return { merged->second };
               }
             }
           }
@@ -586,16 +586,16 @@ namespace Sass {
         }
         if (Module* mod = fwds->module) {
           if (!mod->idxs->isImport) {
-            const auto& fwd = mod->mergedFwdVar.find(name);
-            if (fwd != mod->mergedFwdVar.end()) {
+            const auto& merged = mod->mergedFwdVar.find(name);
+            if (merged != mod->mergedFwdVar.end()) {
               if (name.isPrivate()) {
                 throw Exception::ParserException(root.compiler,
                   "Private members can't be accessed "
                   "from outside their modules.");
               }
-              assertFromOneModule(current, it, current->forwards.rend(), name, fwd->second,
+              assertFromOneModule(current, it, current->forwards.rend(), name, merged->second,
                 &EnvRefs::varIdxs, &Module::mergedFwdVar, root.compiler, "variable");
-              return { fwd->second }; // SPECED
+              return { merged->second }; // SPECED
             }
           }
         }
@@ -660,11 +660,11 @@ namespace Sass {
           if (Module* mod = fwds->module) {
             if (!mod->idxs->isImport)
             {
-              const auto& fwd = mod->mergedFwdVar.find(name);
-              if (fwd != mod->mergedFwdVar.end()) {
-                assertFromOneModule(current, it, current->forwards.rend(), name, fwd->second,
+              const auto& merged = mod->mergedFwdVar.find(name);
+              if (merged != mod->mergedFwdVar.end()) {
+                assertFromOneModule(current, it, current->forwards.rend(), name, merged->second,
                   &EnvRefs::varIdxs, &Module::mergedFwdVar, root.compiler, "variable");
-                vidxs.emplace_back(fwd->second);
+                vidxs.emplace_back(merged->second);
               }
             }
           }
@@ -708,10 +708,10 @@ namespace Sass {
       return { it->second };
     }
     for (const auto& fwds : forwards) {
-      const auto it = fwds->varIdxs.find(name);
-      if (it != fwds->varIdxs.end()) {
-        root.setModVar(it->second, value, guarded, pstate);
-        return { it->second };
+      const auto forwarded = fwds->varIdxs.find(name);
+      if (forwarded != fwds->varIdxs.end()) {
+        root.setModVar(forwarded->second, value, guarded, pstate);
+        return { forwarded->second };
       }
     }
     return nullidx;
@@ -753,15 +753,15 @@ namespace Sass {
       auto it = mod->moduse.find(ns);
       if (it == mod->moduse.end()) continue;
       if (EnvRefs* idxs = it->second.first) {
-        auto it = idxs->varIdxs.find(name);
-        if (it != idxs->varIdxs.end()) {
+        auto member = idxs->varIdxs.find(name);
+        if (member != idxs->varIdxs.end()) {
           // std::cerr << "FOUND SCOPED\n";
-          return { idxs, it->second };
+          return { idxs, member->second };
         }
       }
-      if (Module* mod = it->second.second) {
-        auto fwd = mod->mergedFwdVar.find(name);
-        if (fwd != mod->mergedFwdVar.end()) {
+      if (Module* usedModule = it->second.second) {
+        auto fwd = usedModule->mergedFwdVar.find(name);
+        if (fwd != usedModule->mergedFwdVar.end()) {
           EnvRef vidx{ fwd->second };
           //std::cerr << "FOUND MERGED -- wrongly\n";
           ValueObj& val = root.getVariable(vidx);
@@ -783,14 +783,14 @@ namespace Sass {
       auto it = mod->moduse.find(ns);
       if (it == mod->moduse.end()) continue;
       if (EnvRefs* idxs = it->second.first) {
-        auto it = idxs->mixIdxs.find(name);
-        if (it != idxs->mixIdxs.end()) {
-          return { idxs, it->second };
+        auto member = idxs->mixIdxs.find(name);
+        if (member != idxs->mixIdxs.end()) {
+          return { idxs, member->second };
         }
       }
-      if (Module* mod = it->second.second) {
-        auto fwd = mod->mergedFwdMix.find(name);
-        if (fwd != mod->mergedFwdMix.end()) {
+      if (Module* usedModule = it->second.second) {
+        auto fwd = usedModule->mergedFwdMix.find(name);
+        if (fwd != usedModule->mergedFwdMix.end()) {
           return { fwd->second };
         }
       }
@@ -808,15 +808,15 @@ namespace Sass {
       auto it = mod->moduse.find(ns);
       if (it == mod->moduse.end()) continue;
       if (EnvRefs* idxs = it->second.first) {
-        auto it = idxs->fnIdxs.find(name);
-        if (it != idxs->fnIdxs.end()) {
-          return { idxs, it->second };
+        auto member = idxs->fnIdxs.find(name);
+        if (member != idxs->fnIdxs.end()) {
+          return { idxs, member->second };
         }
       }
       //if (current->isImport) continue;
-      if (Module* mod = it->second.second) {
-        auto fwd = mod->mergedFwdFn.find(name);
-        if (fwd != mod->mergedFwdFn.end()) {
+      if (Module* usedModule = it->second.second) {
+        auto fwd = usedModule->mergedFwdFn.find(name);
+        if (fwd != usedModule->mergedFwdFn.end()) {
           return { fwd->second };
         }
       }
@@ -870,9 +870,9 @@ namespace Sass {
       auto it = mod->moduse.find(ns);
       if (it == mod->moduse.end()) continue;
       // We set forwarded vars first!
-      if (Module* mod = it->second.second) {
-        auto fwd = mod->mergedFwdVar.find(name);
-        if (fwd != mod->mergedFwdVar.end()) {
+      if (Module* usedModule = it->second.second) {
+        auto fwd = usedModule->mergedFwdVar.find(name);
+        if (fwd != usedModule->mergedFwdVar.end()) {
           root.setModVar(fwd->second, value, guarded, pstate);
           return { fwd->second };
         }
