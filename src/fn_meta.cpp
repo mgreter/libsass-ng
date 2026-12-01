@@ -212,8 +212,8 @@ namespace Sass {
             plugin.refs->varIdxs.count(name) != 0);
         }
         bool hasVar = false;
-        for (auto& global : parent->forwards) {
-          if (global->varIdxs.count(name) != 0) {
+        for (auto& forwardedModule : parent->forwards) {
+          if (forwardedModule->varIdxs.count(name) != 0) {
             if (hasVar) {
               throw Exception::RuntimeException(compiler,
                 "This variable is available from multiple global modules.");
@@ -238,8 +238,8 @@ namespace Sass {
 
         bool hasVar = false;
         auto parent = compiler.getCurrentModule();
-        for (auto& global : parent->forwards) {
-          if (global->varIdxs.count(name) != 0) {
+        for (auto& forwardedModule : parent->forwards) {
+          if (forwardedModule->varIdxs.count(name) != 0) {
             if (hasVar) {
               throw Exception::RuntimeException(compiler,
                 "This variable is available from multiple global modules.");
@@ -272,8 +272,8 @@ namespace Sass {
             plugin.refs->fnIdxs.count(name) != 0);
         }
         bool hasFn = false;
-        for (auto& global : parent->forwards) {
-          if (global->fnIdxs.count(name) != 0) {
+        for (auto& forwardedModule : parent->forwards) {
+          if (forwardedModule->fnIdxs.count(name) != 0) {
             if (hasFn) {
               throw Exception::RuntimeException(compiler,
                 "This function is available from multiple global modules.");
@@ -281,7 +281,6 @@ namespace Sass {
             hasFn = true;
           }
         }
-        if (hasFn) return SASS_MEMORY_NEW(Boolean, pstate, true);
         EnvRef fidx = compiler.varRoot.findFnIdx(name, "", true);
         return SASS_MEMORY_NEW(Boolean, pstate,
           fidx.isValid() && compiler.varRoot.getFunction(fidx) != nullptr);
@@ -301,8 +300,8 @@ namespace Sass {
             plugin.refs->mixIdxs.count(name) != 0);
         }
         bool hasFn = false;
-        for (auto& global : parent->forwards) {
-          if (global->mixIdxs.count(name) != 0) {
+        for (auto& forwardedModule : parent->forwards) {
+          if (forwardedModule->mixIdxs.count(name) != 0) {
             if (hasFn) {
               throw Exception::RuntimeException(compiler,
                 "This mixin is available from multiple global modules.");
@@ -391,8 +390,8 @@ namespace Sass {
           return SASS_MEMORY_NEW(Boolean, pstate, false);
         }
         bool hasFn = false;
-        for (auto& global : parent->forwards) {
-          if (global->mixIdxs.count(name->value()) != 0) {
+        for (auto& forwardedModule : parent->forwards) {
+          if (forwardedModule->mixIdxs.count(name->value()) != 0) {
             if (hasFn) {
               throw Exception::RuntimeException(compiler,
                 "This function is available from multiple global modules.");
@@ -608,14 +607,14 @@ namespace Sass {
 
           if (!callable) {
 
-            for (auto global : parent->forwards) {
-              auto it = global->fnIdxs.find(varkey);
-              if (it != global->fnIdxs.end()) {
+            for (auto forwardedModule : parent->forwards) {
+              auto it = forwardedModule->fnIdxs.find(varkey);
+              if (it != forwardedModule->fnIdxs.end()) {
                 if (callable) {
                   throw Exception::RuntimeException(compiler,
                     "This function is available from multiple global modules.");
                 }
-                EnvRef fidx({ global, it->second });
+                EnvRef fidx({ forwardedModule, it->second });
                 callable = compiler.varRoot.getFunction(fidx);
                 if (callable) break;
               }
@@ -665,14 +664,14 @@ namespace Sass {
 
           if (!callable) {
 
-            for (auto global : parent->forwards) {
-              auto it = global->mixIdxs.find(varkey);
-              if (it != global->mixIdxs.end()) {
+            for (auto forwardedModule : parent->forwards) {
+              auto it = forwardedModule->mixIdxs.find(varkey);
+              if (it != forwardedModule->mixIdxs.end()) {
                 if (callable) {
                   throw Exception::RuntimeException(compiler,
                     "This mixin is available from multiple global modules.");
                 }
-                EnvRef fidx({ global, it->second });
+                EnvRef fidx({ forwardedModule, it->second });
                 callable = compiler.varRoot.getMixin(fidx);
                 if (callable) break;
               }

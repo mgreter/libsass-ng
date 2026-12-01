@@ -1461,7 +1461,7 @@ namespace Sass {
     //       [.a, .b],
     //       [.a, .y .z],
     //       [.w .x, .b],
-    //       [.w .x, .y .z]
+    //       [.w .y .x.z, .y .w .x.z]
     //     ]
     //
     // We then unify each path to get a list of complex selectors:
@@ -1645,9 +1645,9 @@ namespace Sass {
         PseudoSelectors extended(extendPseudo(
           pseudo, extensions, mediaQueryContext));
         for (PseudoSelectorObj& extend : extended) {
-          SimpleSelectorObj simple = extend.ptr();
+          SimpleSelectorObj extendedSimple = extend.ptr();
           sass::vector<Extender> result(extendWithoutPseudo(
-            simple, extensions, targetsUsed));
+            extendedSimple, extensions, targetsUsed));
           if (result.empty()) result.push_back(
             extenderForSimple(extend.ptr()));
           merged.push_back(result);

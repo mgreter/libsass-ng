@@ -1592,11 +1592,11 @@ namespace Sass {
     // Deduct the namespace from url
     // After last slash before first dot
     if (ns.empty() && !url.empty()) {
-      auto start = url.find_last_of("/\\");
-      start = (start == NPOS ? 0 : start + 1);
-      auto end = url.find_first_of(".", start);
-      if (url[start] == '_') start += 1;
-      ns = url.substr(start, end - start);
+      auto namespaceStart = url.find_last_of("/\\");
+      namespaceStart = (namespaceStart == NPOS ? 0 : namespaceStart + 1);
+      auto end = url.find_first_of(".", namespaceStart);
+      if (url[namespaceStart] == '_') namespaceStart += 1;
+      ns = url.substr(namespaceStart, end - namespaceStart);
     }
 
     rule->ns(ns == "*" ? "" : ns);
@@ -1685,11 +1685,11 @@ namespace Sass {
     }
 
     if (ns.empty() && !url.empty()) {
-      auto start = url.find_last_of("/\\");
-      start = (start == NPOS ? 0 : start + 1);
-      auto end = url.find_first_of(".", start);
-      if (url[start] == '_') start += 1;
-      ns = url.substr(start, end - start);
+      auto namespaceStart = url.find_last_of("/\\");
+      namespaceStart = (namespaceStart == NPOS ? 0 : namespaceStart + 1);
+      auto end = url.find_first_of(".", namespaceStart);
+      if (url[namespaceStart] == '_') namespaceStart += 1;
+      ns = url.substr(namespaceStart, end - namespaceStart);
     }
     rule->ns(ns == "*" ? "" : ns);
     // std::cerr << "SET NS TO " << rule->ns() << "\n";
@@ -1747,10 +1747,10 @@ namespace Sass {
           CallableSignature,
           scanner.relevantSpan());
       }
-      Offset start(scanner.offset);
+      Offset contentStart(scanner.offset);
       rule->content(withChildren<ContentBlock>(
         &StylesheetParser::readChildStatement,
-        start, contentArguments, local.idxs));
+        contentStart, contentArguments, local.idxs));
     }
     else {
       expectStatementSeparator();
