@@ -50,6 +50,7 @@ namespace Sass {
     return new MemoryPool();
   }
 
+  #ifndef DEBUG
   // Called when a thread exits (via the thread local destructor)
   static void releasePool(MemoryPool* released)
   {
@@ -61,6 +62,7 @@ namespace Sass {
       // Leaking the pool is the safe choice (we're in a destructor)
     }
   }
+  #endif
 
   #if (CC_HAS_THREAD_LOCAL+0) && USE_STD_THREAD_LOCAL
   // The slot has no destructor, so only first use needs the holder's guard.
