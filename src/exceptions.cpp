@@ -546,7 +546,7 @@ namespace Sass {
     const ColorSpace& space, const Value& input, size_t size) {
     sass::sstream strm; strm << "The " << space.name()
       << " color space has " << space._channelSize << " "
-      << pluralize("channel", space._channelSize, "channels")
+      << (space._channelSize == 1 ? "channel" : "channels")
       << " but " << input.toString() << " has " << size << ".";
     return strm.str();
   }

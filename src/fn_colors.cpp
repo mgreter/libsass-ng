@@ -3285,8 +3285,9 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         // std::cerr << "COLOR IN " << color->debug() << "\n";
 
         // Create args and init with nullptrs
-        ValueVector args(space->_channelSize);
-        args.resize(space->_channelSize, nullptr);
+        if (space->_channelSize < 0) throw std::logic_error("Negative color channel count");
+        const size_t channelCount = static_cast<size_t>(space->_channelSize);
+        ValueVector args(channelCount, nullptr);
 
         // Then get color space channels
         for (const auto& kv : *keywords) {
@@ -3297,7 +3298,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
             compiler, pstate, "Color space " + space->name()
             + " doesn't have a channel with this name.",
             kv.first.orig());
-          args[idx] = kv.second;
+          args[static_cast<size_t>(idx)] = kv.second;
         }
 
         if (change) {
@@ -3311,7 +3312,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
           NumberVector numbers;
           Number* alpha_nr = nullptr;
 
-          for (int i = 0; i < space->_channelSize; i++) {
+          for (size_t i = 0; i < channelCount; i++) {
             if (args[i] == nullptr) {
               numbers.push_back(nullptr);
             }
