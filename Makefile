@@ -309,7 +309,8 @@ $(DESTDIR)$(PREFIX)/lib/%.dylib: lib/%.dylib \
                                | $(DESTDIR)$(PREFIX)/lib
 	@$(INSTALL) -v -m0755 "$<" "$@"
 
-install-static: $(DESTDIR)$(PREFIX)/lib/libsass.a
+install-static: $(DESTDIR)$(PREFIX)/lib/libsass.a \
+                install-headers
 
 install-shared: $(DESTDIR)$(PREFIX)/$(SHAREDLIB) \
                 install-headers
