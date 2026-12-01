@@ -83,6 +83,18 @@ int main()
   assert(deallocated == allocated);
   allocated = deallocated = 0;
   {
+    sfl::small_vector<int, 0, TrackingAllocator<int>> v;
+    v.reserve(4);
+    v.push_back(7);
+    const std::size_t old_capacity = v.capacity();
+    v.reserve(10);
+    assert(v.size() == 1 && v[0] == 7 && v.capacity() >= 10);
+    assert(deallocated == old_capacity);
+    assert(allocated - deallocated == v.capacity());
+  }
+  assert(deallocated == allocated);
+  allocated = deallocated = 0;
+  {
     Value values[] = {Value(0), Value(1), Value(2), Value(3), Value(4)};
     bool caught = false;
     try {

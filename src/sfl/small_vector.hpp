@@ -576,7 +576,7 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        std::distance(data_.first_, data_.eos_)
+                        capacity()
                     );
 
                     data_.first_ = new_first;
@@ -625,7 +625,7 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        std::distance(data_.first_, data_.eos_)
+                        capacity()
                     );
                 }
 
