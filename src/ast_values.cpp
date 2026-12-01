@@ -205,28 +205,28 @@ namespace Sass {
   /// `calc()` being embedded in another calculation.
   static bool _needsParentheses(const sass::string& text)
   {
-    auto first = text[0]; // .codeUnitAt(0);
+    uint8_t first = static_cast<uint8_t>(text[0]);
     if (_charNeedsParentheses(first)) return true;
     auto couldBeVar = text.size() >= 4 &&
       Character::characterEqualsIgnoreCase(first, Character::$v);
 
     if (text.size() < 2) return false;
-    auto second = text[1]; // .codeUnitAt(1);
+    uint8_t second = static_cast<uint8_t>(text[1]);
     if (_charNeedsParentheses(second)) return true;
     couldBeVar = couldBeVar && Character::characterEqualsIgnoreCase(second, Character::$a);
 
     if (text.size() < 3) return false;
-    auto third = text[2]; // .codeUnitAt(2);
+    uint8_t third = static_cast<uint8_t>(text[2]);
     if (_charNeedsParentheses(third)) return true;
     couldBeVar = couldBeVar && Character::characterEqualsIgnoreCase(third, Character::$r);
 
     if (text.size() < 4) return false;
-    auto fourth = text[3]; // .codeUnitAt(3);
+    uint8_t fourth = static_cast<uint8_t>(text[3]);
     if (couldBeVar && fourth == Character::$lparen) return true;
     if (_charNeedsParentheses(fourth)) return true;
 
     for (size_t i = 4; i < text.size(); i++) {
-      if (_charNeedsParentheses(text[i]/*.codeUnitAt(i)*/)) return true;
+      if (_charNeedsParentheses(static_cast<uint8_t>(text[i]))) return true;
     }
     return false;
   }

@@ -16,7 +16,7 @@ namespace Sass {
   }
 
   static bool equalsIgnoreCaseAsciiSafeConst(const char a, const char b) {
-    return a == Character::toLowerCase(b);
+    return a == Character::toLowerCase(static_cast<uint8_t>(b));
   }
 
   /////////////////////////////////////////////////////////////////////////

@@ -202,12 +202,12 @@ namespace Sass {
       if (ItplString* str = value->isaItplString()) {
         sass::string text(str->text());
         for (size_t i = 0; i < text.size(); i++) {
-          uint8_t codeUnit = text[i];
+          uint8_t codeUnit = static_cast<uint8_t>(text[i]);
           if (isNewline(codeUnit)) {
             buffer.write($backslash);
             buffer.write($a);
             if (i != text.size() - 1) {
-              uint8_t next = text[i + 1];
+              uint8_t next = static_cast<uint8_t>(text[i + 1]);
               if (isWhitespace(next) || isHex(next)) {
                 buffer.write($space);
               }

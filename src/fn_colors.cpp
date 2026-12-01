@@ -96,9 +96,9 @@ namespace Sass {
       auto it = text.begin();
       // The filter must start with alpha (can't
       // dereference the begin of an empty string)
-      if (it == text.end() || !Character::isAlphabetic(*it)) return false;
-      while (it != text.end() && Character::isAlphabetic(*it)) ++it;
-      while (it != text.end() && Character::isWhitespace(*it)) ++it;
+      if (it == text.end() || !Character::isAlphabetic(static_cast<uint8_t>(*it))) return false;
+      while (it != text.end() && Character::isAlphabetic(static_cast<uint8_t>(*it))) ++it;
+      while (it != text.end() && Character::isWhitespace(static_cast<uint8_t>(*it))) ++it;
       return it != text.end() && *it == '=';
     }
     // EO isMsFilterStart

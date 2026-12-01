@@ -14,4 +14,8 @@ int main()
   assert(getArgumentsLength(ABS) == 1);
   assert(getArgumentsLength(POW) == 2);
   assert(getArgumentsLength(CLAMP) == 3);
+  assert(Parse("ATAN2") == ATAN2);
+  assert(Parse("CaLc-SiZe") == Sass::Calc::SIZE);
+  assert(Parse(sass::string("atan\xFF", 5)) == OTHER);
+  assert(Parse(sass::string("calc-siz\xE9", 9)) == OTHER);
 }
