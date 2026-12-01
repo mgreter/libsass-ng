@@ -92,21 +92,21 @@ namespace Sass {
           ->assertNumberStrictWithoutUnit(compiler, "index")
           ->assertInt(compiler, "index");
 
-        // str-insert has unusual behavior for negative inputs. It guarantees that
-        // the `$insert` string is at `$index` in the result, which means that we
-        // want to insert before `$index` if it's positive and after if it's
-        // negative.
-        if (index < 0) {
-          // +1 because negative indexes start counting from -1 rather than 0, and
-          // another +1 because we want to insert *after* that index.
-          index = (int64_t)std::fmax((int64_t)len + index + 2, 0);
+        // Positive indexes insert before the indexed code point; negative
+        // indexes insert after it. Avoid negating INT64_MIN or adding to len.
+        size_t position = 0;
+        if (index > 0) {
+          uintmax_t offset = static_cast<uintmax_t>(index - 1);
+          position = offset < len ? static_cast<size_t>(offset) : len;
         }
-
-        index = (int64_t) _codepointForIndex(index, (int64_t)len);
+        else if (index < 0) {
+          uintmax_t magnitude = static_cast<uintmax_t>(-(index + 1)) + 1;
+          if (magnitude <= len) position = len - static_cast<size_t>(magnitude) + 1;
+        }
 
         sass::string str(string->value());
         str.insert(Unicode::byteOffsetAtPosition(
-          str, index), insert->value());
+          str, position), insert->value());
 
         return SASS_MEMORY_NEW(String,
           pstate, std::move(str),
