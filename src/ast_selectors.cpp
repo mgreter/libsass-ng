@@ -107,7 +107,7 @@ namespace Sass {
     const SourceSpan& pstate,
     sass::string&& name) :
     Selector(pstate),
-    name_(name)
+    name_(std::move(name))
   {}
 
   SimpleSelector::SimpleSelector(
@@ -202,8 +202,8 @@ namespace Sass {
 
   PlaceholderSelector::PlaceholderSelector(
     const SourceSpan& pstate,
-    const sass::string& name) :
-    SimpleSelector(pstate, name)
+    sass::string name) :
+    SimpleSelector(pstate, std::move(name))
   {}
 
   PlaceholderSelector::PlaceholderSelector(
@@ -239,8 +239,8 @@ namespace Sass {
 
   ClassSelector::ClassSelector(
     const SourceSpan& pstate,
-    const sass::string& name)
-    : SimpleSelector(pstate, name)
+    sass::string name)
+    : SimpleSelector(pstate, std::move(name))
   {}
 
   ClassSelector::ClassSelector(
@@ -255,8 +255,8 @@ namespace Sass {
 
   IDSelector::IDSelector(
     const SourceSpan& pstate,
-    const sass::string& name) :
-    SimpleSelector(pstate, name)
+    sass::string name) :
+    SimpleSelector(pstate, std::move(name))
   {}
 
   IDSelector::IDSelector(
@@ -307,20 +307,18 @@ namespace Sass {
 
   PseudoSelector::PseudoSelector(
     const SourceSpan& pstate,
-    const sass::string& name,
+    sass::string name,
     bool element) :
-    SimpleSelector(pstate, name),
-    normalized_(StringUtils::unvendor(name)),
+    SimpleSelector(pstate, std::move(name)),
     argument_(),
     selector_(),
     isSyntacticClass_(!element),
-    isClass_(!element && !isFakePseudoElement(normalized_))
+    isClass_(!element && !isFakePseudoElement(normalized()))
   {}
 
   PseudoSelector::PseudoSelector(
     const PseudoSelector* ptr) :
     SimpleSelector(ptr),
-    normalized_(ptr->normalized()),
     argument_(ptr->argument()),
     selector_(ptr->selector()),
     isSyntacticClass_(ptr->isSyntacticClass()),
@@ -349,14 +347,15 @@ namespace Sass {
   // Like dart-sass (https://drafts.csswg.org/selectors/#specificity-rules)
   unsigned long PseudoSelector::specificity() const
   {
+    sass::string_view norm = normalized();
     if (isPseudoElement()) return Constants::Specificity::Element;
     if (selector_.isNull() || selector_->empty()) return Constants::Specificity::Pseudo;
-    if (normalized_ == "where") return 0;
-    if (normalized_ == "is" || normalized_ == "not" ||
-      normalized_ == "has" || normalized_ == "matches") {
+    if (norm == "where") return 0;
+    if (norm == "is" || norm == "not" ||
+      norm == "has" || norm == "matches") {
       return selector_->maxSpecificity();
     }
-    if (normalized_ == "nth-child" || normalized_ == "nth-last-child") {
+    if (norm == "nth-child" || norm == "nth-last-child") {
       return Constants::Specificity::Pseudo + selector_->maxSpecificity();
     }
     return Constants::Specificity::Pseudo;

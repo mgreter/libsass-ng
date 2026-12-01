@@ -30,6 +30,83 @@ Run the focused selector-index and permutation allocation regression with:
 make -C libsass/test test_allocator_containers
 ```
 
+### Owning and borrowed text
+
+`sass::string` remains the owning, allocator-aware string for AST values, stored
+keys, caches and deferred callbacks. `sass::string_view` in `shim/string_view.hpp`
+uses string-view-lite 1.8.2's nonstd implementation in every language mode,
+including C++11. It borrows bytes, need not be NUL-terminated, and must not outlive
+or survive mutation of its backing storage.
+
+Read-only emitter, scanner and string-classification paths accept views.
+Path normalization borrows segments only while its canonical input is unchanged.
+`unvendorView()` returns a borrowed suffix; `unvendor()` still returns owned text.
+Emitter calls consume views synchronously and copy input that aliases their
+mutable output buffer before flushing or growing it.
+
+Environment keys retain ownership of their original spelling. They allocate a
+second normalized spelling only when underscores require replacement; otherwise
+`norm()` references the original. No self-referential view is stored, so copies
+and moves preserve ownership independently.
+
+AST source spans retain their source through `SourceDataObj`, but a span alone
+does not own decoded identifiers or generated strings. `ADD_CONSTREF` also
+generates setters, so blindly changing these fields to views would borrow
+constructor temporaries or invalidated storage. Pseudo selectors instead expose
+their normalized name as a borrowed suffix of their own owning name, computed
+on access rather than cached across copies or mutation. This removes a whole
+owning field without depending on original-source spelling. Other owning AST
+fields remain unchanged until their producers and mutators support borrowing.
+Selector constructors that take ownership accept strings by value and move them
+into storage, avoiding another copy of parser-generated names.
+
+Unprefixed module forwarding borrows existing `EnvKey`s for lookup, copying only
+when inserting a new owning map entry. Diagnostic labels use views until an
+error must be constructed. Class, ID and placeholder parsing append decoded
+identifiers directly to a buffer containing their sigil, then move that buffer
+into the AST. Parser buffer returns likewise transfer ownership rather than
+copying a member string. Absolute paths already present in the file-existence
+cache can be queried without constructing another joined path.
+
+Path joins inspect borrowed inputs, trim leading parent segments with views,
+and allocate only the final owning result. On Windows, inputs containing
+backslashes are normalized into temporary owners first. Import resolution moves
+requests and candidate vectors into their final storage and avoids constructing
+unused paths. Cached resolution results still return independent owning copies:
+recursive imports may rehash the cache before a caller finishes using them.
+String-index builtins inspect their owning arguments by reference rather than
+copying them for a read-only search.
+
+Source paths use shared immutable, reference-counted snapshots. Interpolation
+sources share their parent's paths without copying text, while still owning
+their evaluated content. Resolving or filling missing paths creates a new
+snapshot for that source only; existing interpolations retain their original
+paths. Source IDs remain per-source. Other `SourceData` implementations are
+copied into an owning snapshot rather than assumed to have this representation.
+Sharing also respects the C-string getters' boundaries: embedded NUL suffixes
+are discarded when creating child sources, as before. Path getters continue to
+return NUL-terminated text, not unowned views.
+
+`shim/charconv.hpp` provides `sass::atoi(view)` using fast_float 6.1.6 integer
+`from_chars`. Unlike C `atoi`, it requires a complete decimal integer, permits
+one leading sign, skips no whitespace, and throws `std::invalid_argument` or
+`std::out_of_range` on failure. Its current callers parse generated exponents.
+Floating `from_chars` speeds up scientific-format round-trip checks during
+serialization. Directed rounding, values near double range limits, and multibyte
+locale decimal separators retain `strtod`. Source-number parsing still uses `sass_strtod`;
+`from_chars` is not a drop-in replacement for its grammar, errno or floating-point
+exception behavior. Neither vendored library supplies `to_chars`.
+Serialization preserves text output, not incidental floating-exception flags
+from the replaced intermediate `strtod` calls.
+
+The headers are pinned and unmodified; licenses are beside them. C++11 builds
+are exercised with Linux GCC and Clang, not proof of compatibility with every
+historical Windows or Apple toolchain.
+
+```bash
+make -C libsass/test test_string_views test_scanner_string
+```
+
 ### Overview
 
 The allocator is a pool/arena allocator with a free-list on top. The

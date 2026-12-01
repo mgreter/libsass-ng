@@ -122,7 +122,8 @@ namespace Sass {
     // Consumes a plain CSS identifier. If [unit] is `true`, this 
     // doesn't parse a `-` followed by a digit. This ensures that 
     // `1px-2px` parses as subtraction rather than the unit `px-2px`.
-    sass::string readIdentifier(bool unit = false);
+    // A nonzero [prefix] is included in the result without consuming source text.
+    sass::string readIdentifier(bool unit = false, uint8_t prefix = 0);
 
     StringToken readIdentifierToken(bool unit = false);
 

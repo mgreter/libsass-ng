@@ -2762,7 +2762,7 @@ namespace Sass {
 
     EnvScope envscope(compiler.varRoot, node->idxs);
 
-    sass::string normalized(StringUtils::unvendor(name));
+    sass::string_view normalized = StringUtils::unvendorView(name);
     bool isKeyframe = normalized == "keyframes";
     // Like dart-sass, flags are only set (nested at-rules inherit them)
     RAII_FLAG(inUnknownAtRule, inUnknownAtRule || !isKeyframe);

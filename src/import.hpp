@@ -59,11 +59,11 @@ namespace Sass {
     SassImportSyntax syntax;
   public:
     ResolvedImport(
-      const ImportRequest& imp,
-      const sass::string& abs_path,
+      ImportRequest imp,
+      sass::string abs_path,
       SassImportSyntax syntax)
-      : ImportRequest(imp),
-      abs_path(abs_path),
+      : ImportRequest(std::move(imp)),
+      abs_path(std::move(abs_path)),
       syntax(syntax)
     {}
   };

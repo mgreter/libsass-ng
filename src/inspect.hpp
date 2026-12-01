@@ -76,8 +76,8 @@ namespace Sass {
     // dart-sass, this compares the positions in the source files.
     bool isTrailingComment(CssNode* node, CssNode* previous);
     
-    void renderQuotedString(const sass::string& text, uint8_t quotes = 0);
-    void renderUnquotedString(const sass::string& text);
+    void renderQuotedString(sass::string_view text, uint8_t quotes = 0);
+    void renderUnquotedString(sass::string_view text);
 
     /////////////////////////////////////////////////////////////////////////
     // Implement Selector Visitors

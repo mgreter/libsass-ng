@@ -215,7 +215,7 @@ namespace Sass {
     }
 
     // ToDo: move normalization function
-    sass::string name(StringUtils::unvendor(pseudo1->normalized()));
+    sass::string_view name = StringUtils::unvendorView(pseudo1->normalized());
 
     if (name == "is" || name == "matches" || name == "any" || name == "where") {
 
@@ -751,7 +751,7 @@ namespace Sass {
     if (auto pseudo = other->isaPseudoSelector()) {
       if (isElement() &&
         pseudo->isElement() &&
-        normalized_ == "slotted" &&
+        normalized() == "slotted" &&
         pseudo->name_ == name_)
       {
         if (pseudo->selector() == nullptr) return false;
@@ -770,7 +770,7 @@ namespace Sass {
     if (other->isaPseudoSelector() &&
       isElement() &&
       other->isElement() &&
-      normalized_ == "slotted" &&
+      normalized() == "slotted" &&
       other->name_ == name_)
     {
       // Fall back to the logic defined in functions.dart, which knows how to

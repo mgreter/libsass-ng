@@ -32,8 +32,7 @@ namespace Sass {
     sass::string&& imp_path,
     sass::string&& abs_path,
     size_t idx) :
-    imp_path(std::move(imp_path)),
-    abs_path(std::move(abs_path)),
+    paths(SASS_MEMORY_NEW(Paths, std::move(imp_path), std::move(abs_path))),
     len_content(0),
     len_srcmaps(0),
     srcidx(idx),
@@ -45,16 +44,43 @@ namespace Sass {
     const sass::string& imp_path,
     const sass::string& abs_path,
     size_t idx) :
-    imp_path(imp_path),
-    abs_path(abs_path),
+    SourceWithPath(sass::string(imp_path), sass::string(abs_path), idx)
+  {}
+
+  SharedPtr<SourceWithPath::Paths> SourceWithPath::copyPaths(const SourceData& source)
+  {
+    if (const auto* parent = dynamic_cast<const SourceWithPath*>(&source)) {
+      if (parent->paths->imp_path.find('\0') == sass::string::npos &&
+        parent->paths->abs_path.find('\0') == sass::string::npos) {
+        return parent->paths;
+      }
+    }
+    // Preserve the C-string getters' boundaries for other sources and embedded NULs.
+    const char* imp = source.getImpPath();
+    const char* abs = source.getAbsPath();
+    return SASS_MEMORY_NEW(Paths, imp ? imp : "", abs ? abs : "");
+  }
+
+  SourceWithPath::SourceWithPath(const SourceData& source) :
+    paths(copyPaths(source)),
     len_content(0),
     len_srcmaps(0),
-    srcidx(idx),
+    srcidx(source.getSrcIdx()),
     lfs()
   {}
 
   void SourceWithPath::resolveAbsPath(const sass::string& pwd) {
-      abs_path = File::rel2abs(imp_path, pwd, pwd);
+    paths = SASS_MEMORY_NEW(Paths, paths->imp_path,
+      File::rel2abs(paths->imp_path, pwd, pwd));
+  }
+
+  void SourceWithPath::setMissingPaths(const sass::string& imp, const sass::string& abs)
+  {
+    if (paths->imp_path.empty() || paths->abs_path.empty()) {
+      paths = SASS_MEMORY_NEW(Paths,
+        paths->imp_path.empty() ? imp : paths->imp_path,
+        paths->abs_path.empty() ? abs : paths->abs_path);
+    }
   }
 
   /////////////////////////////////////////////////////////////////////////
@@ -149,6 +175,13 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
+  SourceString::SourceString(const SourceData& source, sass::string&& content) :
+    SourceWithPath(source),
+    _content(std::move(content))
+  {
+    len_content = _content.length();
+  }
+
   // Value move constructor without srcmaps
   // ToDo: should we try to parse srcmaps?
   SourceString::SourceString(
@@ -207,10 +240,7 @@ namespace Sass {
   SourceItpl::SourceItpl(const SourceSpan& pstate,
     sass::string&& data) :
     SourceString(
-      pstate.getImpPath(),
-      pstate.getAbsPath(),
-      std::move(data), "",
-      pstate.getSrcIdx()),
+      *pstate.getSource(), std::move(data)),
     pstate(pstate)
   {
   }

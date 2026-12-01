@@ -279,8 +279,13 @@ namespace Sass {
   // the smallest indentation of any non-blank line (but never more than
   // the column the comment started at in the source) and prefix them
   // with the current output indentation. Blank lines are kept as such.
-  void Emitter::indent_comment(const sass::string& text, size_t column)
+  void Emitter::indent_comment(sass::string_view text, size_t column)
   {
+    if (aliases_buffer(text)) {
+      sass::string copy(text.data(), text.size());
+      indent_comment(copy, column);
+      return;
+    }
     const size_t size = text.size();
     // Find the end of the first line
     size_t i = text.find('\n');
@@ -338,32 +343,49 @@ namespace Sass {
   }
 
   // append some text or token to the buffer
-  void Emitter::append_string(const sass::string& text)
+  void Emitter::append_string(sass::string_view text)
   {
+    if (aliases_buffer(text)) {
+      sass::string copy(text.data(), text.size());
+      append_string(copy);
+      return;
+    }
     // write space/lf
     flush_schedules();
     if (text.empty() == false)
       parentheses_opened = false;
     // add to buffer
-    wbuf.buffer.append(text);
+    if (!text.empty()) wbuf.buffer.append(text.data(), text.size());
     // account for data in source-maps
-    if (wbuf.srcmap) wbuf.srcmap->append(Offset(text));
+    if (wbuf.srcmap && !text.empty())
+      wbuf.srcmap->append(Offset(text.data(), text.data() + text.size()));
   }
 
   // append some text or token to the buffer
-  void Emitter::write_string(const sass::string& text)
+  void Emitter::write_string(sass::string_view text)
   {
+    if (aliases_buffer(text)) {
+      sass::string copy(text.data(), text.size());
+      write_string(copy);
+      return;
+    }
     if (text.empty() == false)
       parentheses_opened = false;
     // add to buffer
-    wbuf.buffer.append(text);
+    if (!text.empty()) wbuf.buffer.append(text.data(), text.size());
     // account for data in source-maps
-    if (wbuf.srcmap) wbuf.srcmap->append(Offset(text));
+    if (wbuf.srcmap && !text.empty())
+      wbuf.srcmap->append(Offset(text.data(), text.data() + text.size()));
   }
 
   // append some text or token to the buffer
-  void Emitter::append_string(const sass::string& text, size_t repeat)
+  void Emitter::append_string(sass::string_view text, size_t repeat)
   {
+    if (aliases_buffer(text)) {
+      sass::string copy(text.data(), text.size());
+      append_string(copy, repeat);
+      return;
+    }
     // write space/lf
     flush_schedules();
     if (text.empty() == false)
@@ -371,10 +393,11 @@ namespace Sass {
     // add to buffer
     // wbuf.buffer.append(text, repeat);
     for (size_t i = 0; i < repeat; i += 1) {
-      wbuf.buffer.append(text);
+      if (!text.empty()) wbuf.buffer.append(text.data(), text.size());
     }
     // account for data in source-maps
-    if (wbuf.srcmap) wbuf.srcmap->append(Offset(text) * (uint32_t)repeat);
+    if (wbuf.srcmap && !text.empty())
+      wbuf.srcmap->append(Offset(text.data(), text.data() + text.size()) * (uint32_t)repeat);
   }
 
   // append some text or token to the buffer
@@ -393,8 +416,13 @@ namespace Sass {
 
   // append some text or token to the buffer
   // this adds source-mappings for node start and end
-  void Emitter::append_token(const sass::string& text, const AstNode* node)
+  void Emitter::append_token(sass::string_view text, const AstNode* node)
   {
+    if (aliases_buffer(text)) {
+      sass::string copy(text.data(), text.size());
+      append_token(copy, node);
+      return;
+    }
     add_open_mapping(node, true);
     write_string(text);
     add_close_mapping(node, true);

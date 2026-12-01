@@ -173,8 +173,9 @@ namespace Sass {
 
   // If [pattern] matches at the current position of the string, scans forward
   // until the end of the match. Returns whether or not [pattern] matched.
-  bool StringScanner::scan(const sass::string& pattern)
+  bool StringScanner::scan(sass::string_view pattern)
   {
+    if (pattern.empty()) return true;
     // First check the whole pattern without side effects. This used to
     // update the line/column offset for every matching character, also
     // when the pattern only matched partially (e.g. the first `/` of
@@ -197,11 +198,11 @@ namespace Sass {
   // throws a [FormatException] describing the position of the failure.
   // [name] is used in this error as the expected name of the pattern
   // being matched; if it's `null`, the pattern itself is used instead.
-  void StringScanner::expect(const sass::string& pattern, const sass::string& name)
+  void StringScanner::expect(sass::string_view pattern, const sass::string& name)
   {
     if (!scan(pattern)) {
       if (name.empty()) {
-        fail(pattern);
+        fail(pattern.empty() ? sass::string() : sass::string(pattern.data(), pattern.size()));
       }
       fail(name);
     }
@@ -220,8 +221,10 @@ namespace Sass {
 
   // Returns whether or not [pattern] matches at the current position
   // of the string. This doesn't move the scan pointer forward.
-  bool StringScanner::matches(const sass::string& pattern) const
+  bool StringScanner::matches(sass::string_view pattern) const
   {
+    if (pattern.empty()) return true;
+    if (pattern.size() > size_t(endpos - position)) return false;
     const char* cur = position;
     for (char chr : pattern) {
       if (chr != *cur) {

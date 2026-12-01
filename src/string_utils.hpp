@@ -7,6 +7,7 @@
 // sass.hpp must go before all system headers
 // to get the  __EXTENSIONS__ fix on Solaris.
 #include "capi_sass.hpp"
+#include "shim/string_view.hpp"
 
 namespace Sass {
   namespace StringUtils {
@@ -16,34 +17,34 @@ namespace Sass {
 
     // Check if `str` starts with `prefix` (which is of given `len`)
     // Use this when `prefix` to check is static and known at compile time
-    bool startsWith(const sass::string& str, const char* prefix, size_t len);
+    bool startsWith(sass::string_view str, const char* prefix, size_t len);
 
     // Check if `str` starts with `prefix` (with unknown length at compile time)
-    bool startsWith(const sass::string& str, const sass::string& prefix);
+    bool startsWith(sass::string_view str, sass::string_view prefix);
 
     // Check if `str` ends with `prefix` (which is of given `len`)
     // Use this when `prefix` to check is static and known at compile time
-    bool endsWith(const sass::string& str, const char* suffix, size_t len);
+    bool endsWith(sass::string_view str, const char* suffix, size_t len);
 
     // Check if `str` ends with `prefix` (with unknown length at compile time)
-    bool endsWith(const sass::string& str, const sass::string& suffix);
+    bool endsWith(sass::string_view str, sass::string_view suffix);
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
     // Check if `str` starts with `prefix` (which is of given `len`)
     // Use this when `prefix` to check is static and known at compile time
-    bool startsWithIgnoreCase(const sass::string& str, const char* prefix, size_t len);
+    bool startsWithIgnoreCase(sass::string_view str, const char* prefix, size_t len);
 
     // Check if `str` starts with `prefix` (with unknown length at compile time)
-    bool startsWithIgnoreCase(const sass::string& str, const sass::string& prefix);
+    bool startsWithIgnoreCase(sass::string_view str, sass::string_view prefix);
 
     // Check if `str` ends with `prefix` (which is of given `len`)
     // Use this when `prefix` to check is static and known at compile time
-    bool endsWithIgnoreCase(const sass::string& str, const char* suffix, size_t len);
+    bool endsWithIgnoreCase(sass::string_view str, const char* suffix, size_t len);
 
     // Check if `str` ends with `prefix` (with unknown length at compile time)
-    bool endsWithIgnoreCase(const sass::string& str, const sass::string& suffix);
+    bool endsWithIgnoreCase(sass::string_view str, sass::string_view suffix);
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -51,11 +52,11 @@ namespace Sass {
     // Check if `a` equals to `b` (which is of given `len`)
     // Use this when `b` to check is static and known at compile time
     // Note: No unicode case sensitivity rules are implemented
-    bool equalsIgnoreCase(const sass::string& a, const char* b, size_t len);
+    bool equalsIgnoreCase(sass::string_view a, const char* b, size_t len);
 
     // Check if `a` equals to `b` (with unknown length at compile time)
     // Note: No unicode case sensitivity rules are implemented
-    bool equalsIgnoreCase(const sass::string& a, const sass::string& b);
+    bool equalsIgnoreCase(sass::string_view a, sass::string_view b);
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -94,7 +95,7 @@ namespace Sass {
 
     // Check if string contains white-space only
     // Returns true if string to check is empty
-    bool isWhitespaceOnly(const sass::string& str);
+    bool isWhitespaceOnly(sass::string_view str);
 
     // Replace all occurrences of `search` in string `str` with `replacement`.
     void replaceAll(sass::string& str, const sass::string& search, const sass::string& replacement);
@@ -104,7 +105,7 @@ namespace Sass {
 
     // Return list of strings split by `delimiter`.
     // Optionally `trim` all results (default behavior).
-    sass::vector<sass::string> split(sass::string str, char delimiter, bool trim = true);
+    sass::vector<sass::string> split(sass::string_view str, char delimiter, bool trim = true);
 
     // Return joined string from all passed strings, delimited by separator.
     sass::string join(const sass::vector<sass::string>& strings, const char* separator);
@@ -115,6 +116,14 @@ namespace Sass {
     // Returns [name] without a vendor prefix.
     // If [name] has no vendor prefix, it's returned as-is.
     sass::string unvendor(const sass::string& name);
+    inline sass::string_view unvendorView(sass::string_view name)
+    {
+      if (name.size() < 2 || name[0] != '-' || name[1] == '-') return name;
+      for (size_t i = 2; i < name.size(); ++i) {
+        if (name[i] == '-') return name.substr(i + 1);
+      }
+      return name;
+    }
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////

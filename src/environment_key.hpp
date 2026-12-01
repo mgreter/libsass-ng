@@ -7,6 +7,7 @@
 
 #include "randomize.hpp"
 #include "ankerl/rapidhash.h"
+#include "shim/string_view.hpp"
 
 namespace Sass {
 
@@ -16,7 +17,7 @@ namespace Sass {
 
     // The original name
     sass::string _orig;
-    // The normalized name
+    // Only stored separately when normalization changes the original.
     sass::string _norm;
 
     // Lazy calculated hash
@@ -25,6 +26,9 @@ namespace Sass {
     // Called by constructors
     inline void normalize()
     {
+      sass::string_view name(_orig);
+      if (name.find('_') == sass::string_view::npos) return;
+      _norm.assign(name.data(), name.size());
       // Normalize string
       std::replace(
         _norm.begin(),
@@ -42,7 +46,7 @@ namespace Sass {
     // String copy constructor
     EnvKey(const sass::string& orig) :
       _orig(orig),
-      _norm(orig),
+      _norm(),
       _hash(0)
     {
       normalize();
@@ -51,7 +55,7 @@ namespace Sass {
     // String move constructor
     EnvKey(sass::string&& orig) :
       _orig(std::move(orig)),
-      _norm(_orig),
+      _norm(),
       _hash(0)
     {
       normalize();
@@ -92,7 +96,7 @@ namespace Sass {
     }
 
     bool isPrivate() const {
-      return _norm[0] == '-';
+      return !empty() && norm()[0] == '-';
     }
 
     // Compare normalization forms
@@ -116,12 +120,12 @@ namespace Sass {
     // Simple helper
     bool empty() const
     {
-      return _norm.empty();
+      return _orig.empty();
     }
 
     // Simple constant getter functions
     const sass::string& orig() const { return _orig; }
-    const sass::string& norm() const { return _norm; }
+    const sass::string& norm() const { return _norm.empty() ? _orig : _norm; }
 
     // Calculate only on demand
     size_t hash() const {
@@ -129,9 +133,10 @@ namespace Sass {
         // Seeded 64bit hash (names come from the stylesheet; 32bit
         // MurmurHash3 has seed independent collisions, which would
         // allow hash flooding the environment maps)
+        const sass::string& name = norm();
         _hash = rapidhash_withSeed(
-          (void*)_norm.c_str(),
-          (size_t)_norm.size(),
+          (void*)name.c_str(),
+          (size_t)name.size(),
           getHashSeed());
       }
       return _hash;

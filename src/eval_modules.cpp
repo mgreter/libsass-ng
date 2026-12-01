@@ -6,6 +6,7 @@
 #include "compiler.hpp"
 #include "extension.hpp"
 #include "exceptions.hpp"
+#include "shim/string_view.hpp"
 #include "ast_imports.hpp"
 #include "css_imported.hpp"
 
@@ -21,23 +22,26 @@ namespace Sass {
   static void exposeUnfiltered(
     T& merged, const T& expose,
     const sass::string& prefix,
-    const sass::string& errprefix,
+    sass::string_view errprefix,
     Logger& logger,
     bool viaImport)
   {
 
     for (auto& idx : expose) {
       if (idx.first.isPrivate()) continue;
-      EnvKey key(prefix + idx.first.orig());
+      EnvKey prefixed;
+      if (!prefix.empty()) prefixed = EnvKey(prefix + idx.first.orig());
+      const EnvKey& key = prefix.empty() ? idx.first : prefixed;
       auto it = merged.find(key);
       if (it == merged.end()) {
-        merged.insert({ key, idx.second });
+        merged.emplace(key, idx.second);
       }
       else if (idx.second != it->second) {
-        if (!viaImport)
-          throw Exception::RuntimeException(logger,
-            "Two forwarded modules both define a "
-            + errprefix + key.norm() + ".");
+        if (!viaImport) {
+          sass::string message("Two forwarded modules both define a ");
+          message.append(errprefix.data(), errprefix.size());
+          throw Exception::RuntimeException(logger, message + key.norm() + ".");
+        }
       }
     }
   }
@@ -47,24 +51,27 @@ namespace Sass {
     T& merged, const T& expose,
     const sass::string& prefix,
     const std::set<EnvKey>& filters,
-    const sass::string& errprefix,
+    sass::string_view errprefix,
     Logger& logger,
     bool show,
     bool viaImport)
   {
     for (auto& idx : expose) {
       if (idx.first.isPrivate()) continue;
-      EnvKey key(prefix + idx.first.orig());
+      EnvKey prefixed;
+      if (!prefix.empty()) prefixed = EnvKey(prefix + idx.first.orig());
+      const EnvKey& key = prefix.empty() ? idx.first : prefixed;
       if (show == (filters.count(key) == 1)) {
         auto it = merged.find(key);
         if (it == merged.end()) {
-          merged.insert({ key, idx.second });
+          merged.emplace(key, idx.second);
         }
         else if (idx.second != it->second) {
-          if (!viaImport)
-            throw Exception::RuntimeException(logger,
-              "Two forwarded modules both define a "
-              + errprefix + key.norm() + ".");
+          if (!viaImport) {
+            sass::string message("Two forwarded modules both define a ");
+            message.append(errprefix.data(), errprefix.size());
+            throw Exception::RuntimeException(logger, message + key.norm() + ".");
+          }
         }
       }
     }
@@ -73,7 +80,7 @@ namespace Sass {
   template <typename T>
   static void mergeForwardMembers(T& merged, const T& members,
     ModRule* rule, const std::set<EnvKey>& filters,
-    const sass::string& errprefix, Logger& logger, bool viaImport)
+    sass::string_view errprefix, Logger& logger, bool viaImport)
   {
     if (rule->hasShowFilter || rule->hasHideFilter) {
       exposeFiltered(merged, members, rule->prefix, filters, errprefix,
@@ -93,14 +100,17 @@ namespace Sass {
   {
     // A parsed local slot may remain empty when its assignment targets a
     // variable from @use ... as *. Such a slot is not a module member.
-    VidxEnvKeyMap variables;
-    for (const auto& entry : idxs->varIdxs) {
-      if (!idxs->isInternal53 ||
-          idxs->root.getVariable(EnvRef(idxs, entry.second)) != nullptr) {
-        variables.insert(entry);
+    VidxEnvKeyMap initialized;
+    const VidxEnvKeyMap* variables = &idxs->varIdxs;
+    if (idxs->isInternal53) {
+      for (const auto& entry : idxs->varIdxs) {
+        if (idxs->root.getVariable(EnvRef(idxs, entry.second)) != nullptr) {
+          initialized.insert(entry);
+        }
       }
+      variables = &initialized;
     }
-    mergeForwardMembers(module->mergedFwdVar, variables, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
+    mergeForwardMembers(module->mergedFwdVar, *variables, wconfig, wconfig->varFilters, "variable named $", logger, viaImport);
     mergeForwardMembers(module->mergedFwdMix, idxs->mixIdxs, wconfig, wconfig->callFilters, "mixin named ", logger, viaImport);
     mergeForwardMembers(module->mergedFwdFn, idxs->fnIdxs, wconfig, wconfig->callFilters, "function named ", logger, viaImport);
     if (idxs->module) {
@@ -115,7 +125,7 @@ namespace Sass {
   template <typename T>
   static void exposeForwarded(T& to, const T& from,
     ForwardRule* rule, const std::set<EnvKey>& filters,
-    const sass::string& errprefix, Logger& logger)
+    sass::string_view errprefix, Logger& logger)
   {
     if (rule->hasShowFilter || rule->hasHideFilter) {
       exposeFiltered(to, from, rule->prefix, filters,

@@ -7,7 +7,7 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units
+test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views
 
 test_memory_allocator: build/test_memory_allocator
 	build/test_memory_allocator
@@ -29,6 +29,9 @@ test_source_data: build/test_source_data
 
 test_scanner_string: build/test_scanner_string
 	build/test_scanner_string
+
+test_string_views: build/test_string_views
+	build/test_string_views
 
 test_release_queue: build/test_release_queue
 	build/test_release_queue
@@ -97,6 +100,9 @@ build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_scanner_string: test_scanner_string.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_string_views: test_string_views.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_release_queue: test_release_queue.cpp $(LIBSASS_TEST_LIB) | build

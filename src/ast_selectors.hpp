@@ -12,6 +12,7 @@
 #include "constants.hpp"
 #include "character.hpp"
 #include "visitor_selector.hpp"
+#include "string_utils.hpp"
 
 namespace Sass {
 
@@ -335,7 +336,7 @@ namespace Sass {
     // Value constructor
     PlaceholderSelector(
       const SourceSpan& pstate,
-      const sass::string& name);
+      sass::string name);
 
     // Copy constructor
     PlaceholderSelector(
@@ -444,7 +445,7 @@ namespace Sass {
     // Value constructor
     ClassSelector(
       const SourceSpan& pstate,
-      const sass::string& name);
+      sass::string name);
 
     // Copy constructor
     ClassSelector(
@@ -484,7 +485,7 @@ namespace Sass {
     // Value constructor
     IDSelector(
       const SourceSpan& pstate,
-      const sass::string& name);
+      sass::string name);
 
     // Copy constructor
     IDSelector(
@@ -600,8 +601,13 @@ namespace Sass {
     public Comparable<PseudoSelector>
   {
 
-    // Like [name], but without any vendor prefixes.
-    ADD_CONSTREF(sass::string, normalized);
+  public:
+    // Derive the borrowed suffix on access so copies never retain another node's bytes.
+    sass::string_view normalized() const {
+      return StringUtils::unvendorView(name_);
+    }
+
+  private:
 
     // The non-selector argument passed to this selector. This is
     // `null` if there's no argument. If [argument] and [selector]
@@ -631,7 +637,7 @@ namespace Sass {
     // Value constructor
     PseudoSelector(
       const SourceSpan& pstate,
-      const sass::string& name,
+      sass::string name,
       bool element = false);
 
     // Copy constructor

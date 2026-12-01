@@ -18,6 +18,7 @@
 #include "hashing.hpp"
 #include "containers.hpp"
 #include "source.hpp"
+#include "shim/string_view.hpp"
 
 namespace Sass {
 
@@ -40,7 +41,7 @@ namespace Sass {
 
     // return if given path is absolute
     // works with *nix and windows paths
-    bool is_absolute_path(const sass::string& path);
+    bool is_absolute_path(sass::string_view path);
     // Expand 8.3 short names of an existing absolute path on Windows
     // (e.g. `C:/PROGRA~1/x` to `C:/Program Files/x`), so the same file
     // gets the same path. Returns the path unchanged on failure or POSIX.
@@ -61,7 +62,7 @@ namespace Sass {
 
     // join two path segments cleanly together
     // but only if right side is not absolute yet
-    sass::string join_paths(sass::string root, sass::string name);
+    sass::string join_paths(sass::string_view root, sass::string_view name);
 
     // create an absolute path by resolving relative paths with cwd
     sass::string rel2abs(const sass::string& path, const sass::string& base, const sass::string& CWD);

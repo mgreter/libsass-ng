@@ -9,6 +9,8 @@
 #include "sass/values.h"
 #include "source_map.hpp"
 #include "ast_fwd_decl.hpp"
+#include "shim/string_view.hpp"
+#include <functional>
 
 namespace Sass {
 
@@ -74,17 +76,18 @@ namespace Sass {
       void prepend_string(const sass::string& text);
       void prepend_output(const OutputBuffer& out);
       // append some text or token to the buffer
-      void write_string(const sass::string& text);
-      void append_string(const sass::string& text);
+      // Views are consumed during the call; no borrowed text is retained.
+      void write_string(sass::string_view text);
+      void append_string(sass::string_view text);
       void append_string(const char* text, size_t repeat);
-      void append_string(const sass::string& text, size_t repeat);
-      void indent_comment(const sass::string& text, size_t column);
+      void append_string(sass::string_view text, size_t repeat);
+      void indent_comment(sass::string_view text, size_t column);
       // append a single character to buffer
       void write_char(uint8_t chr);
       void append_char(uint8_t chr);
       // append some text or token to the buffer
       // this adds source-mappings for node start and end
-      void append_token(const sass::string& text, const AstNode* node);
+      void append_token(sass::string_view text, const AstNode* node);
       // query last appended character
       char last_char();
       bool endsWithWhitespace() const;
@@ -106,6 +109,11 @@ namespace Sass {
       bool isRelativeColor(const Color* color) const;
 
     private:
+      bool aliases_buffer(sass::string_view text) const {
+        std::less<const char*> less;
+        return !text.empty() && !less(text.data(), wbuf.buffer.data()) &&
+          less(text.data(), wbuf.buffer.data() + wbuf.buffer.size());
+      }
       void flush_schedules_impl(void);
 
   };

@@ -81,7 +81,7 @@ namespace Sass {
   // that can be written with pseudo-class syntax (CSS2 vs CSS3):
   // `:before`, `:after`, `:first-line`, or `:first-letter`
   /////////////////////////////////////////////////////////////////////////
-  inline bool isFakePseudoElement(const sass::string& name)
+  inline bool isFakePseudoElement(sass::string_view name)
   {
     switch (name.size()) {
     case 5: return StringUtils::equalsIgnoreCase(name, "after", 5);
@@ -97,7 +97,7 @@ namespace Sass {
   // and that are subselectors of their arguments.
   // For example, `.foo` is a superselector of `:matches(.foo)`.
   /////////////////////////////////////////////////////////////////////////
-  inline bool isSubselectorPseudo(const sass::string& norm)
+  inline bool isSubselectorPseudo(sass::string_view norm)
   {
     switch (norm.size()) {
     case 2: return StringUtils::equalsIgnoreCase(norm, "is", 2);
@@ -114,7 +114,7 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////#
   // Pseudo-class selectors that take unadorned selectors as arguments.
   /////////////////////////////////////////////////////////////////////////#
-  inline bool isSelectorPseudoClass(const sass::string& test)
+  inline bool isSelectorPseudoClass(sass::string_view test)
   {
     switch (test.size()) {
     case 2: return StringUtils::equalsIgnoreCase(test, "is", 2);
@@ -134,7 +134,7 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////#
   // Pseudo-element selectors that take unadorned selectors as arguments.
   /////////////////////////////////////////////////////////////////////////#
-  inline bool isSelectorPseudoElement(const sass::string& test)
+  inline bool isSelectorPseudoElement(sass::string_view test)
   {
     return StringUtils::equalsIgnoreCase(test, "slotted", 7);
   }

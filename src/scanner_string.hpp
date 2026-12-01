@@ -12,6 +12,7 @@
 
 #include "source.hpp"
 #include "backtrace.hpp"
+#include "shim/string_view.hpp"
 
 namespace Sass {
 
@@ -110,14 +111,14 @@ namespace Sass {
 
     // If [pattern] matches at the current position of the string, scans forward
     // until the end of the match. Returns whether or not [pattern] matched.
-    bool scan(const sass::string& pattern);
+    bool scan(sass::string_view pattern);
 
     // If [pattern] matches at the current position of the string, scans
     // forward until the end of the match. If [pattern] did not match,
     // throws a [FormatException] describing the position of the failure.
     // [name] is used in this error as the expected name of the pattern
     // being matched; if it's `null`, the pattern itself is used instead.
-    void expect(const sass::string& pattern, const sass::string& name = Strings::empty);
+    void expect(sass::string_view pattern, const sass::string& name = Strings::empty);
 
     // If the string has not been fully consumed,
     // this throws a [FormatException].
@@ -125,7 +126,7 @@ namespace Sass {
 
     // Returns whether or not [pattern] matches at the current position
     // of the string. This doesn't move the scan pointer forward.
-    bool matches(const sass::string& pattern) const;
+    bool matches(sass::string_view pattern) const;
 
     // Returns the substring of [string] between [start] and [end].
     // Unlike [String.substring], [end] defaults to [position]

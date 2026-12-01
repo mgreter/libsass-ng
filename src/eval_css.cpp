@@ -112,7 +112,7 @@ namespace Sass {
       return;
     }
 
-    sass::string normalized(StringUtils::unvendor(node->name()));
+    sass::string_view normalized = StringUtils::unvendorView(node->name());
     bool isKeyframe = normalized == "keyframes";
     // Like dart-sass, flags are only set (nested at-rules inherit them)
     RAII_FLAG(inUnknownAtRule, inUnknownAtRule || !isKeyframe);

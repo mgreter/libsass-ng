@@ -463,9 +463,9 @@ namespace Sass {
   {
     Offset start(scanner.offset);
     scanner.expectChar($dot);
-    sass::string name = readIdentifier();
+    sass::string name = readIdentifier(false, $dot);
     return SASS_MEMORY_NEW(ClassSelector,
-      scanner.rawSpanFrom(start), "." + name);
+      scanner.rawSpanFrom(start), std::move(name));
   }
   // EO readClassSelector
 
@@ -474,9 +474,9 @@ namespace Sass {
   {
     Offset start(scanner.offset);
     scanner.expectChar($hash);
-    sass::string name = readIdentifier();
+    sass::string name = readIdentifier(false, $hash);
     return SASS_MEMORY_NEW(IDSelector,
-      scanner.rawSpanFrom(start), "#" + name);
+      scanner.rawSpanFrom(start), std::move(name));
   }
   // EO readIdSelector
 
@@ -485,9 +485,9 @@ namespace Sass {
   {
     Offset start(scanner.offset);
     scanner.expectChar($percent);
-    sass::string name = readIdentifier();
+    sass::string name = readIdentifier(false, $percent);
     return SASS_MEMORY_NEW(PlaceholderSelector,
-      scanner.rawSpanFrom(start), "%" + name);
+      scanner.rawSpanFrom(start), std::move(name));
   }
   // EO readPlaceholderSelector
 
@@ -501,12 +501,11 @@ namespace Sass {
 
     if (!scanner.scanChar($lparen)) {
       return SASS_MEMORY_NEW(PseudoSelector,
-        scanner.rawSpanFrom(start), name, element);
+        scanner.rawSpanFrom(start), std::move(name), element);
     }
     scanWhitespace(true);
 
-    sass::string unvendored(name);
-    unvendored = StringUtils::unvendor(unvendored);
+    sass::string_view unvendored = StringUtils::unvendorView(name);
 
     sass::string argument;
     // Offset beforeArgument(scanner.offset);

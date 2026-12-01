@@ -102,20 +102,20 @@ namespace Sass {
   // Consumes a plain CSS identifier. If [unit] is `true`, this 
   // doesn't parse a `-` followed by a digit. This ensures that 
   // `1px-2px` parses as subtraction rather than the unit `px-2px`.
-  sass::string Parser::readIdentifier(bool unit)
+  sass::string Parser::readIdentifier(bool unit, uint8_t prefix)
   {
-
     // NOTE: this logic is largely duplicated in StylesheetParser._interpolatedIdentifier
     // and isIdentifier in utils.dart. Most changes here should be mirrored there.
 
     Offset start(scanner.offset);
     StringBuffer text;
+    if (prefix) text.write(prefix);
     if (scanner.scanChar($minus)) {
       text.write($minus);
       if (scanner.scanChar($minus)) {
         text.writeCharCode($minus);
         consumeIdentifierBody(text, unit);
-        return text.buffer;
+        return std::move(text.buffer);
       }
     }
 
@@ -136,9 +136,7 @@ namespace Sass {
     }
 
     consumeIdentifierBody(text, unit);
-
     return std::move(text.buffer);
-
   }
 
   StringToken Parser::readIdentifierToken(bool unit)
@@ -149,7 +147,7 @@ namespace Sass {
 
     Offset start(scanner.offset);
     sass::string id(readIdentifier(unit));
-    return { id, scanner.relevantSpanFrom(start) };
+    return { std::move(id), scanner.relevantSpanFrom(start) };
   }
 
 
@@ -163,7 +161,7 @@ namespace Sass {
         "Expected identifier body.",
         scanner.rawSpan());
     }
-    return text.buffer;
+    return std::move(text.buffer);
   }
 
   // Like [consumeIdentifierBody], but parses the body into the [text] buffer.
@@ -253,7 +251,7 @@ namespace Sass {
       }
     }
 
-    return buffer.buffer;
+    return std::move(buffer.buffer);
   }
 
   // Consumes a natural number.
@@ -384,7 +382,7 @@ namespace Sass {
     if (!brackets.empty()) scanner.expectChar(brackets.back());
     if (!allowEmpty && buffer.empty()) error(
       "Expected token.", scanner.rawSpan());
-    return buffer.buffer;
+    return std::move(buffer.buffer);
 
   }
   // EO declarationValue
@@ -431,7 +429,7 @@ namespace Sass {
       }
       else if (next == $rparen) {
         buffer.write(scanner.readChar());
-        return buffer.buffer;
+        return std::move(buffer.buffer);
       }
       else {
         break;

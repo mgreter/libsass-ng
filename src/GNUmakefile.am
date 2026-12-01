@@ -19,7 +19,24 @@ EXTRA_DIST = \
 	COPYING \
 	INSTALL \
 	LICENSE \
-	Readme.md
+	Readme.md \
+	src/shim/string_view.hpp \
+	src/shim/charconv.hpp \
+	src/nonstd/string_view.hpp \
+	src/nonstd/LICENSE.txt \
+	src/fast_float/ascii_number.h \
+	src/fast_float/bigint.h \
+	src/fast_float/constexpr_feature_detect.h \
+	src/fast_float/decimal_to_binary.h \
+	src/fast_float/digit_comparison.h \
+	src/fast_float/fast_float.h \
+	src/fast_float/fast_table.h \
+	src/fast_float/float_common.h \
+	src/fast_float/parse_number.h \
+	src/fast_float/LICENSE-MIT \
+	src/fast_float/LICENSE-APACHE \
+	src/fast_float/LICENSE-BOOST \
+	test/test_string_views.cpp
 
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = support/libsass.pc

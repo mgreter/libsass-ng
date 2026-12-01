@@ -21,11 +21,20 @@ namespace Sass {
   {
   protected:
     
-    // Import path
-    sass::string imp_path;
+    struct Paths : RefCounted {
+      const sass::string imp_path;
+      const sass::string abs_path;
 
-    // Resolved path
-    sass::string abs_path;
+      Paths(sass::string imp, sass::string abs) :
+        imp_path(std::move(imp)),
+        abs_path(std::move(abs))
+      {}
+    };
+
+    SharedPtr<Paths> paths;
+
+    static SharedPtr<Paths> copyPaths(const SourceData& source);
+    SourceWithPath(const SourceData& source);
 
     // Raw length in bytes
     size_t len_content;
@@ -61,11 +70,7 @@ namespace Sass {
 
     // Fill in paths that are not set (e.g. custom importers may return
     // sources without paths, but downstream code expects valid paths).
-    void setMissingPaths(const sass::string& imp, const sass::string& abs)
-    {
-      if (imp_path.empty()) imp_path = imp;
-      if (abs_path.empty()) abs_path = abs;
-    }
+    void setMissingPaths(const sass::string& imp, const sass::string& abs);
 
     // Returns the requested line. Will take interpolations into
     // account to show more accurate debug messages. Calling this
@@ -75,15 +80,15 @@ namespace Sass {
     // Return path as it was given for import
     const char* getImpPath() const final
     {
-      return imp_path.empty() ?
-        nullptr : imp_path.c_str();
+      return paths->imp_path.empty() ?
+        nullptr : paths->imp_path.c_str();
     }
 
     // Return path after it was resolved
     const char* getAbsPath() const final
     {
-      return abs_path.empty() ?
-        nullptr : abs_path.c_str();
+      return paths->abs_path.empty() ?
+        nullptr : paths->abs_path.c_str();
     }
 
     // The source id is uniquely assigned
@@ -171,6 +176,8 @@ namespace Sass {
 
     // Raw source data
     sass::string _srcmaps;
+
+    SourceString(const SourceData& source, sass::string&& data);
 
   public:
 

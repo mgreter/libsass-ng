@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 #include <memory>
 #include <new>
+#include <stdexcept>
 #include <vector>
 #include "import.hpp"
 #include "sources.hpp"
@@ -160,6 +161,15 @@ namespace Sass {
     bool file_exists(const sass::string& path, const sass::string& CWD,
       sass::cachemap::str<sass::string, bool>& cache)
     {
+      bool cachePathReady = path.find('\\') == sass::string::npos && is_absolute_path(path);
+      #ifdef _WIN32
+        cachePathReady = cachePathReady && path.size() >= 2 &&
+          path[0] == '/' && path[1] == '/';
+      #endif
+      if (cachePathReady) {
+        auto cached = cache.find(path);
+        if (cached != cache.end()) return cached->second;
+      }
       sass::string abspath(join_paths(CWD, path));
       #ifdef _WIN32
         // windows unicode file-paths are encoded in utf16
@@ -195,19 +205,19 @@ namespace Sass {
 
     // return if given path is absolute
     // works with *nix and windows paths
-    bool is_absolute_path(const sass::string& path)
+    bool is_absolute_path(sass::string_view path)
     {
       #ifdef _WIN32
         if (path.length() >= 3 && Character::isAlphabetic(path[0]) && path[1] == ':') return true;
       #endif
       size_t i = 0;
       // check if we have a protocol
-      if (path[i] && Character::isAlphabetic(static_cast<unsigned char>(path[i]))) {
+      if (i < path.size() && Character::isAlphabetic(static_cast<unsigned char>(path[i]))) {
         // skip over all alphanumeric characters
-        while (path[i] && Character::isAlphanumeric(static_cast<unsigned char>(path[i]))) ++i;
-        i = i && path[i] == ':' ? i + 1 : 0;
+        while (i < path.size() && Character::isAlphanumeric(static_cast<unsigned char>(path[i]))) ++i;
+        i = i < path.size() && path[i] == ':' ? i + 1 : 0;
       }
-      return path[i] == '/';
+      return i < path.size() && path[i] == '/';
     }
     // EO is_absolute_path
 
@@ -236,7 +246,7 @@ namespace Sass {
     // EO get_long_path
 
     // helper function to find the last directory separator
-    inline static size_t find_last_folder_separator(const sass::string& path, size_t limit = sass::string::npos)
+    inline static size_t find_last_folder_separator(sass::string_view path, size_t limit = sass::string::npos)
     {
       size_t pos;
       size_t pos_p = path.find_last_of('/', limit);
@@ -338,12 +348,12 @@ namespace Sass {
       }
 
       const bool trailing_slash = canonical.back() == '/';
-      sass::vector<sass::string> segments;
+      sass::vector<sass::string_view> segments;
       size_t start = 0;
       while (start <= canonical.size()) {
         size_t end = canonical.find('/', start);
         if (end == sass::string::npos) end = canonical.size();
-        sass::string segment(canonical.substr(start, end - start));
+        sass::string_view segment(canonical.data() + start, end - start);
 
         if (!segment.empty() && segment != ".") {
           if (segment == ".." && !segments.empty() && segments.back() != "..") {
@@ -359,9 +369,9 @@ namespace Sass {
       }
 
       sass::string normalized;
-      for (const sass::string& segment : segments) {
+      for (sass::string_view segment : segments) {
         if (!normalized.empty()) normalized += '/';
-        normalized += segment;
+        normalized.append(segment.data(), segment.size());
       }
       if (normalized.empty()) normalized = ".";
       if (trailing_slash && normalized.back() != '/') normalized += '/';
@@ -370,22 +380,29 @@ namespace Sass {
 
     // join two path segments cleanly together
     // but only if right side is not absolute yet
-    // Can we avoid the two string copies?
-    // OK, one copy is needed anyway
-    sass::string join_paths(sass::string l, sass::string r)
+    sass::string join_paths(sass::string_view l, sass::string_view r)
     {
 
       #ifdef _WIN32
         // convert Windows backslashes to URL forward slashes
-        replace(l.begin(), l.end(), '\\', '/');
-        replace(r.begin(), r.end(), '\\', '/');
+        sass::string normalizedLeft, normalizedRight;
+        if (l.find('\\') != sass::string_view::npos) {
+          normalizedLeft.assign(l.data(), l.size());
+          replace(normalizedLeft.begin(), normalizedLeft.end(), '\\', '/');
+          l = normalizedLeft;
+        }
+        if (r.find('\\') != sass::string_view::npos) {
+          normalizedRight.assign(r.data(), r.size());
+          replace(normalizedRight.begin(), normalizedRight.end(), '\\', '/');
+          r = normalizedRight;
+        }
       #endif
 
-      if (l.empty()) return r;
-      if (r.empty()) return l;
-
-      if (is_absolute_path(r)) return r;
-      if (l[l.length()-1] != '/') l += '/';
+      if (l.empty() || is_absolute_path(r)) {
+        return r.empty() ? sass::string() : sass::string(r.data(), r.size());
+      }
+      if (r.empty()) return sass::string(l.data(), l.size());
+      bool addSlash = l.back() != '/';
 
       // this does a logical cleanup of the right hand path
       // Note that this does collapse x/../y sections into y.
@@ -397,28 +414,44 @@ namespace Sass {
       while ((r.length() > 3) && ((r.substr(0, 3) == "../") || (r.substr(0, 3)) == "..\\")) {
         // Nothing left to collapse (e.g. "foo/" + "../../x")
         if (l.empty()) break;
-        size_t L = l.length(), pos = find_last_folder_separator(l, L - 2);
+        // Account for the separator without appending to either borrowed input.
+        size_t L = l.length() + (addSlash ? 1 : 0);
+        size_t pos = find_last_folder_separator(l, L - 2);
         // Last segment of lhs (without its trailing slash)
-        size_t start = pos == sass::string::npos ? 0 : pos + 1;
-        sass::string segment(l.substr(start, L - 1 - start));
+        size_t start = pos == sass::string::npos ? 0 : std::min(pos + 1, L - 1);
+        sass::string_view segment = l.substr(start, L - 1 - start);
         // A parent segment can't be collapsed (e.g. "../" + "../x")
         if (segment == "..") break;
         // A single relative segment (e.g. "foo/" + "../x" is "x"), but
         // not the current folder or a drive root (e.g. "./" or "C:/")
         if (pos == sass::string::npos && segment != "." &&
           !segment.empty() && segment.back() != ':') {
-          r = r.substr(3);
-          l.clear();
-          continue;
+          r.remove_prefix(3);
+          l = sass::string_view();
+          addSlash = false;
+          break;
         }
         bool is_slash = pos + 2 == L && (l[pos+1] == '/' || l[pos+1] == '\\');
         bool is_self = pos + 3 == L && (l[pos+1] == '.');
-        if (!is_self && !is_slash) r = r.substr(3);
+        if (!is_self && !is_slash) r.remove_prefix(3);
         else if (pos == sass::string::npos) break;
-        l = l.substr(0, pos == sass::string::npos ? pos : pos + 1);
+        if (pos != sass::string::npos) {
+          l = l.substr(0, pos + 1);
+          addSlash = false;
+        }
       }
 
-      return l + r;
+      sass::string result;
+      const size_t separator = addSlash ? 1 : 0;
+      if (r.size() > result.max_size() - separator ||
+        l.size() > result.max_size() - separator - r.size()) {
+        throw std::length_error("joined path is too long");
+      }
+      result.reserve(l.size() + separator + r.size());
+      if (!l.empty()) result.append(l.data(), l.size());
+      if (addSlash) result += '/';
+      result.append(r.data(), r.size());
+      return result;
     }
     // EO join_paths
 
@@ -554,16 +587,14 @@ namespace Sass {
         absPath = join_paths(root, relPath);
         if (file_exists(absPath, CWD, cache)) {
           ImportRequest request(relPath, root, considerImports);
-          ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
-          candidates.push_back(import);
+          candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
         }
       }
       relPath = join_paths(dirname, basename + suffix);
       absPath = join_paths(root, relPath);
       if (file_exists(absPath, CWD, cache)) {
         ImportRequest request(relPath, root, considerImports);
-        ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
-        candidates.push_back(import);
+        candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
       }
 
       // Don't look for any other suffixes, we already got one!
@@ -576,16 +607,14 @@ namespace Sass {
           absPath = join_paths(root, relPath);
           if (file_exists(absPath, CWD, cache)) {
             ImportRequest request(relPath, root, considerImports);
-            ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
-            candidates.push_back(import);
+            candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
           }
         }
         relPath = join_paths(dirname, basename + suffix + ext);
         absPath = join_paths(root, relPath);
         if (file_exists(absPath, CWD, cache)) {
           ImportRequest request(relPath, root, considerImports);
-          ResolvedImport import(request, absPath, SASS_IMPORT_AUTO);
-          candidates.push_back(import);
+          candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
         }
       }
     }
@@ -605,15 +634,10 @@ namespace Sass {
       sass::cachemap::str<sass::string, bool>& cache,
       const std::vector<sass::string>& exts)
     {
-      sass::string filename = join_paths(root, file);
       // split the filename
       sass::string base(dir_name(file));
       sass::string name(base_name(file));
       sass::vector<ResolvedImport> includes;
-      // create full path (maybe relative)
-      sass::string rel_path(join_paths(base, name));
-      sass::string abs_path(join_paths(root, rel_path));
-
       sass::string suffix;
       for (const auto& ext : exts) {
         if (StringUtils::endsWithIgnoreCase(name, ext)) {

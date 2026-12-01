@@ -118,8 +118,8 @@ namespace Sass {
         String* string = arguments[0]->assertString(compiler, "string");
         String* substring = arguments[1]->assertString(compiler, "substring");
 
-        sass::string str(string->value());
-        sass::string substr(substring->value());
+        const sass::string& str = string->value();
+        const sass::string& substr = substring->value();
 
         size_t c_index = str.find(substr);
         if (c_index == sass::string::npos) {

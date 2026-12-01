@@ -5,6 +5,8 @@
 
 #include <cstring>
 #include <clocale>
+#include <cfenv>
+#include "shim/charconv.hpp"
 #include "file.hpp"
 #include "ast_css.hpp"
 #include "charcode.hpp"
@@ -21,6 +23,27 @@ namespace Sass {
   using namespace Charcode;
   using namespace Character;
 
+  static bool numberRoundTrips(const char* text, double number)
+  {
+    const char* decimal = localeconv()->decimal_point;
+    // Keep strtod's directed rounding and range errors at the double limits.
+    if (std::fegetround() != FE_TONEAREST ||
+        std::fabs(number) < (std::numeric_limits<double>::min)() * 10 ||
+        std::fabs(number) > (std::numeric_limits<double>::max)() / 10 ||
+        decimal[0] == '\0' || decimal[1] != '\0') {
+      return strtod(text, nullptr) == number;
+    }
+    const char* end = text + strlen(text);
+    double parsed;
+    fast_float::parse_options options(fast_float::chars_format::general,
+      decimal[0]);
+    auto result = fast_float::from_chars_advanced(text, end, parsed, options);
+    if (result.ec == std::errc::result_out_of_range) return false;
+    if (result.ec != std::errc() || result.ptr != end)
+      throw std::runtime_error("Invalid formatted scientific number");
+    return parsed == number;
+  }
+
   void Inspect::write_number(double nr)
   {
     append_string(PrintNumber(nr, outopt));
@@ -36,9 +59,9 @@ namespace Sass {
     char buf[64];
     for (int digits = 0; digits < 17; digits++) {
       snprintf(buf, sizeof(buf), "%.*e", digits, nr);
-      if (strtod(buf, nullptr) != nr) continue;
+      if (!numberRoundTrips(buf, nr)) continue;
       const char* exp = strchr(buf, 'e');
-      int exponent = exp ? atoi(exp + 1) : 0;
+      int exponent = exp ? sass::atoi(exp + 1) : 0;
       // Zeros after the point plus significant digits
       return (exponent < 0 ? -exponent - 1 : 0) + (digits + 1);
     }
@@ -62,7 +85,7 @@ namespace Sass {
     char buf[64];
     for (int digits = 0; digits < 17; digits++) {
       snprintf(buf, sizeof(buf), "%.*e", digits, nr);
-      if (strtod(buf, nullptr) == nr) break;
+      if (numberRoundTrips(buf, nr)) break;
     }
     sass::string significant;
     const char* chr = buf;
@@ -71,7 +94,7 @@ namespace Sass {
     for (; *chr && *chr != 'e' && *chr != 'E'; ++chr) {
       if (*chr >= '0' && *chr <= '9') significant += *chr;
     }
-    int exponent = *chr ? atoi(chr + 1) : 0;
+    int exponent = *chr ? sass::atoi(chr + 1) : 0;
     int point = exponent + 1;
     sass::string result = negative ? "-" : "";
     if (point <= 0) {
@@ -85,9 +108,9 @@ namespace Sass {
       if (std::fabs(nr) < 1e21) result += ".0";
     }
     else {
-      result += significant.substr(0, point);
+      result.append(significant.data(), point);
       result += '.';
-      result += significant.substr(point);
+      result.append(significant.data() + point, significant.size() - point);
     }
     return result;
   }
@@ -125,7 +148,7 @@ namespace Sass {
     }
     for (int digits = 0; digits < 17; digits++) {
       snprintf(buf, sizeof(buf), "%.*e", digits, nr);
-      if (strtod(buf, nullptr) == nr) break;
+      if (numberRoundTrips(buf, nr)) break;
     }
     // Collect the significant digits and the exponent
     // (skipping the locale dependent decimal separator)
@@ -137,36 +160,25 @@ namespace Sass {
     for (; *chr && *chr != 'e' && *chr != 'E'; ++chr) {
       if (*chr >= '0' && *chr <= '9') sig += *chr;
     }
-    if (*chr) exponent = atoi(chr + 1);
+    if (*chr) exponent = sass::atoi(chr + 1);
     // The integer part has exponent + 1 digits (exponent >= 6 here)
     size_t intLen = static_cast<size_t>(exponent) + 1;
     if (sig.size() < intLen) sig.append(intLen - sig.size(), '0');
-    sass::string integer(sig.substr(0, intLen));
-    sass::string fraction(sig.substr(intLen));
     // Round half up in decimal, like dart-sass's `_writeRounded`
     size_t keep = static_cast<size_t>(precision);
-    if (fraction.size() > keep) {
-      bool roundUp = fraction[keep] >= '5';
-      fraction.resize(keep);
-      for (size_t i = fraction.size(); roundUp && i > 0; --i) {
-        if (fraction[i - 1] == '9') fraction[i - 1] = '0';
-        else { fraction[i - 1]++; roundUp = false; }
+    if (sig.size() - intLen > keep) {
+      bool roundUp = sig[intLen + keep] >= '5';
+      sig.resize(intLen + keep);
+      for (size_t i = sig.size(); roundUp && i > 0; --i) {
+        if (sig[i - 1] == '9') sig[i - 1] = '0';
+        else { sig[i - 1]++; roundUp = false; }
       }
-      for (size_t i = integer.size(); roundUp && i > 0; --i) {
-        if (integer[i - 1] == '9') integer[i - 1] = '0';
-        else { integer[i - 1]++; roundUp = false; }
-      }
-      if (roundUp) integer.insert(integer.begin(), '1');
+      if (roundUp) { sig.insert(sig.begin(), '1'); ++intLen; }
     }
-    while (!fraction.empty() && fraction.back() == '0') fraction.pop_back();
-    sass::string rv;
-    if (negative) rv += '-';
-    rv += integer;
-    if (!fraction.empty()) {
-      rv += '.';
-      rv += fraction;
-    }
-    return rv;
+    while (sig.size() > intLen && sig.back() == '0') sig.pop_back();
+    if (sig.size() > intLen) sig.insert(intLen, 1, '.');
+    if (negative) sig.insert(sig.begin(), '-');
+    return sig;
   }
 
   // Format a number with the configured precision and strip trailing
@@ -382,7 +394,7 @@ namespace Sass {
   }
 
 
-  void Inspect::renderUnquotedString(const sass::string& text)
+  void Inspect::renderUnquotedString(sass::string_view text)
   {
     // Newlines and non-ASCII bytes need the per-character handling below.
     if (!text.empty()) {
@@ -424,7 +436,7 @@ namespace Sass {
     }
   }
 
-  void Inspect::renderQuotedString(const sass::string& text, uint8_t quotes)
+  void Inspect::renderQuotedString(sass::string_view text, uint8_t quotes)
   {
 
     // Scan the string first, dart-sass seems to do some fancy
@@ -660,7 +672,7 @@ namespace Sass {
         append_mandatory_space();
       }
       if (isFirst && StringUtils::startsWith(feature, "(not ", 5)) {
-        append_string(feature.substr(1, feature.size() - 2));
+        append_string(sass::string_view(feature).substr(1, feature.size() - 2));
       }
       else {
         append_string(feature);
@@ -782,7 +794,7 @@ namespace Sass {
     // Like dart-sass (`_writeImportUrl`), compressed output removes the
     // surrounding `url()`, which allows removing the whitespace as well.
     if (isCompressed() && url.size() > 5 && url[0] == 'u') {
-      sass::string contents(url.substr(4, url.size() - 5));
+      sass::string_view contents = sass::string_view(url).substr(4, url.size() - 5);
       if (contents[0] == $apos || contents[0] == $quote) {
         append_string(contents);
       }
@@ -1879,29 +1891,31 @@ namespace Sass {
     if (output_style() == SASS_STYLE_TO_CSS) {
       throw Exception::InvalidCssValue({}, *value);
     }
-    sass::string ns;
+    sass::string_view ns;
     if (Module* module = value->module()) {
       const sass::string& url(module->url);
       size_t sep = url.find_last_of("/\\:");
-      ns = sep == NPOS ? url : url.substr(sep + 1);
-      if (!ns.empty() && ns[0] == $_) ns.erase(0, 1);
+      ns = sass::string_view(url).substr(sep == NPOS ? 0 : sep + 1);
+      if (!ns.empty() && ns[0] == $_) ns.remove_prefix(1);
       size_t dot = ns.find($dot);
-      if (dot != NPOS) ns.erase(dot);
+      if (dot != NPOS) ns.remove_suffix(ns.size() - dot);
     }
     // Check if it's a valid (unescaped) identifier
     size_t i = 0;
     if (i < ns.size() && ns[i] == $minus) i++;
     if (i < ns.size() && ns[i] == $minus) i++;
-    else if (i >= ns.size() || !isNameStart((uint8_t)ns[i])) ns.clear();
+    else if (i >= ns.size() || !isNameStart((uint8_t)ns[i])) ns = sass::string_view();
     for (; i < ns.size(); i++) {
       if (!isName((uint8_t)ns[i])) {
-        ns.clear(); break;
+        ns = sass::string_view(); break;
       }
     }
     add_open_mapping(value, false);
     append_string("get-module(");
     if (!ns.empty()) {
-      append_string("\"" + ns + "\"");
+      append_char('"');
+      append_string(ns);
+      append_char('"');
     }
     append_string(")");
     add_close_mapping(value, false);

@@ -62,10 +62,28 @@ void testPeekOutputOffsets()
   assert(character == 'a');
 }
 
+void testBoundedPatterns()
+{
+  Logger logger;
+  SourceDataObj source(new SourceFile(
+    "scanner.scss", "scanner.scss", sass_copy_c_string("abZ"), nullptr));
+  StringScanner scanner(logger, source);
+  const char raw[] = {'a', 'b', 'X'};
+  assert(scanner.scan(sass::string_view(raw, 2)));
+  assert(scanner.peekChar() == 'Z');
+  assert(!scanner.matches("Z-too-long"));
+  assert(!scanner.scan(sass::string("Z\0X", 3)));
+  assert(scanner.scan(sass::string("Z")));
+  assert(scanner.isDone());
+  assert(!scanner.matches("Z"));
+  assert(scanner.matches(sass::string_view()));
+}
+
 }
 
 int main()
 {
   testPeekOffsets();
   testPeekOutputOffsets();
+  testBoundedPatterns();
 }

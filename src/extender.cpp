@@ -1714,7 +1714,7 @@ namespace Sass {
     if (innerPseudo == nullptr) { return { complex }; }
     if (!innerPseudo->selector()) { return { complex }; }
 
-    sass::string name(pseudo->normalized());
+    sass::string_view name = pseudo->normalized();
 
     if (name == "not") {
       // In theory, if there's a `:not` nested within another `:not`, the

@@ -1174,9 +1174,8 @@ namespace Sass {
       // the base path, so the same file always gets the same absolute path
       // (otherwise e.g. `-I inc` loaded `inc/_m.scss` as another module).
       sass::string include_path(File::rel2abs(includePaths[i], ".", PWD));
-      sass::vector<ResolvedImport> resolved(File::resolve_includes(
-        include_path, import.imp_path, PWD, forImport, fileExistsCache));
-      vec.insert(vec.end(), resolved.begin(), resolved.end());
+      vec = File::resolve_includes(
+        include_path, import.imp_path, PWD, forImport, fileExistsCache);
     }
     // Store in the cache and return a copy
     cache[import] = vec;
