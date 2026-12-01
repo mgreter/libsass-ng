@@ -5,6 +5,8 @@
 /*****************************************************************************/
 #include "parser_sass.hpp"
 
+#include <limits>
+
 #include "character.hpp"
 #include "interpolation.hpp"
 #include "ast_imports.hpp"
@@ -262,8 +264,9 @@ namespace Sass {
 
         if (peekIndentation() == parentIndentation) {
           // Look ahead to the next line to see if it starts another comment.
-          if (scanner.peekChar(1 + parentIndentation) == $slash &&
-            scanner.peekChar(2 + parentIndentation) == $slash) {
+          if (parentIndentation <= (std::numeric_limits<size_t>::max)() - 2 &&
+            scanner.peekForward(1 + parentIndentation) == $slash &&
+            scanner.peekForward(2 + parentIndentation) == $slash) {
             readIndentation();
           }
           break;

@@ -103,6 +103,10 @@ namespace Sass {
     uint8_t peekChar(std::ptrdiff_t offset) const;
     bool peekChar(uint8_t& chr, std::ptrdiff_t offset) const;
 
+    // Forward lookahead with an unsigned offset; returns zero or false past the end.
+    uint8_t peekForward(size_t offset) const;
+    bool peekForward(uint8_t& chr, size_t offset) const;
+
     // If the next character in the string is [character], consumes it.
     // Returns whether or not [character] was consumed.
     bool scanChar(uint8_t character);

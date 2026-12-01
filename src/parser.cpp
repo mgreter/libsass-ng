@@ -180,7 +180,7 @@ namespace Sass {
         ++end;
       }
       if (end != start) {
-        text.buffer.append(start, end - start);
+        text.buffer.append(start, static_cast<size_t>(end - start));
         scanner.position = end;
         scanner.offset.column += static_cast<uint32_t>(end - start);
         scanner.relevant = scanner.offset;
@@ -520,7 +520,7 @@ namespace Sass {
   uint32_t Parser::peekCharOrEscape(size_t offset, bool& escaped)
   {
     escaped = false;
-    uint8_t next = scanner.peekChar(offset);
+    uint8_t next = scanner.peekForward(offset);
     if (next != $backslash) return next;
     StringScannerState state = scanner.state();
     for (size_t i = 0; i < offset; i++) scanner.readChar();
@@ -696,11 +696,11 @@ namespace Sass {
   {
     // See also [ScssParser.lookingAtInterpolatedIdentifier].
     uint8_t first, second;
-    if (!scanner.peekChar(first, forward)) return false;
+    if (!scanner.peekForward(first, forward)) return false;
     if (isNameStart(first) || first == $backslash) return true;
     if (first != $minus) return false;
 
-    if (!scanner.peekChar(second, forward + 1)) return false;
+    if (!scanner.peekForward(second, forward + 1)) return false;
 
     return isNameStart(second)
       || second == $backslash

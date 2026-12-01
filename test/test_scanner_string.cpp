@@ -41,6 +41,12 @@ void testPeekOffsets()
   assert(scanner.peekChar(3) == 0);
   assert(scanner.peekChar(std::numeric_limits<std::ptrdiff_t>::min()) == 0);
   assert(scanner.peekChar(std::numeric_limits<std::ptrdiff_t>::max()) == 0);
+  uint8_t byte = 'x';
+  assert(scanner.peekForward(0) == 'a');
+  assert(scanner.peekForward(2) == 'b');
+  assert(scanner.peekForward(3) == 0);
+  assert(scanner.peekForward((std::numeric_limits<size_t>::max)()) == 0);
+  assert(!scanner.peekForward(byte, (std::numeric_limits<size_t>::max)()) && byte == 'x');
 
   scanner.readChar();
   scanner.readChar();
@@ -54,6 +60,8 @@ void testPeekOffsets()
   assert(scanner.peekChar(-1) == 'b');
   assert(scanner.peekChar(0) == 0);
   assert(scanner.peekChar(-4) == 0);
+  assert(scanner.peekForward(0) == 0);
+  assert(!scanner.peekForward(byte, 0) && byte == 'x');
 }
 
 void testScannerSnapshots()

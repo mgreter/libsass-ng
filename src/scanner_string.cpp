@@ -123,6 +123,21 @@ namespace Sass {
     return true;
   }
 
+  uint8_t StringScanner::peekForward(size_t distance) const
+  {
+    uint8_t character = 0;
+    peekForward(character, distance);
+    return character;
+  }
+
+  bool StringScanner::peekForward(uint8_t& chr, size_t distance) const
+  {
+    if (position < startpos || position >= endpos ||
+      distance >= static_cast<size_t>(endpos - position)) return false;
+    chr = static_cast<uint8_t>(position[distance]);
+    return true;
+  }
+
   // Optimized for no offset argument
   bool StringScanner::peekChar(uint8_t& chr) const
   {
