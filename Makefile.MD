@@ -119,7 +119,8 @@ make test_units
 `make test` runs the shared-pointer, memory-allocator, and compiled utility
 tests. Other individually named targets include `test_ordered_map`,
 `test_character`, `test_string_utils`, `test_source_data`, `test_lurlparser`,
-`test_offset`, and `test_hash_mutation`. Hash-mutation testing links
+`test_offset`, `test_crc`, `test_utf8`, `test_robin`, and
+`test_hash_mutation`. Hash-mutation testing links
 `../lib/libsass.a`, which the Makefile builds if necessary.
 
 ## Notes

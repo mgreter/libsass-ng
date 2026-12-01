@@ -202,7 +202,7 @@
       <ConformanceMode>true</ConformanceMode>
       <AdditionalOptions>/MP $(AdditionalOptions)</AdditionalOptions>
       <!-- <MultiProcessorCompilation>true</MultiProcessorCompilation> -->
-      <AdditionalIncludeDirectories>$(LIBSASS_INCLUDES_DIR);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(LIBSASS_INCLUDES_DIR);$(LIBSASS_SRC_DIR);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CONSOLE;_LIB;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(RelType) == 'Debug'">_DEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(RelType) == 'Release'">NDEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>

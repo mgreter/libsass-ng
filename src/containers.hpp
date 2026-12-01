@@ -54,10 +54,10 @@
 #include "sfl/small_flat_set.hpp"
 #endif
 #if defined(SASS_USE_SFL_UNORDERED_FLAT_MAP)
-#include "sfl/small_unordered_flat_map.hpp"
+#include "sfl/small_unordered_linear_map.hpp"
 #endif
 #if defined(SASS_USE_SFL_UNORDERED_FLAT_SET)
-#include "sfl/small_unordered_flat_set.hpp"
+#include "sfl/small_unordered_linear_set.hpp"
 #endif
 
 /////////////////////////////////////////////////////////////////////////
@@ -315,7 +315,7 @@ namespace Sass {
 
   #if (defined SASS_USE_SFL_UNORDERED_FLAT_MAP)
   template <typename K, typename V, size_t N, typename CE> using SFL_UNORDERED_FLAT_MAP =
-    sfl::small_unordered_flat_map<K, V, N, CE, Sass::Allocator<std::pair<K, V>>>;
+    sfl::small_unordered_linear_map<K, V, N, CE, Sass::Allocator<std::pair<K, V>>>;
   template <typename K, typename V, size_t N> using FLAT_OBJ_MAP = SFL_UNORDERED_FLAT_MAP<K, V, N, ObjEquality>;
   template <typename K, typename V, size_t N> using FLAT_PTR_MAP = SFL_UNORDERED_FLAT_MAP<K, V, N, ObjPtrEquality>;
   template <typename K, typename V, size_t N> using FLAT_ENV_MAP = SFL_UNORDERED_FLAT_MAP<K, V, N, EnvKeyEquality>;

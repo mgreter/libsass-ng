@@ -21,14 +21,38 @@
 #ifndef SFL_SMALL_VECTOR_HPP_INCLUDED
 #define SFL_SMALL_VECTOR_HPP_INCLUDED
 
-#include "private.hpp"
+#include <sfl/detail/algorithm/copy.hpp>
+#include <sfl/detail/algorithm/fill.hpp>
+#include <sfl/detail/algorithm/move.hpp>
+#include <sfl/detail/algorithm/move_backward.hpp>
+#include <sfl/detail/concepts/container_compatible_range.hpp>
+#include <sfl/detail/memory/allocate.hpp>
+#include <sfl/detail/memory/construct_at_a.hpp>
+#include <sfl/detail/memory/deallocate.hpp>
+#include <sfl/detail/memory/destroy_a.hpp>
+#include <sfl/detail/memory/destroy_at_a.hpp>
+#include <sfl/detail/memory/destroy_n_a.hpp>
+#include <sfl/detail/memory/to_address.hpp>
+#include <sfl/detail/memory/uninitialized_copy_a.hpp>
+#include <sfl/detail/memory/uninitialized_default_construct_n_a.hpp>
+#include <sfl/detail/memory/uninitialized_fill_a.hpp>
+#include <sfl/detail/memory/uninitialized_fill_n_a.hpp>
+#include <sfl/detail/memory/uninitialized_move_a.hpp>
+#include <sfl/detail/memory/uninitialized_move_if_noexcept_a.hpp>
+#include <sfl/detail/tags/from_range_t.hpp>
+#include <sfl/detail/type_traits/enable_if_t.hpp>
+#include <sfl/detail/type_traits/is_input_iterator.hpp>
+#include <sfl/detail/allocator_traits.hpp>
+#include <sfl/detail/cpp.hpp>
+#include <sfl/detail/exceptions.hpp>
+#include <sfl/detail/normal_iterator.hpp>
 
 #include <algorithm>        // copy, move, swap, swap_ranges
 #include <cstddef>          // size_t
 #include <initializer_list> // initializer_list
 #include <iterator>         // distance, next, reverse_iterator
 #include <limits>           // numeric_limits
-#include <memory>           // allocator, allocator_traits, pointer_traits
+#include <memory>           // allocator, pointer_traits
 #include <type_traits>      // is_same, is_nothrow_xxxxx
 #include <utility>          // forward, move, pair
 
@@ -43,16 +67,15 @@ class small_vector
 public:
 
     using allocator_type         = Allocator;
-    using allocator_traits       = std::allocator_traits<Allocator>;
     using value_type             = T;
-    using size_type              = typename allocator_traits::size_type;
-    using difference_type        = typename allocator_traits::difference_type;
+    using size_type              = typename sfl::dtl::allocator_traits<allocator_type>::size_type;
+    using difference_type        = typename sfl::dtl::allocator_traits<allocator_type>::difference_type;
     using reference              = T&;
     using const_reference        = const T&;
-    using pointer                = typename allocator_traits::pointer;
-    using const_pointer          = typename allocator_traits::const_pointer;
-    using iterator               = pointer;
-    using const_iterator         = const_pointer;
+    using pointer                = typename sfl::dtl::allocator_traits<allocator_type>::pointer;
+    using const_pointer          = typename sfl::dtl::allocator_traits<allocator_type>::const_pointer;
+    using iterator               = sfl::dtl::normal_iterator<pointer, false>;
+    using const_iterator         = sfl::dtl::normal_iterator<pointer, true>;
     using reverse_iterator       = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
@@ -82,15 +105,15 @@ private:
 
         pointer first_;
         pointer last_;
-        pointer end_;
+        pointer eos_;
 
         data_base() noexcept
             : first_(std::pointer_traits<pointer>::pointer_to(*internal_storage_))
             , last_(first_)
-            , end_(first_ + N)
+            , eos_(first_ + N)
         {}
 
-        ~data_base() noexcept
+        ~data_base()
         {}
 
         pointer internal_storage() noexcept
@@ -106,12 +129,12 @@ private:
 
         pointer first_;
         pointer last_;
-        pointer end_;
+        pointer eos_;
 
         data_base() noexcept
             : first_(nullptr)
             , last_(nullptr)
-            , end_(nullptr)
+            , eos_(nullptr)
         {}
 
         pointer internal_storage() noexcept
@@ -220,7 +243,7 @@ public:
     small_vector(const small_vector& other)
         : data_
         (
-            allocator_traits::select_on_container_copy_construction
+            sfl::dtl::allocator_traits<allocator_type>::select_on_container_copy_construction
             (
                 other.data_.ref_to_alloc()
             )
@@ -247,6 +270,40 @@ public:
         initialize_move(other);
     }
 
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    small_vector(sfl::from_range_t, Range&& range)
+        : data_()
+    {
+        initialize_range(std::forward<Range>(range));
+    }
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    small_vector(sfl::from_range_t, Range&& range, const Allocator& alloc)
+        : data_(alloc)
+    {
+        initialize_range(std::forward<Range>(range));
+    }
+
+#else // before C++20
+
+    template <typename Range>
+    small_vector(sfl::from_range_t, Range&& range)
+        : data_()
+    {
+        initialize_range(std::forward<Range>(range));
+    }
+
+    template <typename Range>
+    small_vector(sfl::from_range_t, Range&& range, const Allocator& alloc)
+        : data_(alloc)
+    {
+        initialize_range(std::forward<Range>(range));
+    }
+
+#endif // before C++20
+
     ~small_vector()
     {
         sfl::dtl::destroy_a
@@ -262,7 +319,7 @@ public:
             (
                 data_.ref_to_alloc(),
                 data_.first_,
-                data_.end_ - data_.first_
+                std::distance(data_.first_, data_.eos_)
             );
         }
     }
@@ -287,6 +344,33 @@ public:
     {
         assign_range(ilist.begin(), ilist.end());
     }
+
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    void assign_range(Range&& range)
+    {
+        if constexpr (std::ranges::forward_range<Range>)
+        {
+            assign_range(std::ranges::begin(range), std::ranges::end(range), std::forward_iterator_tag());
+        }
+        else
+        {
+            assign_range(std::ranges::begin(range), std::ranges::end(range), std::input_iterator_tag());
+        }
+    }
+
+#else // before C++20
+
+    template <typename Range>
+    void assign_range(Range&& range)
+    {
+        using std::begin;
+        using std::end;
+        assign_range(begin(range), end(range));
+    }
+
+#endif // before C++20
 
     small_vector& operator=(const small_vector& other)
     {
@@ -323,37 +407,37 @@ public:
     SFL_NODISCARD
     iterator begin() noexcept
     {
-        return data_.first_;
+        return iterator(data_.first_);
     }
 
     SFL_NODISCARD
     const_iterator begin() const noexcept
     {
-        return data_.first_;
+        return const_iterator(data_.first_);
     }
 
     SFL_NODISCARD
     const_iterator cbegin() const noexcept
     {
-        return data_.first_;
+        return const_iterator(data_.first_);
     }
 
     SFL_NODISCARD
     iterator end() noexcept
     {
-        return data_.last_;
+        return iterator(data_.last_);
     }
 
     SFL_NODISCARD
     const_iterator end() const noexcept
     {
-        return data_.last_;
+        return const_iterator(data_.last_);
     }
 
     SFL_NODISCARD
     const_iterator cend() const noexcept
     {
-        return data_.last_;
+        return const_iterator(data_.last_);
     }
 
     SFL_NODISCARD
@@ -396,21 +480,21 @@ public:
     iterator nth(size_type pos) noexcept
     {
         SFL_ASSERT(pos <= size());
-        return data_.first_ + pos;
+        return iterator(data_.first_ + pos);
     }
 
     SFL_NODISCARD
     const_iterator nth(size_type pos) const noexcept
     {
         SFL_ASSERT(pos <= size());
-        return data_.first_ + pos;
+        return const_iterator(data_.first_ + pos);
     }
 
     SFL_NODISCARD
     size_type index_of(const_iterator pos) const noexcept
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
-        return pos - cbegin();
+        return std::distance(cbegin(), pos);
     }
 
     //
@@ -420,13 +504,13 @@ public:
     SFL_NODISCARD
     bool empty() const noexcept
     {
-        return data_.last_ == data_.first_;
+        return data_.first_ == data_.last_;
     }
 
     SFL_NODISCARD
     size_type size() const noexcept
     {
-        return data_.last_ - data_.first_;
+        return std::distance(data_.first_, data_.last_);
     }
 
     SFL_NODISCARD
@@ -434,7 +518,7 @@ public:
     {
         return std::min<size_type>
         (
-            allocator_traits::max_size(data_.ref_to_alloc()),
+            sfl::dtl::allocator_traits<allocator_type>::max_size(data_.ref_to_alloc()),
             std::numeric_limits<difference_type>::max() / sizeof(value_type)
         );
     }
@@ -442,13 +526,13 @@ public:
     SFL_NODISCARD
     size_type capacity() const noexcept
     {
-        return data_.end_ - data_.first_;
+        return std::distance(data_.first_, data_.eos_);
     }
 
     SFL_NODISCARD
     size_type available() const noexcept
     {
-        return std::distance(data_.last_, data_.end_);
+        return std::distance(data_.last_, data_.eos_);
     }
 
     void reserve(size_type new_cap)
@@ -470,7 +554,7 @@ public:
 
                     pointer new_first = data_.internal_storage();
                     pointer new_last  = new_first;
-                    pointer new_end   = new_first + N;
+                    pointer new_eos   = new_first + N;
 
                     new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                     (
@@ -491,19 +575,19 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
 
                     data_.first_ = new_first;
                     data_.last_  = new_last;
-                    data_.end_   = new_end;
+                    data_.eos_   = new_eos;
                 }
             }
             else
             {
                 pointer new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
                 pointer new_last  = new_first;
-                pointer new_end   = new_first + new_cap;
+                pointer new_eos   = new_first + new_cap;
 
                 SFL_TRY
                 {
@@ -540,13 +624,13 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
                 }
 
                 data_.first_ = new_first;
                 data_.last_  = new_last;
-                data_.end_   = new_end;
+                data_.eos_   = new_eos;
             }
         }
     }
@@ -570,7 +654,7 @@ public:
 
                     pointer new_first = data_.internal_storage();
                     pointer new_last  = new_first;
-                    pointer new_end   = new_first + N;
+                    pointer new_eos   = new_first + N;
 
                     new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                     (
@@ -591,19 +675,19 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
 
                     data_.first_ = new_first;
                     data_.last_  = new_last;
-                    data_.end_   = new_end;
+                    data_.eos_   = new_eos;
                 }
             }
             else
             {
                 pointer new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
                 pointer new_last  = new_first;
-                pointer new_end   = new_first + new_cap;
+                pointer new_eos   = new_first + new_cap;
 
                 SFL_TRY
                 {
@@ -640,13 +724,13 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
                 }
 
                 data_.first_ = new_first;
                 data_.last_  = new_last;
-                data_.end_   = new_end;
+                data_.eos_   = new_eos;
             }
         }
     }
@@ -752,9 +836,9 @@ public:
     {
         SFL_ASSERT(cbegin() <= pos && pos <= cend());
 
-        if (data_.last_ != data_.end_)
+        if (data_.last_ != data_.eos_)
         {
-            const pointer p1 = data_.first_ + std::distance(cbegin(), pos);
+            const pointer p1 = pos.base();
 
             if (p1 == data_.last_)
             {
@@ -796,48 +880,52 @@ public:
                 *p1 = std::move(tmp);
             }
 
-            return p1;
+            return iterator(p1);
         }
         else
         {
             const difference_type offset = std::distance(cbegin(), pos);
 
             const size_type new_cap =
-                recommend_size(1, "sfl::small_vector::emplace");
+                calculate_new_capacity(1, "sfl::small_vector::emplace");
 
             pointer new_first;
             pointer new_last;
-            pointer new_end;
+            pointer new_eos;
 
             if (new_cap <= N && data_.first_ != data_.internal_storage())
             {
                 new_first = data_.internal_storage();
                 new_last  = new_first;
-                new_end   = new_first + N;
+                new_eos   = new_first + N;
             }
             else
             {
                 new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
                 new_last  = new_first;
-                new_end   = new_first + new_cap;
+                new_eos   = new_first + new_cap;
             }
+
+            const pointer p = new_first + offset;
 
             SFL_TRY
             {
                 sfl::dtl::construct_at_a
                 (
                     data_.ref_to_alloc(),
-                    new_first + offset,
+                    p,
                     std::forward<Args>(args)...
                 );
 
                 new_last = nullptr;
 
+                const pointer mid = data_.first_ + offset;
+
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.first_ + offset,
+                    mid,
                     new_first
                 );
 
@@ -846,7 +934,7 @@ public:
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
-                    data_.first_ + offset,
+                    mid,
                     data_.last_,
                     new_last
                 );
@@ -858,7 +946,7 @@ public:
                     sfl::dtl::destroy_at_a
                     (
                         data_.ref_to_alloc(),
-                        new_first + offset
+                        p
                     );
                 }
                 else
@@ -897,15 +985,15 @@ public:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.end_ - data_.first_
+                    std::distance(data_.first_, data_.eos_)
                 );
             }
 
             data_.first_ = new_first;
             data_.last_  = new_last;
-            data_.end_   = new_end;
+            data_.eos_   = new_eos;
 
-            return begin() + offset;
+            return iterator(p);
         }
     }
 
@@ -941,21 +1029,178 @@ public:
         return insert_range(pos, ilist.begin(), ilist.end());
     }
 
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    iterator insert_range(const_iterator pos, Range&& range)
+    {
+        SFL_ASSERT(cbegin() <= pos && pos <= cend());
+        if constexpr (std::ranges::forward_range<Range>)
+        {
+            return insert_range(pos, std::ranges::begin(range), std::ranges::end(range), std::forward_iterator_tag());
+        }
+        else
+        {
+            return insert_range(pos, std::ranges::begin(range), std::ranges::end(range), std::input_iterator_tag());
+        }
+    }
+
+#else // before C++20
+
+    template <typename Range>
+    iterator insert_range(const_iterator pos, Range&& range)
+    {
+        SFL_ASSERT(cbegin() <= pos && pos <= cend());
+        using std::begin;
+        using std::end;
+        return insert_range(pos, begin(range), end(range));
+    }
+
+#endif // before C++20
+
     template <typename... Args>
     reference emplace_back(Args&&... args)
     {
-        return *emplace(cend(), std::forward<Args>(args)...);
+        if (data_.last_ != data_.eos_)
+        {
+            const pointer old_last = data_.last_;
+
+            sfl::dtl::construct_at_a
+            (
+                data_.ref_to_alloc(),
+                data_.last_,
+                std::forward<Args>(args)...
+            );
+
+            ++data_.last_;
+
+            return *old_last;
+        }
+        else
+        {
+            const size_type new_cap =
+                calculate_new_capacity(1, "sfl::small_vector::emplace_back");
+
+            pointer new_first;
+            pointer new_last;
+            pointer new_eos;
+
+            if (new_cap <= N && data_.first_ != data_.internal_storage())
+            {
+                new_first = data_.internal_storage();
+                new_last  = new_first;
+                new_eos   = new_first + N;
+            }
+            else
+            {
+                new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
+                new_last  = new_first;
+                new_eos   = new_first + new_cap;
+            }
+
+            const pointer p = new_first + size();
+
+            SFL_TRY
+            {
+                sfl::dtl::construct_at_a
+                (
+                    data_.ref_to_alloc(),
+                    p,
+                    std::forward<Args>(args)...
+                );
+
+                new_last = nullptr;
+
+                new_last = sfl::dtl::uninitialized_move_if_noexcept_a
+                (
+                    data_.ref_to_alloc(),
+                    data_.first_,
+                    data_.last_,
+                    new_first
+                );
+
+                ++new_last;
+            }
+            SFL_CATCH (...)
+            {
+                if (new_last == nullptr)
+                {
+                    sfl::dtl::destroy_at_a
+                    (
+                        data_.ref_to_alloc(),
+                        p
+                    );
+                }
+                else
+                {
+                    // Nothing to do
+                }
+
+                if (new_first != data_.internal_storage())
+                {
+                    sfl::dtl::deallocate
+                    (
+                        data_.ref_to_alloc(),
+                        new_first,
+                        new_cap
+                    );
+                }
+
+                SFL_RETHROW;
+            }
+
+            sfl::dtl::destroy_a
+            (
+                data_.ref_to_alloc(),
+                data_.first_,
+                data_.last_
+            );
+
+            if (data_.first_ != data_.internal_storage())
+            {
+                sfl::dtl::deallocate
+                (
+                    data_.ref_to_alloc(),
+                    data_.first_,
+                    std::distance(data_.first_, data_.eos_)
+                );
+            }
+
+            data_.first_ = new_first;
+            data_.last_  = new_last;
+            data_.eos_   = new_eos;
+
+            return *p;
+        }
     }
 
     void push_back(const T& value)
     {
-        emplace(cend(), value);
+        emplace_back(value);
     }
 
     void push_back(T&& value)
     {
-        emplace(cend(), std::move(value));
+        emplace_back(std::move(value));
     }
+
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    void append_range(Range&& range)
+    {
+        insert_range(end(), std::forward<Range>(range));
+    }
+
+#else // before C++20
+
+    template <typename Range>
+    void append_range(Range&& range)
+    {
+        insert_range(end(), std::forward<Range>(range));
+    }
+
+#endif // before C++20
 
     void pop_back()
     {
@@ -970,13 +1215,13 @@ public:
     {
         SFL_ASSERT(cbegin() <= pos && pos < cend());
 
-        const pointer p = data_.first_ + std::distance(cbegin(), pos);
+        const pointer p = pos.base();
 
         data_.last_ = sfl::dtl::move(p + 1, data_.last_, p);
 
         sfl::dtl::destroy_at_a(data_.ref_to_alloc(), data_.last_);
 
-        return p;
+        return iterator(p);
     }
 
     iterator erase(const_iterator first, const_iterator last)
@@ -985,11 +1230,11 @@ public:
 
         if (first == last)
         {
-            return begin() + std::distance(cbegin(), first);
+            return iterator(first.base());
         }
 
-        const pointer p1 = data_.first_ + std::distance(cbegin(), first);
-        const pointer p2 = data_.first_ + std::distance(cbegin(), last);
+        const pointer p1 = first.base();
+        const pointer p2 = last.base();
 
         const pointer new_last = sfl::dtl::move(p2, data_.last_, p1);
 
@@ -997,7 +1242,7 @@ public:
 
         data_.last_ = new_last;
 
-        return p1;
+        return iterator(p1);
     }
 
     void resize(size_type n)
@@ -1027,19 +1272,19 @@ public:
             {
                 pointer new_first;
                 pointer new_last;
-                pointer new_end;
+                pointer new_eos;
 
                 if (n <= N && data_.first_ != data_.internal_storage())
                 {
                     new_first = data_.internal_storage();
                     new_last  = new_first;
-                    new_end   = new_first + N;
+                    new_eos   = new_first + N;
                 }
                 else
                 {
                     new_first = sfl::dtl::allocate(data_.ref_to_alloc(), n);
                     new_last  = new_first;
-                    new_end   = new_first + n;
+                    new_eos   = new_first + n;
                 }
 
                 SFL_TRY
@@ -1110,13 +1355,13 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
                 }
 
                 data_.first_ = new_first;
                 data_.last_  = new_last;
-                data_.end_   = new_end;
+                data_.eos_   = new_eos;
             }
             else
             {
@@ -1157,19 +1402,19 @@ public:
             {
                 pointer new_first;
                 pointer new_last;
-                pointer new_end;
+                pointer new_eos;
 
                 if (n <= N && data_.first_ != data_.internal_storage())
                 {
                     new_first = data_.internal_storage();
                     new_last  = new_first;
-                    new_end   = new_first + N;
+                    new_eos   = new_first + N;
                 }
                 else
                 {
                     new_first = sfl::dtl::allocate(data_.ref_to_alloc(), n);
                     new_last  = new_first;
-                    new_end   = new_first + n;
+                    new_eos   = new_first + n;
                 }
 
                 SFL_TRY
@@ -1241,13 +1486,13 @@ public:
                     (
                         data_.ref_to_alloc(),
                         data_.first_,
-                        data_.end_ - data_.first_
+                        std::distance(data_.first_, data_.eos_)
                     );
                 }
 
                 data_.first_ = new_first;
                 data_.last_  = new_last;
-                data_.end_   = new_end;
+                data_.eos_   = new_eos;
             }
             else
             {
@@ -1273,7 +1518,7 @@ public:
 
         SFL_ASSERT
         (
-            allocator_traits::propagate_on_container_swap::value ||
+            sfl::dtl::allocator_traits<allocator_type>::propagate_on_container_swap::value ||
             this->data_.ref_to_alloc() == other.data_.ref_to_alloc()
         );
 
@@ -1282,7 +1527,7 @@ public:
         // One allocator can safely destroy_a elements constructed by other
         // allocator regardless the two allocators compare equal or not.
 
-        if (allocator_traits::propagate_on_container_swap::value)
+        if (sfl::dtl::allocator_traits<allocator_type>::propagate_on_container_swap::value)
         {
             swap(this->data_.ref_to_alloc(), other.data_.ref_to_alloc());
         }
@@ -1345,7 +1590,7 @@ public:
                 );
             }
 
-            data_.last_ = data_.first_ + other_size;
+            this->data_.last_ = this->data_.first_ + other_size;
             other.data_.last_ = other.data_.first_ + this_size;
         }
         else if
@@ -1356,7 +1601,7 @@ public:
         {
             pointer new_other_first = other.data_.internal_storage();
             pointer new_other_last  = new_other_first;
-            pointer new_other_end   = new_other_first + N;
+            pointer new_other_eos   = new_other_first + N;
 
             new_other_last = sfl::dtl::uninitialized_move_a
             (
@@ -1375,11 +1620,11 @@ public:
 
             this->data_.first_ = other.data_.first_;
             this->data_.last_  = other.data_.last_;
-            this->data_.end_   = other.data_.end_;
+            this->data_.eos_   = other.data_.eos_;
 
             other.data_.first_ = new_other_first;
             other.data_.last_  = new_other_last;
-            other.data_.end_   = new_other_end;
+            other.data_.eos_   = new_other_eos;
         }
         else if
         (
@@ -1389,7 +1634,7 @@ public:
         {
             pointer new_this_first = this->data_.internal_storage();
             pointer new_this_last  = new_this_first;
-            pointer new_this_end   = new_this_first + N;
+            pointer new_this_eos   = new_this_first + N;
 
             new_this_last = sfl::dtl::uninitialized_move_a
             (
@@ -1408,17 +1653,17 @@ public:
 
             other.data_.first_ = this->data_.first_;
             other.data_.last_  = this->data_.last_;
-            other.data_.end_   = this->data_.end_;
+            other.data_.eos_   = this->data_.eos_;
 
             this->data_.first_ = new_this_first;
             this->data_.last_  = new_this_last;
-            this->data_.end_   = new_this_end;
+            this->data_.eos_   = new_this_eos;
         }
         else
         {
             swap(this->data_.first_, other.data_.first_);
             swap(this->data_.last_,  other.data_.last_);
-            swap(this->data_.end_,   other.data_.end_);
+            swap(this->data_.eos_,   other.data_.eos_);
         }
     }
 
@@ -1432,24 +1677,28 @@ private:
         }
     }
 
-    size_type recommend_size(size_type n, const char* msg)
+    size_type calculate_new_capacity(size_type num_additional_elements, const char* msg)
     {
-        const size_type max_size = this->max_size();
         const size_type size = this->size();
+        const size_type capacity = this->capacity();
+        const size_type max_size = this->max_size();
 
-        if (max_size - size < n)
+        if (max_size - size < num_additional_elements)
         {
             sfl::dtl::throw_length_error(msg);
         }
-
-        const size_type new_size = std::max(N, size + std::max(size, n));
-
-        if (new_size < size || new_size > max_size)
+        else if (max_size - capacity < capacity / 2)
         {
             return max_size;
         }
-
-        return new_size;
+        else if (size + num_additional_elements < capacity + capacity / 2)
+        {
+            return std::max(N, capacity + capacity / 2);
+        }
+        else
+        {
+            return std::max(N, size + num_additional_elements);
+        }
     }
 
     void reset(size_type new_cap = N)
@@ -1467,21 +1716,21 @@ private:
             (
                 data_.ref_to_alloc(),
                 data_.first_,
-                data_.end_ - data_.first_
+                std::distance(data_.first_, data_.eos_)
             );
         }
 
         data_.first_ = data_.internal_storage();
         data_.last_  = data_.first_;
-        data_.end_   = data_.first_ + N;
+        data_.eos_   = data_.first_ + N;
 
         if (new_cap > N)
         {
             data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
             data_.last_  = data_.first_;
-            data_.end_   = data_.first_ + new_cap;
+            data_.eos_   = data_.first_ + new_cap;
 
-            // If allocation throws, first_, last_ and end_ will be valid
+            // If allocation throws, first_, last_ and eos_ will be valid
             // (they will be pointing to internal_storage).
         }
     }
@@ -1494,7 +1743,7 @@ private:
         {
             data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
             data_.last_  = data_.first_;
-            data_.end_   = data_.first_ + n;
+            data_.eos_   = data_.first_ + n;
         }
 
         SFL_TRY
@@ -1525,7 +1774,7 @@ private:
         {
             data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
             data_.last_  = data_.first_;
-            data_.end_   = data_.first_ + n;
+            data_.eos_   = data_.first_ + n;
         }
 
         SFL_TRY
@@ -1549,9 +1798,14 @@ private:
         }
     }
 
-    template <typename InputIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_exactly_input_iterator<InputIt>::value>* = nullptr>
+    template <typename InputIt>
     void initialize_range(InputIt first, InputIt last)
+    {
+        initialize_range(first, last, typename std::iterator_traits<InputIt>::iterator_category());
+    }
+
+    template <typename InputIt, typename Sentinel>
+    void initialize_range(InputIt first, Sentinel last, std::input_iterator_tag)
     {
         SFL_TRY
         {
@@ -1576,7 +1830,7 @@ private:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.end_ - data_.first_
+                    std::distance(data_.first_, data_.eos_)
                 );
             }
 
@@ -1584,9 +1838,8 @@ private:
         }
     }
 
-    template <typename ForwardIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_forward_iterator<ForwardIt>::value>* = nullptr>
-    void initialize_range(ForwardIt first, ForwardIt last)
+    template <typename ForwardIt, typename Sentinel>
+    void initialize_range(ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         const size_type n = std::distance(first, last);
 
@@ -1596,7 +1849,7 @@ private:
         {
             data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
             data_.last_  = data_.first_;
-            data_.end_   = data_.first_ + n;
+            data_.eos_   = data_.first_ + n;
         }
 
         SFL_TRY
@@ -1620,6 +1873,33 @@ private:
         }
     }
 
+#if SFL_CPP_VERSION >= SFL_CPP_20
+
+    template <sfl::dtl::container_compatible_range<value_type> Range>
+    void initialize_range(Range&& range)
+    {
+        if constexpr (std::ranges::forward_range<Range>)
+        {
+            initialize_range(std::ranges::begin(range), std::ranges::end(range), std::forward_iterator_tag());
+        }
+        else
+        {
+            initialize_range(std::ranges::begin(range), std::ranges::end(range), std::input_iterator_tag());
+        }
+    }
+
+#else // before C++20
+
+    template <typename Range>
+    void initialize_range(Range&& range)
+    {
+        using std::begin;
+        using std::end;
+        initialize_range(begin(range), end(range));
+    }
+
+#endif // before C++20
+
     void initialize_copy(const small_vector& other)
     {
         const size_type n = other.size();
@@ -1630,7 +1910,7 @@ private:
         {
             data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
             data_.last_  = data_.first_;
-            data_.end_   = data_.first_ + n;
+            data_.eos_   = data_.first_ + n;
         }
 
         SFL_TRY
@@ -1670,11 +1950,11 @@ private:
         {
             data_.first_ = other.data_.first_;
             data_.last_  = other.data_.last_;
-            data_.end_   = other.data_.end_;
+            data_.eos_   = other.data_.eos_;
 
             other.data_.first_ = nullptr;
             other.data_.last_  = nullptr;
-            other.data_.end_   = nullptr;
+            other.data_.eos_   = nullptr;
         }
         else
         {
@@ -1686,7 +1966,7 @@ private:
             {
                 data_.first_ = sfl::dtl::allocate(data_.ref_to_alloc(), n);
                 data_.last_  = data_.first_;
-                data_.end_   = data_.first_ + n;
+                data_.eos_   = data_.first_ + n;
             }
 
             SFL_TRY
@@ -1771,9 +2051,14 @@ private:
         }
     }
 
-    template <typename InputIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_exactly_input_iterator<InputIt>::value>* = nullptr>
+    template <typename InputIt>
     void assign_range(InputIt first, InputIt last)
+    {
+        assign_range(first, last, typename std::iterator_traits<InputIt>::iterator_category());
+    }
+
+    template <typename InputIt, typename Sentinel>
+    void assign_range(InputIt first, Sentinel last, std::input_iterator_tag)
     {
         pointer curr = data_.first_;
 
@@ -1800,9 +2085,8 @@ private:
         }
     }
 
-    template <typename ForwardIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_forward_iterator<ForwardIt>::value>* = nullptr>
-    void assign_range(ForwardIt first, ForwardIt last)
+    template <typename ForwardIt, typename Sentinel>
+    void assign_range(ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         const size_type n = std::distance(first, last);
 
@@ -1868,7 +2152,7 @@ private:
     {
         if (this != &other)
         {
-            if (allocator_traits::propagate_on_container_copy_assignment::value)
+            if (sfl::dtl::allocator_traits<allocator_type>::propagate_on_container_copy_assignment::value)
             {
                 if (data_.ref_to_alloc() != other.data_.ref_to_alloc())
                 {
@@ -1888,7 +2172,7 @@ private:
 
     void assign_move(small_vector& other)
     {
-        if (allocator_traits::propagate_on_container_move_assignment::value)
+        if (sfl::dtl::allocator_traits<allocator_type>::propagate_on_container_move_assignment::value)
         {
             if (data_.ref_to_alloc() != other.data_.ref_to_alloc())
             {
@@ -1912,11 +2196,11 @@ private:
 
             data_.first_ = other.data_.first_;
             data_.last_  = other.data_.last_;
-            data_.end_   = other.data_.end_;
+            data_.eos_   = other.data_.eos_;
 
             other.data_.first_ = nullptr;
             other.data_.last_  = nullptr;
-            other.data_.end_   = nullptr;
+            other.data_.eos_   = nullptr;
         }
         else
         {
@@ -1932,14 +2216,14 @@ private:
     {
         if (n == 0)
         {
-            return begin() + std::distance(cbegin(), pos);
+            return iterator(pos.base());
         }
 
         if (available() >= n)
         {
             const value_type tmp(value);
 
-            const pointer p1 = data_.first_ + std::distance(cbegin(), pos);
+            const pointer p1 = pos.base();
             const pointer p2 = p1 + n;
 
             if (p2 <= data_.last_)
@@ -2000,31 +2284,33 @@ private:
                 );
             }
 
-            return p1;
+            return iterator(p1);
         }
         else
         {
             const difference_type offset = std::distance(cbegin(), pos);
 
             const size_type new_cap =
-                recommend_size(n, "sfl::small_vector::insert_fill_n");
+                calculate_new_capacity(n, "sfl::small_vector::insert_fill_n");
 
             pointer new_first;
             pointer new_last;
-            pointer new_end;
+            pointer new_eos;
 
             if (new_cap <= N && data_.first_ != data_.internal_storage())
             {
                 new_first = data_.internal_storage();
                 new_last  = new_first;
-                new_end   = new_first + N;
+                new_eos   = new_first + N;
             }
             else
             {
                 new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
                 new_last  = new_first;
-                new_end   = new_first + new_cap;
+                new_eos   = new_first + new_cap;
             }
+
+            const pointer p = new_first + offset;
 
             SFL_TRY
             {
@@ -2035,18 +2321,20 @@ private:
                 sfl::dtl::uninitialized_fill_n_a
                 (
                     data_.ref_to_alloc(),
-                    new_first + offset,
+                    p,
                     n,
                     value
                 );
 
                 new_last = nullptr;
 
+                const pointer mid = data_.first_ + offset;
+
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.first_ + offset,
+                    mid,
                     new_first
                 );
 
@@ -2055,7 +2343,7 @@ private:
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
-                    data_.first_ + offset,
+                    mid,
                     data_.last_,
                     new_last
                 );
@@ -2067,7 +2355,7 @@ private:
                     sfl::dtl::destroy_n_a
                     (
                         data_.ref_to_alloc(),
-                        new_first + offset,
+                        p,
                         n
                     );
                 }
@@ -2107,21 +2395,26 @@ private:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.end_ - data_.first_
+                    std::distance(data_.first_, data_.eos_)
                 );
             }
 
             data_.first_ = new_first;
             data_.last_  = new_last;
-            data_.end_   = new_end;
+            data_.eos_   = new_eos;
 
-            return begin() + offset;
+            return iterator(p);
         }
     }
 
-    template <typename InputIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_exactly_input_iterator<InputIt>::value>* = nullptr>
+    template <typename InputIt>
     iterator insert_range(const_iterator pos, InputIt first, InputIt last)
+    {
+        return insert_range(pos, first, last, typename std::iterator_traits<InputIt>::iterator_category());
+    }
+
+    template <typename InputIt, typename Sentinel>
+    iterator insert_range(const_iterator pos, InputIt first, Sentinel last, std::input_iterator_tag)
     {
         const difference_type offset = std::distance(cbegin(), pos);
 
@@ -2135,20 +2428,19 @@ private:
         return begin() + offset;
     }
 
-    template <typename ForwardIt,
-              sfl::dtl::enable_if_t<sfl::dtl::is_forward_iterator<ForwardIt>::value>* = nullptr>
-    iterator insert_range(const_iterator pos, ForwardIt first, ForwardIt last)
+    template <typename ForwardIt, typename Sentinel>
+    iterator insert_range(const_iterator pos, ForwardIt first, Sentinel last, std::forward_iterator_tag)
     {
         if (first == last)
         {
-            return begin() + std::distance(cbegin(), pos);
+            return iterator(pos.base());
         }
 
         const size_type n = std::distance(first, last);
 
         if (available() >= n)
         {
-            const pointer p1 = data_.first_ + std::distance(cbegin(), pos);
+            const pointer p1 = pos.base();
             const pointer p2 = p1 + n;
 
             if (p2 <= data_.last_)
@@ -2209,39 +2501,43 @@ private:
                 );
             }
 
-            return p1;
+            return iterator(p1);
         }
         else
         {
             const difference_type offset = std::distance(cbegin(), pos);
 
             const size_type new_cap =
-                recommend_size(n, "sfl::small_vector::insert_range");
+                calculate_new_capacity(n, "sfl::small_vector::insert_range");
 
             pointer new_first;
             pointer new_last;
-            pointer new_end;
+            pointer new_eos;
 
             if (new_cap <= N && data_.first_ != data_.internal_storage())
             {
                 new_first = data_.internal_storage();
                 new_last  = new_first;
-                new_end   = new_first + N;
+                new_eos   = new_first + N;
             }
             else
             {
                 new_first = sfl::dtl::allocate(data_.ref_to_alloc(), new_cap);
                 new_last  = new_first;
-                new_end   = new_first + new_cap;
+                new_eos   = new_first + new_cap;
             }
+
+            const pointer p = new_first + offset;
 
             SFL_TRY
             {
+                const pointer mid = data_.first_ + offset;
+
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.first_ + offset,
+                    mid,
                     new_first
                 );
 
@@ -2256,7 +2552,7 @@ private:
                 new_last = sfl::dtl::uninitialized_move_if_noexcept_a
                 (
                     data_.ref_to_alloc(),
-                    data_.first_ + offset,
+                    mid,
                     data_.last_,
                     new_last
                 );
@@ -2296,15 +2592,15 @@ private:
                 (
                     data_.ref_to_alloc(),
                     data_.first_,
-                    data_.end_ - data_.first_
+                    std::distance(data_.first_, data_.eos_)
                 );
             }
 
             data_.first_ = new_first;
             data_.last_  = new_last;
-            data_.end_   = new_end;
+            data_.eos_   = new_eos;
 
-            return begin() + offset;
+            return iterator(p);
         }
     }
 };

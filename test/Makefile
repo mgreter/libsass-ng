@@ -1,6 +1,6 @@
 CXX ?= c++
 
-CXXFLAGS := -I ../include/ -g -O1 -fno-omit-frame-pointer
+CXXFLAGS := -I ../include/ -I ../src/ -g -O1 -fno-omit-frame-pointer
 
 LIBSASS_CPPSTD ?= c++11
 CXXFLAGS += -std=$(LIBSASS_CPPSTD)
