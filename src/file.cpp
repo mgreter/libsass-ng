@@ -64,15 +64,15 @@ namespace Sass {
     try {
       if ((size - 2) % 2 != 0) throw utf8::invalid_utf16(0);
 
-      std::vector<utf8::uint16_t> source;
+      std::vector<utf8::utfchar16_t> source;
       source.reserve((size - 2) / 2);
       for (size_t i = 2; i < size; i += 2) {
         unsigned char first = static_cast<unsigned char>(contents[i]);
         unsigned char second = static_cast<unsigned char>(contents[i + 1]);
         source.push_back(
           big_endian
-            ? static_cast<utf8::uint16_t>((first << 8) | second)
-            : static_cast<utf8::uint16_t>((second << 8) | first)
+            ? static_cast<utf8::utfchar16_t>((first << 8) | second)
+            : static_cast<utf8::utfchar16_t>((second << 8) | first)
         );
       }
       utf8::utf16to8(source.begin(), source.end(), std::back_inserter(decoded));

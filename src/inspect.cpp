@@ -360,8 +360,8 @@ namespace Sass {
     // check if char is utf8 character
     auto asd = utf8::internal::sequence_length(it);
     if (asd > 1) {
-      uint32_t code_point = 0;
-      /*auto foo =*/ utf8::internal::validate_next(it, end, code_point);
+      utf8::utfchar32_t code_point = 0;
+      /*auto foo =*/ utf8::internal::decode_next(it, end, code_point);
       // Private use areas of the BMP and the supplementary planes 15 and 16
       if ((code_point >= 0xE000 && code_point <= 0xF8FF) || code_point >= 0xF0000) {
         append_char($backslash);

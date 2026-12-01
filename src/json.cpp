@@ -1167,7 +1167,7 @@ void emit_string(SB *out, const char *str)
 // make assertion catchable
 #ifndef NDEBUG
   if (!utf8_validate(str)) {
-    throw utf8::invalid_utf8(0);
+    throw utf8::invalid_utf8(utf8::utfchar8_t(0));
   }
 #endif
 
