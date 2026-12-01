@@ -1802,8 +1802,8 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         weight->checkPercent(compiler, Strings::weight, pstate);
         if (arguments[0]->isaNumber() || isSpecialNumber(arguments[0]) /* or isSpecialValue*/) {
           // Allow only the value `100` or a percentage (unit == `% `)
-          const Number* weight = arguments[1]->assertNumber(compiler, Strings::weight);
-          if (weight->value() != 100 || !weight->hasUnit(Strings::percent)) {
+          const Number* cssWeight = arguments[1]->assertNumber(compiler, Strings::weight);
+          if (cssWeight->value() != 100 || !cssWeight->hasUnit(Strings::percent)) {
             throw Exception::RuntimeException(compiler,
               "Only one argument may be passed "
               "to the plain-CSS invert() function.");
