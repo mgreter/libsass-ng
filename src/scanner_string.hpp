@@ -83,8 +83,8 @@ namespace Sass {
     uint8_t readChar()
     {
       if (isDone()) fail("more input");
-      uint8_t ascii = *position;
-      consumedChar(ascii, position + 1 < endpos ? position[1] : 0);
+      uint8_t ascii = static_cast<uint8_t>(*position);
+      consumedChar(ascii, position + 1 < endpos ? static_cast<uint8_t>(position[1]) : uint8_t(0));
       position += 1;
       return ascii;
     }
@@ -96,7 +96,7 @@ namespace Sass {
     uint8_t peekChar() const
     {
       if (position < startpos || position >= endpos) return 0;
-      return *position;
+      return static_cast<uint8_t>(*position);
     }
     bool peekChar(uint8_t& chr) const;
     // Slightly more expensive code path

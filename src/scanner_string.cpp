@@ -48,10 +48,10 @@ namespace Sass {
   {
     const char* track = position - 1;
     while (track >= startpos) {
-      if (isNewline(*track)) {
+      if (isNewline(static_cast<uint8_t>(*track))) {
         return true;
       }
-      else if (isWhitespace(*track)) {
+      else if (isWhitespace(static_cast<uint8_t>(*track))) {
         track -= 1;
       }
       else {
@@ -119,7 +119,7 @@ namespace Sass {
     if (distance < startpos - position || distance >= endpos - position) {
       return false;
     }
-    chr = position[distance];
+    chr = static_cast<uint8_t>(position[distance]);
     return true;
   }
 
@@ -130,7 +130,7 @@ namespace Sass {
     if (cur < startpos || cur >= endpos) {
       return false;
     }
-    chr = *cur;
+    chr = static_cast<uint8_t>(*cur);
     return true;
   }
 
@@ -139,9 +139,9 @@ namespace Sass {
   bool StringScanner::scanChar(uint8_t character)
   {
     if (isDone()) return false;
-    uint8_t ascii = *position;
+    uint8_t ascii = static_cast<uint8_t>(*position);
     if (character != ascii) return false;
-    consumedChar(character, position + 1 < endpos ? position[1] : 0);
+    consumedChar(character, position + 1 < endpos ? static_cast<uint8_t>(position[1]) : uint8_t(0));
     position += 1;
     return true;
   }
@@ -163,7 +163,7 @@ namespace Sass {
         }
         else {
           sass::string msg("\"");
-          msg += character;
+          msg += static_cast<char>(character);
           fail(msg + "\"");
         }
       }
@@ -187,7 +187,7 @@ namespace Sass {
     if (!std::equal(pattern.begin(), pattern.end(), position)) return false;
     // Pattern matched, now consume it and update the offset
     for (const char* cur = position; cur < position + len; cur += 1) {
-      consumedChar(*cur, cur + 1 < endpos ? cur[1] : 0);
+      consumedChar(static_cast<uint8_t>(*cur), cur + 1 < endpos ? static_cast<uint8_t>(cur[1]) : uint8_t(0));
     }
     position += len;
     return true;

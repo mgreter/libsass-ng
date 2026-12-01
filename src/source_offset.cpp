@@ -42,13 +42,13 @@ namespace Sass {
   {
     if (end == nullptr) {
       while (*text != 0) {
-        plus(text[0], text[1]);
+        plus(static_cast<uint8_t>(text[0]), static_cast<uint8_t>(text[1]));
         text += 1;
       }
     }
     else {
       while (text < end) {
-        plus(text[0], text + 1 < end ? text[1] : 0);
+        plus(static_cast<uint8_t>(text[0]), text + 1 < end ? static_cast<uint8_t>(text[1]) : uint8_t(0));
         text += 1;
       }
     }
@@ -139,7 +139,7 @@ namespace Sass {
   void Offset::plus(const sass::string& text)
   {
     for (size_t i = 0; i < text.size(); i += 1) {
-      plus(text[i], i + 1 < text.size() ? text[i + 1] : 0);
+      plus(static_cast<uint8_t>(text[i]), i + 1 < text.size() ? static_cast<uint8_t>(text[i + 1]) : uint8_t(0));
     }
   }
   // EO Offset::plus

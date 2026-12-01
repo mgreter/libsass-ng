@@ -99,6 +99,31 @@ void testPeekOutputOffsets()
   assert(character == 'a');
 }
 
+void testUtf8BytesAndOffsets()
+{
+  Logger logger;
+  const char* text = "\xC3\xA9\r\nX";
+  SourceDataObj source(new SourceFile(
+    "scanner.scss", "scanner.scss", sass_copy_c_string(text), nullptr));
+  StringScanner scanner(logger, source);
+  uint8_t byte = 0;
+  assert(scanner.peekChar() == 0xC3);
+  assert(scanner.peekChar(byte) && byte == 0xC3);
+  assert(scanner.peekChar(byte, 1) && byte == 0xA9);
+  assert(scanner.scanChar(0xC3));
+  assert(scanner.readChar() == 0xA9);
+  assert(scanner.offset.line == 0 && scanner.offset.column == 1);
+  assert(scanner.scan("\r\n"));
+  assert(scanner.offset.line == 1 && scanner.offset.column == 0);
+  assert(scanner.readChar() == 'X');
+  assert(scanner.offset.line == 1 && scanner.offset.column == 1);
+  Offset whole(text, nullptr);
+  Offset bounded(text, text + 5);
+  Offset stringOffset{sass::string(text)};
+  assert(whole.line == 1 && whole.column == 1);
+  assert(bounded == whole && stringOffset == whole);
+}
+
 void testBoundedPatterns()
 {
   Logger logger;
@@ -132,5 +157,6 @@ int main()
   testPeekOffsets();
   testScannerSnapshots();
   testPeekOutputOffsets();
+  testUtf8BytesAndOffsets();
   testBoundedPatterns();
 }
