@@ -705,7 +705,7 @@ public:
   static btree_node* init_root(root_fields *f, btree_node *parent) {
     btree_node *n = init_internal(f, parent);
     f->rightmost = parent;
-    f->size = parent->count();
+    f->size = static_cast<size_type>(parent->count());
     return n;
   }
   void destroy() {
@@ -1166,7 +1166,7 @@ class btree : public Params::key_compare {
   // Size routines. Note that empty() is slightly faster than doing size()==0.
   size_type size() const {
     if (empty()) return 0;
-    if (root()->leaf()) return root()->count();
+    if (root()->leaf()) return static_cast<size_type>(root()->count());
     return root()->size();
   }
   size_type max_size() const { return std::numeric_limits<size_type>::max(); }

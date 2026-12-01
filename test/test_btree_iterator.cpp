@@ -44,4 +44,18 @@ int main()
   btree::btree_map<int, int> map;
   map[7] = 42;
   check_iterators(map);
+  set.clear();
+  map.clear();
+
+  for (int i = 0; i < 1000; ++i) {
+    set.insert(i);
+    map[i] = i * 2;
+    if (set.size() != static_cast<std::size_t>(i + 1) ||
+        map.size() != static_cast<std::size_t>(i + 1)) return 1;
+  }
+  for (int i = 0; i < 1000; ++i) {
+    if (set.erase(i) != 1 || map.erase(i) != 1) return 1;
+    if (set.size() != static_cast<std::size_t>(999 - i) ||
+        map.size() != static_cast<std::size_t>(999 - i)) return 1;
+  }
 }
