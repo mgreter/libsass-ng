@@ -20,6 +20,11 @@ namespace Sass {
   template <typename T>
   class ValueVisitor {
   public:
+    ValueVisitor() = default;
+    ValueVisitor(const ValueVisitor&) = default;
+    ValueVisitor(ValueVisitor&&) = default;
+    ValueVisitor& operator=(const ValueVisitor&) = default;
+    ValueVisitor& operator=(ValueVisitor&&) = default;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -40,6 +45,8 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
+  protected:
+    ~ValueVisitor() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////
@@ -48,7 +55,14 @@ namespace Sass {
   template <typename T>
   class ValueVisitable {
   public:
+    ValueVisitable() = default;
+    ValueVisitable(const ValueVisitable&) = default;
+    ValueVisitable(ValueVisitable&&) = default;
+    ValueVisitable& operator=(const ValueVisitable&) = default;
+    ValueVisitable& operator=(ValueVisitable&&) = default;
     virtual T accept(ValueVisitor<T>* visitor) = 0;
+  protected:
+    ~ValueVisitable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////

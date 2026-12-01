@@ -20,6 +20,11 @@ namespace Sass {
   template <typename T>
   class ExpressionVisitor {
   public:
+    ExpressionVisitor() = default;
+    ExpressionVisitor(const ExpressionVisitor&) = default;
+    ExpressionVisitor(ExpressionVisitor&&) = default;
+    ExpressionVisitor& operator=(const ExpressionVisitor&) = default;
+    ExpressionVisitor& operator=(ExpressionVisitor&&) = default;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -46,6 +51,8 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
+  protected:
+    ~ExpressionVisitor() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////
@@ -54,7 +61,14 @@ namespace Sass {
   template <typename T>
   class ExpressionVisitable {
   public:
+    ExpressionVisitable() = default;
+    ExpressionVisitable(const ExpressionVisitable&) = default;
+    ExpressionVisitable(ExpressionVisitable&&) = default;
+    ExpressionVisitable& operator=(const ExpressionVisitable&) = default;
+    ExpressionVisitable& operator=(ExpressionVisitable&&) = default;
     virtual T accept(ExpressionVisitor<T>* visitor) = 0;
+  protected:
+    ~ExpressionVisitable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////

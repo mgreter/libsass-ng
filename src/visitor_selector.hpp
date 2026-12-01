@@ -20,6 +20,11 @@ namespace Sass {
   template <typename T>
   class SelectorVisitor {
   public:
+    SelectorVisitor() = default;
+    SelectorVisitor(const SelectorVisitor&) = default;
+    SelectorVisitor(SelectorVisitor&&) = default;
+    SelectorVisitor& operator=(const SelectorVisitor&) = default;
+    SelectorVisitor& operator=(SelectorVisitor&&) = default;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -42,6 +47,8 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
+  protected:
+    ~SelectorVisitor() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////
@@ -50,7 +57,14 @@ namespace Sass {
   template <typename T>
   class SelectorVisitable {
   public:
+    SelectorVisitable() = default;
+    SelectorVisitable(const SelectorVisitable&) = default;
+    SelectorVisitable(SelectorVisitable&&) = default;
+    SelectorVisitable& operator=(const SelectorVisitable&) = default;
+    SelectorVisitable& operator=(SelectorVisitable&&) = default;
     virtual T accept(SelectorVisitor<T>* visitor) = 0;
+  protected:
+    ~SelectorVisitable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////

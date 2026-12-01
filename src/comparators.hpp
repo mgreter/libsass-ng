@@ -16,27 +16,50 @@ namespace Sass {
   template <typename T> class Equatable
   {
   public:
+    Equatable() = default;
+    Equatable(const Equatable&) = default;
+    Equatable(Equatable&&) = default;
+    Equatable& operator=(const Equatable&) = default;
+    Equatable& operator=(Equatable&&) = default;
     virtual bool operator==(const T& rhs) const = 0;
     bool operator!=(const T& rhs) const { return !(*this == rhs); }
+  protected:
+    ~Equatable() = default;
   };
 
   template <typename T> class Comparable
   {
   public:
+    Comparable() = default;
+    Comparable(const Comparable&) = default;
+    Comparable(Comparable&&) = default;
+    Comparable& operator=(const Comparable&) = default;
+    Comparable& operator=(Comparable&&) = default;
     virtual bool operator<(const T& rhs) const = 0;
     bool operator>(const T& rhs) const { return rhs < *this; }
     bool operator<=(const T& rhs) const { return !(rhs < *this); }
     bool operator>=(const T& rhs) const { return !(*this < rhs); }
+  protected:
+    ~Comparable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////#
   /////////////////////////////////////////////////////////////////////////#
 
   class HashCodeProvider {
+  public:
+    HashCodeProvider() = default;
+    HashCodeProvider(const HashCodeProvider&) = default;
+    HashCodeProvider(HashCodeProvider&&) = default;
+    HashCodeProvider& operator=(const HashCodeProvider&) = default;
+    HashCodeProvider& operator=(HashCodeProvider&&) = default;
 
+  private:
     // Implement hash functionality
     virtual size_t hash() const = 0;
 
+  protected:
+    ~HashCodeProvider() = default;
   };
 
   // Interface for base class
@@ -46,6 +69,11 @@ namespace Sass {
   {
 
   public:
+    Hashable() = default;
+    Hashable(const Hashable&) = default;
+    Hashable(Hashable&&) = default;
+    Hashable& operator=(const Hashable&) = default;
+    Hashable& operator=(Hashable&&) = default;
 
     // Hash is only calculated once and afterwards the value
     // must not be mutated, which is the case with how sass
@@ -59,6 +87,8 @@ namespace Sass {
     // Useful to speed up comparisons
     size_t hashed() const { return hash_; }
 
+  protected:
+    ~Hashable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////#

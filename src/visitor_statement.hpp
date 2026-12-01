@@ -20,6 +20,11 @@ namespace Sass {
   template <typename T>
   class StatementVisitor {
   public:
+    StatementVisitor() = default;
+    StatementVisitor(const StatementVisitor&) = default;
+    StatementVisitor(StatementVisitor&&) = default;
+    StatementVisitor& operator=(const StatementVisitor&) = default;
+    StatementVisitor& operator=(StatementVisitor&&) = default;
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -56,6 +61,8 @@ namespace Sass {
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
 
+  protected:
+    ~StatementVisitor() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////
@@ -64,7 +71,14 @@ namespace Sass {
   template <typename T>
   class StatementVisitable {
   public:
+    StatementVisitable() = default;
+    StatementVisitable(const StatementVisitable&) = default;
+    StatementVisitable(StatementVisitable&&) = default;
+    StatementVisitable& operator=(const StatementVisitable&) = default;
+    StatementVisitable& operator=(StatementVisitable&&) = default;
     virtual T accept(StatementVisitor<T>* visitor) = 0;
+  protected:
+    ~StatementVisitable() = default;
   };
 
   /////////////////////////////////////////////////////////////////////////
