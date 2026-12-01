@@ -6,6 +6,7 @@
 #include "../src/sources.hpp"
 #include "../src/cssize.hpp"
 #include "../src/logger.hpp"
+#include "../src/plugins.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -26,6 +27,18 @@ static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool 
 static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should be copy assignable");
 static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
+static_assert(std::is_copy_constructible<Sass::BackTrace>::value, "BackTrace can be copied");
+static_assert(std::is_move_constructible<Sass::BackTrace>::value, "BackTrace can be moved");
+static_assert(!std::is_copy_assignable<Sass::BackTrace>::value, "BackTrace cannot rebind references");
+static_assert(!std::is_move_assignable<Sass::BackTrace>::value, "BackTrace cannot rebind references");
+static_assert(std::is_copy_constructible<Sass::EnvRefs>::value, "EnvRefs construction remains available");
+static_assert(std::is_move_constructible<Sass::EnvRefs>::value, "EnvRefs move construction remains available");
+static_assert(!std::is_copy_assignable<Sass::EnvRefs>::value, "EnvRefs cannot rebind root");
+static_assert(!std::is_move_assignable<Sass::EnvRefs>::value, "EnvRefs cannot rebind root");
+static_assert(std::is_copy_constructible<Sass::Plugins>::value, "Plugins construction remains available");
+static_assert(std::is_move_constructible<Sass::Plugins>::value, "Plugins move construction remains available");
+static_assert(!std::is_copy_assignable<Sass::Plugins>::value, "Plugins cannot rebind compiler");
+static_assert(!std::is_move_assignable<Sass::Plugins>::value, "Plugins cannot rebind compiler");
 static_assert(std::is_copy_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be passed by value");
 static_assert(std::is_move_constructible<Sass::InterpolationMethod>::value, "InterpolationMethod can be moved");
 static_assert(!std::is_copy_assignable<Sass::InterpolationMethod>::value, "InterpolationMethod cannot rebind its color space");

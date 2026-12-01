@@ -30,6 +30,11 @@ namespace Sass {
     StringScanner(
       Logger& logger,
       const SourceDataObj& source);
+    StringScanner(const StringScanner&) = default;
+    StringScanner(StringScanner&&) = default;
+    // Assignment cannot rebind the logger while replacing scanner state.
+    StringScanner& operator=(const StringScanner&) = delete;
+    StringScanner& operator=(StringScanner&&) = delete;
 
     // The source associated with this scanner
     SourceDataObj source;

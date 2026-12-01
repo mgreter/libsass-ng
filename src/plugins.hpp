@@ -40,6 +40,11 @@ namespace Sass {
   public:
     // Value constructor
     Plugins(Compiler& compiler);
+    Plugins(const Plugins&) = default;
+    Plugins(Plugins&&) = default;
+    // Assignment cannot rebind the associated compiler.
+    Plugins& operator=(const Plugins&) = delete;
+    Plugins& operator=(Plugins&&) = delete;
     // Load one specific plugin
     bool load_plugin(const sass::string& path);
     // Load all plugins from a directory

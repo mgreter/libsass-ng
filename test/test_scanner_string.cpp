@@ -3,6 +3,13 @@
 #include "../src/sources.hpp"
 #include <cassert>
 #include <limits>
+#include <type_traits>
+#include <utility>
+
+static_assert(std::is_copy_constructible<Sass::StringScanner>::value, "scanner snapshots can be copied");
+static_assert(std::is_move_constructible<Sass::StringScanner>::value, "scanner snapshots can be moved");
+static_assert(!std::is_copy_assignable<Sass::StringScanner>::value, "scanner logger cannot be rebound");
+static_assert(!std::is_move_assignable<Sass::StringScanner>::value, "scanner logger cannot be rebound");
 
 namespace {
 
@@ -31,6 +38,20 @@ void testPeekOffsets()
   assert(scanner.peekChar(-1) == 'b');
   assert(scanner.peekChar(0) == 0);
   assert(scanner.peekChar(-4) == 0);
+}
+
+void testScannerSnapshots()
+{
+  Logger logger;
+  SourceDataObj source(new SourceFile(
+    "scanner.scss", "scanner.scss", sass_copy_c_string("abc"), nullptr));
+  StringScanner original(logger, source);
+  assert(original.readChar() == 'a');
+  StringScanner copy(original);
+  StringScanner moved(std::move(copy));
+  assert(moved.readChar() == 'b');
+  assert(moved.peekChar() == 'c');
+  assert(original.peekChar() == 'b');
 }
 
 void testPeekOutputOffsets()
@@ -84,6 +105,7 @@ void testBoundedPatterns()
 int main()
 {
   testPeekOffsets();
+  testScannerSnapshots();
   testPeekOutputOffsets();
   testBoundedPatterns();
 }

@@ -207,6 +207,12 @@ namespace Sass {
       isSemiGlobal(isSemiGlobal)
     {}
 
+    EnvRefs(const EnvRefs&) = default;
+    EnvRefs(EnvRefs&&) = default;
+    // Assignment cannot rebind the root owning these lexical indices.
+    EnvRefs& operator=(const EnvRefs&) = delete;
+    EnvRefs& operator=(EnvRefs&&) = delete;
+
     /////////////////////////////////////////////////////////////////////////
     // Register an occurrence during parsing, reserving the offset.
     // Only structures are create when calling this, the real work

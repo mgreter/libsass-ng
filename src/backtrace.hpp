@@ -99,6 +99,12 @@ namespace Sass {
       fn(fn)
     {}
 
+    BackTrace(const BackTrace&) = default;
+    BackTrace(BackTrace&&) = default;
+    // Assignment cannot rebind the borrowed span and name references.
+    BackTrace& operator=(const BackTrace&) = delete;
+    BackTrace& operator=(BackTrace&&) = delete;
+
     const SourceSpan& getPstate() const final {
       return pstate;
     }
