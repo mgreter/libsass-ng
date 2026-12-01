@@ -4,6 +4,22 @@
 #ifndef SASS_SETTINGS_H
 #define SASS_SETTINGS_H
 
+#if defined(__cplusplus) && __cplusplus >= 201703L
+# define SASS_FALLTHROUGH [[fallthrough]]
+#elif defined(__has_cpp_attribute)
+# if __has_cpp_attribute(clang::fallthrough)
+#  define SASS_FALLTHROUGH [[clang::fallthrough]]
+# elif __has_cpp_attribute(gnu::fallthrough)
+#  define SASS_FALLTHROUGH [[gnu::fallthrough]]
+# else
+#  define SASS_FALLTHROUGH ((void)0)
+# endif
+#elif defined(__GNUC__)
+# define SASS_FALLTHROUGH __attribute__((fallthrough))
+#else
+# define SASS_FALLTHROUGH ((void)0)
+#endif
+
 // Global compile time settings should go here
 // These settings are meant to be customized
 

@@ -20,7 +20,7 @@ namespace Sass {
     columns(columns),
     support_colors(colors),
     support_unicode(unicode),
-    reported({0}),
+    reported(0),
     suppressed(0)
   {
     // Only required here (5%)

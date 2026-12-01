@@ -1234,9 +1234,9 @@ void emit_string(SB *out, const char *str)
             strcpy(b, "\\uFFFD");
             b += 6;
           } else {
-            *b++ = 0xEFu;
-            *b++ = 0xBFu;
-            *b++ = 0xBDu;
+            *b++ = static_cast<char>(0xEFu);
+            *b++ = static_cast<char>(0xBFu);
+            *b++ = static_cast<char>(0xBDu);
           }
           s++;
         } else if (c <= 0x1F || (c >= 0x80 && escape_unicode)) {

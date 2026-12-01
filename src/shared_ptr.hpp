@@ -40,6 +40,9 @@ namespace Sass {
     #define SASS_MEMORY_NEW(Class, ...) \
       ((Class*)(new Class(__VA_ARGS__))->trace(__FILE__, __LINE__)) \
 
+    #define SASS_MEMORY_NEW0(Class) \
+      ((Class*)(new Class())->trace(__FILE__, __LINE__)) \
+
     // Macro to call the constructor
     // Attach file/line in debug mode
     #define SASS_MEMORY_NEW_DBG(Class, ...) \
@@ -71,6 +74,9 @@ namespace Sass {
     // Attach file/line in debug mode
     #define SASS_MEMORY_NEW(Class, ...) \
       new Class(__VA_ARGS__) \
+
+    #define SASS_MEMORY_NEW0(Class) \
+      new Class() \
 
     // Macro to call the constructor
     // Attach file/line in debug mode

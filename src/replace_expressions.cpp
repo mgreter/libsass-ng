@@ -20,7 +20,7 @@ namespace Sass {
     }
     ExpressionFlatMapObj named{};
     if (args->hasNamed()) {
-      if (!named) named = SASS_MEMORY_NEW(ExpressionFlatMap);
+      if (!named) named = SASS_MEMORY_NEW0(ExpressionFlatMap);
       for (const auto& kv : *args->named()) {
         auto value = kv.second->accept(this);
         named->insert({ kv.first, value });

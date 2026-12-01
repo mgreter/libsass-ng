@@ -203,13 +203,13 @@ namespace Sass {
     }
 
     void addNamed(const EnvKey& key, Expression* value) {
-      if (!named_) named_ = SASS_MEMORY_NEW(ExpressionFlatMap);
+      if (!named_) named_ = SASS_MEMORY_NEW0(ExpressionFlatMap);
       (*named_)[key] = value;
     }
 
     void addNamed(EnvKey&& key, Expression* value) {
       std::cerr << "move key for named\n";
-      if (!named_) named_ = SASS_MEMORY_NEW(ExpressionFlatMap);
+      if (!named_) named_ = SASS_MEMORY_NEW0(ExpressionFlatMap);
       (*named_)[key] = value;
     }
 
@@ -274,7 +274,7 @@ namespace Sass {
     }
 
     void addNamed(const EnvKey& key, Value* value) {
-      if (!named_) named_ = SASS_MEMORY_NEW(ValueFlatMap);
+      if (!named_) named_ = SASS_MEMORY_NEW0(ValueFlatMap);
       (*named_)[key] = value;
     }
 

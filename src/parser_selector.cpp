@@ -151,7 +151,7 @@ namespace Sass {
       case $asterisk:
       case $pipe:
         hasIdentifier = true;
-        /* FALLTHRU */
+        SASS_FALLTHROUGH;
       default:
         if (hasIdentifier || lookingAtIdentifier())
         {

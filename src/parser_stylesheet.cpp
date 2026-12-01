@@ -2085,7 +2085,7 @@ namespace Sass {
       VariableExpression* var = expression->isaVariableExpression();
       if (var && scanner.scanChar($colon)) {
         scanWhitespace(true);
-        if (!named) named = SASS_MEMORY_NEW(ExpressionFlatMap);
+        if (!named) named = SASS_MEMORY_NEW0(ExpressionFlatMap);
         if (named->count(var->name()) == 1) {
           error("Duplicate argument.",
             expression->pstate());
