@@ -80,9 +80,9 @@ namespace Sass {
       // std::cerr << "Itpl str\n";
       return str->text();
     }
-    else if (const String* str = first()->isaString()) {
+    else if (const String* string = first()->isaString()) {
       // std::cerr << "reg str\n";
-      return str->value();
+      return string->value();
     }
 
     return Strings::empty;
@@ -111,11 +111,11 @@ namespace Sass {
       if (const String* str = part->isaString()) {
         parts.push_back(str->value());
       }
-      else if (const ItplString* str = part->isaItplString()) {
-        parts.push_back(str->text());
+      else if (const ItplString* interpolated = part->isaItplString()) {
+        parts.push_back(interpolated->text());
       }
-      else if (const Value* str = part->isaValue()) {
-        parts.push_back(str->inspect());
+      else if (const Value* value = part->isaValue()) {
+        parts.push_back(value->inspect());
       }
       else if (const Expression* ex = part->isaExpression()) {
         if (const StringExpression* strex = ex->isaStringExpression()) {
@@ -891,13 +891,13 @@ namespace Sass {
     else if (const Selector* selector = dynamic_cast<const Selector*>(this)) {
       return selector->inspect();
     }
-    else if (const CplxSelComponent* value = dynamic_cast<const CplxSelComponent*>(this)) {
-      return value->inspecter();
+    else if (const CplxSelComponent* component = dynamic_cast<const CplxSelComponent*>(this)) {
+      return component->inspecter();
     }
-    else if (const CssMediaRule* value = dynamic_cast<const CssMediaRule*>(this)) {
+    else if (const CssMediaRule* media = dynamic_cast<const CssMediaRule*>(this)) {
       sass::string txt;
-      if (value->queries() == nullptr) return txt;
-      for (const CssMediaQuery* query : *value->queries()) {
+      if (media->queries() == nullptr) return txt;
+      for (const CssMediaQuery* query : *media->queries()) {
         for (const auto& f : query->features()) {
           txt += f + ", ";
         }

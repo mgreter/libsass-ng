@@ -126,8 +126,8 @@ namespace Sass {
           if (value[i] == $quote) containsDoubleQuote = true;
         }
       }
-      else if (const auto& str = item->isaItplString()) { // Ex
-        const auto& value = str->text();
+      else if (const auto& interpolated = item->isaItplString()) { // Ex
+        const auto& value = interpolated->text();
         for (size_t i = 0; i < value.size(); i++) {
           if (value[i] == $apos) return $quote;
           if (value[i] == $quote) containsDoubleQuote = true;
@@ -200,14 +200,14 @@ namespace Sass {
 
     for (const auto& value : text_->elements()) {
       if (ItplString* str = value->isaItplString()) {
-        sass::string value(str->text());
-        for (size_t i = 0; i < value.size(); i++) {
-          uint8_t codeUnit = value[i];
+        sass::string text(str->text());
+        for (size_t i = 0; i < text.size(); i++) {
+          uint8_t codeUnit = text[i];
           if (isNewline(codeUnit)) {
             buffer.write($backslash);
             buffer.write($a);
-            if (i != value.size() - 1) {
-              uint8_t next = value[i + 1];
+            if (i != text.size() - 1) {
+              uint8_t next = text[i + 1];
               if (isWhitespace(next) || isHex(next)) {
                 buffer.write($space);
               }
@@ -218,8 +218,8 @@ namespace Sass {
               codeUnit == $backslash ||
               (escape &&
                 codeUnit == $hash &&
-                i < value.size() - 1 &&
-                value[i + 1] == $lbrace)) {
+                i < text.size() - 1 &&
+                text[i + 1] == $lbrace)) {
               buffer.write($backslash);
             }
             buffer.write(codeUnit);
