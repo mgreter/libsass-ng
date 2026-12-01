@@ -364,7 +364,7 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
 
   // Create a new LibSass compiler context
-  struct SassCompiler* ADDCALL sass_make_compiler()
+  struct SassCompiler* ADDCALL sass_make_compiler(void)
   {
     // Returns NULL if the compiler could not be created
     return capiGuard<struct SassCompiler*>(__func__, nullptr,

@@ -148,7 +148,7 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
 
   // Create new list container for imports.
-  struct SassImportList* ADDCALL sass_make_import_list()
+  struct SassImportList* ADDCALL sass_make_import_list(void)
   {
     return capiGuard<struct SassImportList*>(__func__, nullptr,
       [&]() { return new SassImportList; });

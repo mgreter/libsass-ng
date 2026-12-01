@@ -15,7 +15,7 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
 
   // Create a new LibSass compiler context
-  ADDAPI struct SassCompiler* ADDCALL sass_make_compiler();
+  ADDAPI struct SassCompiler* ADDCALL sass_make_compiler(void);
 
   // Release all memory allocated with the compiler
   ADDAPI void ADDCALL sass_delete_compiler(struct SassCompiler* compiler);

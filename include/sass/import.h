@@ -60,7 +60,7 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
 
   // Create new list container for imports.
-  ADDAPI struct SassImportList* ADDCALL sass_make_import_list();
+  ADDAPI struct SassImportList* ADDCALL sass_make_import_list(void);
 
   // Release memory of list container and all children.
   ADDAPI void ADDCALL sass_delete_import_list(struct SassImportList* list);
