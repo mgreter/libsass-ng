@@ -85,6 +85,11 @@ public:
     enums(enums),
     cb(cb)
   {}
+  SassOption(const SassOption&) = default;
+  SassOption(SassOption&&) = default;
+  // Option definitions contain immutable flags and cannot be replaced in place.
+  SassOption& operator=(const SassOption&) = delete;
+  SassOption& operator=(SassOption&&) = delete;
 };
 
 /////////////////////////////////////////////////////////////////////////
@@ -121,6 +126,11 @@ struct SassGetOpt {
   SassGetOpt(Compiler& compiler) :
     compiler(compiler)
   {}
+  SassGetOpt(const SassGetOpt&) = default;
+  SassGetOpt(SassGetOpt&&) = default;
+  // A parser remains bound to its original compiler for its lifetime.
+  SassGetOpt& operator=(const SassGetOpt&) = delete;
+  SassGetOpt& operator=(SassGetOpt&&) = delete;
 };
 
 /////////////////////////////////////////////////////////////////////////
