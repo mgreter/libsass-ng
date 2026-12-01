@@ -303,8 +303,8 @@ void getopt_print_help(struct SassGetOpt* getopt, std::ostream& stream)
     sass::string fmt(format_option(getopt, option));
     size_t len = Terminal::count_printable(fmt.c_str());
     stream << "  " << fmt;
-    stream.width(longest - len + 2);
-    stream << " " << option.desc;
+    stream << sass::string(longest - len, stream.fill())
+      << sass::string(2, stream.fill()) << option.desc;
     stream << "\n";
     if (option.enums) {
       auto enums = option.enums;
@@ -313,7 +313,7 @@ void getopt_print_help(struct SassGetOpt* getopt, std::ostream& stream)
         names.push_back(enums->string);
         enums += 1;
       }
-      stream << std::setw(longest + 4) << "";
+      stream << sass::string(longest, stream.fill()) << sass::string(4, stream.fill());
       if (option.argument) {
         stream << getopt->compiler.getTerm(Terminal::cyan);
         stream << option.argument;
@@ -507,8 +507,8 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
     // Check if we have some assignment
     size_t assign = arg.find_first_of('=');
     if (assign != std::string::npos) {
-      sass::string key(arg.begin(), arg.begin() + assign);
-      sass::string val(arg.begin() + assign + 1, arg.end());
+      sass::string key = arg.substr(0, assign);
+      sass::string val = arg.substr(assign + 1);
       getopt_parse(getopt, key.c_str());
       getopt->wasAssignment = key;
       getopt_parse(getopt, val.c_str());
