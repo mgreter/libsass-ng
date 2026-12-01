@@ -263,8 +263,8 @@ namespace Sass {
 
     bool allowEmptySecondArg = (lower == "var");
 
-    if (auto specialFunction = trySpecialFunction(lower, start)) {
-      return specialFunction;
+    if (auto functionAfterParen = trySpecialFunction(lower, start)) {
+      return functionAfterParen;
     }
 
     ExpressionVector arguments;

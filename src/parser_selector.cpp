@@ -294,7 +294,7 @@ namespace Sass {
   // EO readCompoundSelector
 
   // Consumes a simple selector.
-  SimpleSelector* SelectorParser::readSimpleSelector(bool allowParent)
+  SimpleSelector* SelectorParser::readSimpleSelector(bool parentAllowed)
   {
 
     Offset start(scanner.offset);
@@ -329,7 +329,7 @@ namespace Sass {
         // readParentSelector logic is in readCompoundSelector
         scanner.readChar();
         // scanWhitespace(true);
-      if (!allowParent) {
+      if (!parentAllowed) {
         error(
           "Parent selectors aren't allowed here.",
           scanner.rawSpanFrom(start));

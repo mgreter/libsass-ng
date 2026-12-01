@@ -230,10 +230,10 @@ namespace Sass {
         throwDisallowedAtRule(rule->pstate().position);
       }
 
-      SourceSpan pstate(scanner.relevantSpanFrom(start));
-      if (!compiler.callCustomImporters(url, pstate, rule)) {
+      SourceSpan dynamicImportSpan(scanner.relevantSpanFrom(start));
+      if (!compiler.callCustomImporters(url, dynamicImportSpan, rule)) {
         rule->append(SASS_MEMORY_NEW(IncludeImport,
-          pstate, scanner.sourceUrl, url, nullptr));
+          dynamicImportSpan, scanner.sourceUrl, url, nullptr));
       }
 
     }
@@ -1179,7 +1179,7 @@ namespace Sass {
       if (scanIdentifier("if")) {
         scanWhitespace(true);
 
-        ExpressionObj predicate = readExpression();
+        ExpressionObj elsePredicate = readExpression();
         start = scanner.offset;
 
         EnvFrame local(compiler, true);
@@ -1187,7 +1187,7 @@ namespace Sass {
           readChildren(child));
         IfRule* alternative = SASS_MEMORY_NEW(IfRule,
           scanner.relevantSpanFrom(start), local.idxs,
-          std::move(children), std::move(predicate));
+          std::move(children), std::move(elsePredicate));
         cur->alternative(alternative);
         cur = alternative;
       }
@@ -2073,7 +2073,7 @@ namespace Sass {
     // Like dart-sass, warn once for arguments after the rest argument
     bool emittedRestDeprecation = false;
     while (lookingAtExpression()) {
-      Offset start(scanner.offset);
+      Offset argumentStart(scanner.offset);
       ExpressionObj expression = readExpressionUntilComma(!mixin);
       if (expression == nullptr) {
         error("Expected expression.",
@@ -2092,7 +2092,7 @@ namespace Sass {
         (*named)[var->name()] = ex;
         if (restArg && !emittedRestDeprecation) {
           emittedRestDeprecation = true;
-          compiler.addDeprecation(scanner.relevantSpanFrom(start),
+          compiler.addDeprecation(scanner.relevantSpanFrom(argumentStart),
             Logger::WARN_MISPLACED_REST, []() {
               return "Named arguments must come before rest arguments.\n"
                 "This will be an error in LibSass 5.0.0.";
@@ -2118,7 +2118,7 @@ namespace Sass {
         if (!scanner.scan("...")) {
           error("Positional arguments must"
             " come before keyword arguments.",
-            scanner.spanAt(start));
+            scanner.spanAt(argumentStart));
         }
       }
       else {
@@ -3847,8 +3847,8 @@ namespace Sass {
       if (!fn->ns().empty()) return false;
       invocation = fn;
     }
-    else if (ItplFnExpression* fn = dynamic_cast<ItplFnExpression*>(expression)) {
-      invocation = fn;
+    else if (ItplFnExpression* interpolatedFn = dynamic_cast<ItplFnExpression*>(expression)) {
+      invocation = interpolatedFn;
     }
     if (invocation != nullptr) {
       CallableArguments* args = invocation->arguments();
@@ -4995,19 +4995,19 @@ namespace Sass {
   }
 
   // Consumes a `@supports` condition.
-  SupportsCondition* StylesheetParser::readSupportsCondition(bool inParentheses)
+  SupportsCondition* StylesheetParser::readSupportsCondition(bool insideParentheses)
   {
     Offset start(scanner.offset);
 
     if (scanIdentifier("not")) {
-      scanWhitespace(inParentheses);
+      scanWhitespace(insideParentheses);
       return SASS_MEMORY_NEW(SupportsNegation,
         scanner.relevantSpanFrom(start), readSupportsConditionInParens());
     }
 
     SupportsConditionObj condition =
       readSupportsConditionInParens();
-    scanWhitespace(inParentheses);
+    scanWhitespace(insideParentheses);
     bool hasOp = false;
     SupportsOperation::Operand op{};
     while (lookingAtIdentifier()) {
@@ -5026,12 +5026,12 @@ namespace Sass {
         op = SupportsOperation::AND;
         hasOp = true;
       }
-      scanWhitespace(inParentheses);
+      scanWhitespace(insideParentheses);
       SupportsConditionObj right =
         readSupportsConditionInParens();
       condition = SASS_MEMORY_NEW(SupportsOperation,
         scanner.relevantSpanFrom(start), condition, right, op);
-      scanWhitespace(inParentheses);
+      scanWhitespace(insideParentheses);
     }
     return condition.detach();
   }

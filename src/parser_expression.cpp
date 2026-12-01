@@ -18,7 +18,7 @@ namespace Sass {
   using namespace Charcode;
   using namespace Character;
 
-  void ExpressionParser::addOperator(SassOperator op, Offset& start) {
+  void ExpressionParser::addOperator(SassOperator op, Offset& operatorStart) {
 	  if (parser.parsingCss() && op != SassOperator::ASSIGN &&
       // These are allowed in calculations, so
       // we have to check them at evaluation time.
@@ -27,7 +27,7 @@ namespace Sass {
       op != SassOperator::MUL &&
       op != SassOperator::DIV) {
       parser.error("Operators aren't allowed in plain CSS.",
-        parser.scanner.relevantSpanFrom(start));
+        parser.scanner.relevantSpanFrom(operatorStart));
         /* ,
 																		position: scanner.position - operator.operator.length,
 																		length : operator.operator.length */
@@ -43,14 +43,14 @@ namespace Sass {
     //std::cerr << "Add operator, prev [" << parser.scanner.peekChar(-2) << "], next [" << parser.scanner.peekChar(0) << "]\n";
 
     // ToDo: merge into one structure?
-    opstates.emplace_back(parser.scanner.relevantSpanFrom(start));
+    opstates.emplace_back(parser.scanner.relevantSpanFrom(operatorStart));
     uint8_t isSafe = Character::isWhitespace(parser.scanner.peekChar(-2)) ? 1 : 0;
     isSafe |= Character::isWhitespace(parser.scanner.peekChar(0)) ? 2 : 0;
     calcSafe.push_back(isSafe);
 
     // We started parsing with an operator
     if (singleExpression == nullptr) {
-      SourceSpan pstate(parser.scanner.relevantSpanFrom(start));
+      SourceSpan pstate(parser.scanner.relevantSpanFrom(operatorStart));
       singleExpression = SASS_MEMORY_NEW(NullExpression,
         pstate, SASS_MEMORY_NEW(Null, pstate));
     }
@@ -62,7 +62,7 @@ namespace Sass {
 
     if (op == SassOperator::MOD && !parser.lookingAtExpression()) {
       addSingleExpression(new StringExpression(
-        parser.scanner.relevantSpanFrom(start), "%"));
+        parser.scanner.relevantSpanFrom(operatorStart), "%"));
     }
     else {
       operators.emplace_back(op);
