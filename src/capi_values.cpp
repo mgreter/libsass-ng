@@ -148,14 +148,14 @@ extern "C" {
   struct SassValue* ADDCALL sass_map_iterator_get_key(struct SassMapIterator* it)
   {
     if (it->index >= it->map->size()) return nullptr;
-    return Value::wrap((it->map->begin() + it->index)->first);
+    return Value::wrap((it->map->begin() + static_cast<Map::ordered_map_type::difference_type>(it->index))->first);
   }
 
   // Get value for the current map iterator position (NULL once exhausted)
   struct SassValue* ADDCALL sass_map_iterator_get_value(struct SassMapIterator* it)
   {
     if (it->index >= it->map->size()) return nullptr;
-    return Value::wrap((it->map->begin() + it->index)->second);
+    return Value::wrap((it->map->begin() + static_cast<Map::ordered_map_type::difference_type>(it->index))->second);
   }
 
   // Returns true once the iterator has reached the end

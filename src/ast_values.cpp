@@ -1479,7 +1479,8 @@ namespace Sass {
   // Return list with two items (key and value)
   Value* Map::getPairAsList(size_t idx)
   {
-    auto kv = elements_.begin() + idx;
+    if (idx >= elements_.size()) throw std::out_of_range("Map index out of range");
+    auto kv = elements_.begin() + static_cast<ordered_map_type::difference_type>(idx);
     // ToDo: really can't re-use memory?
 #if 0
     if (itpair->size() == 2) {
