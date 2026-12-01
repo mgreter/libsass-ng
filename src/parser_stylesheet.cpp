@@ -1336,7 +1336,7 @@ namespace Sass {
 
     if (endsWithIgnoreCase(url, ".css", 4)) return true;
 
-    uint8_t first = url[0];
+    uint8_t first = static_cast<uint8_t>(url[0]);
     if (first == $slash) return url[1] == $slash;
     if (first != $h) return false;
     return startsWithIgnoreCase(url, "http://", 7)
@@ -2781,6 +2781,11 @@ namespace Sass {
       pstate, buffer.getInterpolation(pstate));
   }
 
+  static uint8_t colorByte(uint8_t high, uint8_t low)
+  {
+    return static_cast<uint8_t>((static_cast<unsigned>(high) << 4) | low);
+  }
+
   ColorExpression* StylesheetParser::readColorExpression(StringScannerState state)
   {
 
@@ -2795,30 +2800,30 @@ namespace Sass {
     bool keep = true;
 
     if (!isHex(scanner.peekChar())) {
-      red = (digit1 << 4) + digit1;
-      green = (digit2 << 4) + digit2;
-      blue = (digit3 << 4) + digit3;
+      red = colorByte(digit1, digit1);
+      green = colorByte(digit2, digit2);
+      blue = colorByte(digit3, digit3);
     }
     else {
       uint8_t digit4 = readHexDigit();
       if (!isHex(scanner.peekChar())) {
-        red = (digit1 << 4) + digit1;
-        green = (digit2 << 4) + digit2;
-        blue = (digit3 << 4) + digit3;
-        uint8_t a = (digit4 << 4) + digit4;
+        red = colorByte(digit1, digit1);
+        green = colorByte(digit2, digit2);
+        blue = colorByte(digit3, digit3);
+        uint8_t a = colorByte(digit4, digit4);
         alpha = a / 255.0;
         keep = false;
       }
       else {
-        red = (digit1 << 4) + digit2;
-        green = (digit3 << 4) + digit4;
+        red = colorByte(digit1, digit2);
+        green = colorByte(digit3, digit4);
         uint8_t digit5 = readHexDigit();
         uint8_t digit6 = readHexDigit();
-        blue = (digit5 << 4) + digit6;
+        blue = colorByte(digit5, digit6);
         if (isHex(scanner.peekChar())) {
           uint8_t digit7 = readHexDigit();
           uint8_t digit8 = readHexDigit();
-          uint8_t a = (digit7 << 4) + digit8;
+          uint8_t a = colorByte(digit7, digit8);
           alpha = a / 255.0;
           keep = false;
         }
@@ -2851,7 +2856,7 @@ namespace Sass {
     }
     // return plain.codeUnits.every(isHex);
     for (size_t i = 0; i < plain.length(); i++) {
-      if (!isHex(plain[i])) return false;
+      if (!isHex(static_cast<uint8_t>(plain[i]))) return false;
     }
     return true;
   }
@@ -5324,7 +5329,7 @@ namespace Sass {
     Offset start(scanner.offset);
     auto result = readIdentifier();
 
-    uint8_t first = result[0];
+    uint8_t first = static_cast<uint8_t>(result[0]);
     if (first == $minus || first == $underscore) {
       error("Private members can't be accessed from outside their modules.",
         scanner.rawSpanFrom(start));
