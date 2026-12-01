@@ -515,21 +515,21 @@ namespace Sass {
   const std::set<sass::string> CompatUnitsFreq({ "hz", "khz" });
   const std::set<sass::string> CompatUnitsTime({ "s", "ms" });
 
-  const std::unordered_map<sass::string, std::set<sass::string>> CompatsByUnit({
-    { "em", CompatUnitsLen }, { "rem", CompatUnitsLen }, { "ex", CompatUnitsLen }, { "rex", CompatUnitsLen }, { "cap", CompatUnitsLen },
-    { "rcap", CompatUnitsLen }, { "ch", CompatUnitsLen }, { "rch", CompatUnitsLen }, { "ic", CompatUnitsLen }, { "ric", CompatUnitsLen },
-    { "lh", CompatUnitsLen }, { "rlh", CompatUnitsLen }, { "vw", CompatUnitsLen }, { "lvw", CompatUnitsLen }, { "svw", CompatUnitsLen },
-    { "dvw", CompatUnitsLen }, { "vh", CompatUnitsLen }, { "lvh", CompatUnitsLen }, { "svh", CompatUnitsLen }, { "dvh", CompatUnitsLen },
-    { "vi", CompatUnitsLen }, { "lvi", CompatUnitsLen }, { "svi", CompatUnitsLen }, { "dvi", CompatUnitsLen }, { "vb", CompatUnitsLen },
-    { "lvb", CompatUnitsLen }, { "svb", CompatUnitsLen }, { "dvb", CompatUnitsLen }, { "vmin", CompatUnitsLen }, { "lvmin", CompatUnitsLen },
-    { "svmin", CompatUnitsLen }, { "dvmin", CompatUnitsLen }, { "vmax", CompatUnitsLen }, { "lvmax", CompatUnitsLen }, { "svmax", CompatUnitsLen },
-    { "dvmax", CompatUnitsLen }, { "cqw", CompatUnitsLen }, { "cqh", CompatUnitsLen }, { "cqi", CompatUnitsLen }, { "cqb", CompatUnitsLen },
-    { "cqmin", CompatUnitsLen }, { "cqmax", CompatUnitsLen }, { "cm", CompatUnitsLen }, { "mm", CompatUnitsLen }, { "q", CompatUnitsLen },
-    { "in", CompatUnitsLen }, { "pt", CompatUnitsLen }, { "pc", CompatUnitsLen }, { "px", CompatUnitsLen },
-    { "deg", CompatUnitsAngle }, { "grad", CompatUnitsAngle }, { "rad", CompatUnitsAngle }, { "turn", CompatUnitsAngle },
-    { "dpi", CompatUnitsDPI }, { "dpcm", CompatUnitsDPI }, { "dppx", CompatUnitsDPI },
-    { "hz", CompatUnitsFreq }, { "khz", CompatUnitsFreq },
-    { "s", CompatUnitsTime }, { "ms", CompatUnitsTime },
+  const std::unordered_map<sass::string, const std::set<sass::string>*> CompatsByUnit({
+    { "em", &CompatUnitsLen }, { "rem", &CompatUnitsLen }, { "ex", &CompatUnitsLen }, { "rex", &CompatUnitsLen }, { "cap", &CompatUnitsLen },
+    { "rcap", &CompatUnitsLen }, { "ch", &CompatUnitsLen }, { "rch", &CompatUnitsLen }, { "ic", &CompatUnitsLen }, { "ric", &CompatUnitsLen },
+    { "lh", &CompatUnitsLen }, { "rlh", &CompatUnitsLen }, { "vw", &CompatUnitsLen }, { "lvw", &CompatUnitsLen }, { "svw", &CompatUnitsLen },
+    { "dvw", &CompatUnitsLen }, { "vh", &CompatUnitsLen }, { "lvh", &CompatUnitsLen }, { "svh", &CompatUnitsLen }, { "dvh", &CompatUnitsLen },
+    { "vi", &CompatUnitsLen }, { "lvi", &CompatUnitsLen }, { "svi", &CompatUnitsLen }, { "dvi", &CompatUnitsLen }, { "vb", &CompatUnitsLen },
+    { "lvb", &CompatUnitsLen }, { "svb", &CompatUnitsLen }, { "dvb", &CompatUnitsLen }, { "vmin", &CompatUnitsLen }, { "lvmin", &CompatUnitsLen },
+    { "svmin", &CompatUnitsLen }, { "dvmin", &CompatUnitsLen }, { "vmax", &CompatUnitsLen }, { "lvmax", &CompatUnitsLen }, { "svmax", &CompatUnitsLen },
+    { "dvmax", &CompatUnitsLen }, { "cqw", &CompatUnitsLen }, { "cqh", &CompatUnitsLen }, { "cqi", &CompatUnitsLen }, { "cqb", &CompatUnitsLen },
+    { "cqmin", &CompatUnitsLen }, { "cqmax", &CompatUnitsLen }, { "cm", &CompatUnitsLen }, { "mm", &CompatUnitsLen }, { "q", &CompatUnitsLen },
+    { "in", &CompatUnitsLen }, { "pt", &CompatUnitsLen }, { "pc", &CompatUnitsLen }, { "px", &CompatUnitsLen },
+    { "deg", &CompatUnitsAngle }, { "grad", &CompatUnitsAngle }, { "rad", &CompatUnitsAngle }, { "turn", &CompatUnitsAngle },
+    { "dpi", &CompatUnitsDPI }, { "dpcm", &CompatUnitsDPI }, { "dppx", &CompatUnitsDPI },
+    { "hz", &CompatUnitsFreq }, { "khz", &CompatUnitsFreq },
+    { "s", &CompatUnitsTime }, { "ms", &CompatUnitsTime },
   });
 
   static bool isaCustomUnit(const sass::string& unit) {
@@ -581,7 +581,7 @@ namespace Sass {
         // Unit has no known conversion possible
         if (kv == CompatsByUnit.end()) return true;
         // Check if second unit is fully compatible
-        if (kv->second.count(ru)) return true;
+        if (kv->second->count(ru)) return true;
         return CompatsByUnit.count(ru) == 0;
 
       }

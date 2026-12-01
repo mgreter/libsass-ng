@@ -19,6 +19,11 @@ allocating recursively through the pool. Deferred-deletion queues and existing
 standard-allocated static lookup tables also keep their storage unchanged rather
 than adding pooled allocations during thread-local or static teardown.
 
+The immutable unit-compatibility lookup shares one set per unit category rather
+than copying a whole set for every unit. Its entries are non-owning pointers to
+sets defined earlier in the same translation unit, so the sets outlive the lookup.
+Both the lookup and these sets retain standard-allocated storage.
+
 Run the focused selector-index and permutation allocation regression with:
 
 ```bash

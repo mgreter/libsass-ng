@@ -7,7 +7,7 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers
+test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units
 
 test_memory_allocator: build/test_memory_allocator
 	build/test_memory_allocator
@@ -90,8 +90,8 @@ build/test_lurlparser: test_lurlparser.cpp ../src/LUrlParser/LUrlParser.cpp | bu
 build/test_offset: test_offset.cpp ../src/offset.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp -o build/test_offset test_offset.cpp ../src/offset.cpp
 
-build/test_units: test_units.cpp ../src/units.cpp | build
-	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp -o build/test_units test_units.cpp ../src/units.cpp
+build/test_units: test_units.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
