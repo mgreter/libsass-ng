@@ -372,7 +372,8 @@ inline sass::string prettyprint(const sass::string& str) {
   return clean;
 }
 
-inline std::string longToHex(long long t) {
+template <typename T>
+inline std::string longToHex(T t) {
   std::stringstream is;
   is << std::hex << t;
   return is.str();
