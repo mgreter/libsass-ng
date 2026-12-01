@@ -46,12 +46,19 @@ namespace Sass {
   EnvRoot::EnvRoot(
     Compiler& compiler) :
     compiler(compiler),
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4355)
+#endif
     idxs(new EnvRefs(
       *this,  // root
       nullptr,// pscope
       false,  // isImport
       true,   // isInternal
       false)) // isSemiGlobal
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
   {
     varStack.reserve(256);
     mixStack.reserve(128);

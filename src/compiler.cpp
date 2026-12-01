@@ -63,7 +63,14 @@ namespace Sass {
   }
 
   Compiler::Compiler() :
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4355)
+#endif
     varRoot(*this),
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
     state(SASS_COMPILER_CREATED),
     output_path("stream://stdout"),
     entry_point(),
