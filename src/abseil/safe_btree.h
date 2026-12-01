@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+//
 // A safe_btree<> wraps around a btree<> and removes the caveat that insertion
 // and deletion invalidate iterators. A safe_btree<> maintains a generation
 // number that is incremented on every mutation. A safe_btree<>::iterator keeps

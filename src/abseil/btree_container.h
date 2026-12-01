@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+//
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
 
 #ifndef UTIL_BTREE_BTREE_CONTAINER_H__
 #define UTIL_BTREE_BTREE_CONTAINER_H__

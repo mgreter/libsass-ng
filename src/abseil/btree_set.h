@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+//
 // A btree_set<> implements the STL unique sorted associative container
 // interface (a.k.a set<>) using a btree. A btree_multiset<> implements the STL
 // multiple sorted associative container interface (a.k.a multiset<>) using a

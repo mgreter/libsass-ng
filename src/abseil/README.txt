@@ -33,6 +33,8 @@ cmake . -G "Unix Makefiles" -Dbuild_tests=ON -DCMAKE_CXX_COMPILER=clang++
 ----
 
 Note that this is a modified version of the original at http://code.google.com/p/cpp-btree
+Imported into LibSass from https://github.com/JGRennison/cpp-btree
+at commit 79778ad53deb80a8cd1fb3b2bba3814739bfac33.
 
 Changes include:
 - Changing size_type from ssize_t to size_t, remove remaining uses of ssize_t

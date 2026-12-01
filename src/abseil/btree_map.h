@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+//
 // A btree_map<> implements the STL unique sorted associative container
 // interface and the pair associative container interface (a.k.a map<>) using a
 // btree. A btree_multimap<> implements the STL multiple sorted associative

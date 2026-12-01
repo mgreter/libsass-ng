@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+//
 // The safe_btree_map<> is like btree_map<> except that it removes the caveat
 // about insertion and deletion invalidating existing iterators at a small cost
 // in making iterators larger and slower.

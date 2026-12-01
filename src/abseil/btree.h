@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+// Modified from the original cpp-btree by the JGRennison fork; see README.txt.
+//
 // A btree implementation of the STL set and map interfaces. A btree is both
 // smaller and faster than STL set/map. The red-black tree implementation of
 // STL set/map has an overhead of 3 pointers (left, right and parent) plus the
