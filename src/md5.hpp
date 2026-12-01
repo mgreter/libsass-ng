@@ -1,11 +1,11 @@
 /**
     @file CRC.h
     @author Daniel Bahr
-    @version 1.2.0.0
+    @version 1.2.3.0
     @copyright
     @parblock
         CRC++
-        Copyright (c) 2022, Daniel Bahr
+        Copyright (c) 2022-2026, Daniel Bahr
         All rights reserved.
 
         Redistribution and use in source and binary forms, with or without
@@ -57,6 +57,10 @@
 
 #ifndef CRCPP_CRC_H_
 #define CRCPP_CRC_H_
+
+#if __cplusplus >= 201103L && !defined(CRCPP_USE_CPP11)
+#define CRCPP_USE_CPP11
+#endif
 
 #include <climits>  // Includes CHAR_BIT
 #ifdef CRCPP_USE_CPP11
@@ -136,6 +140,20 @@
 #ifdef CRCPP_USE_NAMESPACE
 namespace CRCPP
 {
+#endif
+
+#ifdef CRCPP_USE_CPP11
+crcpp_constexpr int CRCPP_MAJOR_VERSION = 1;
+crcpp_constexpr int CRCPP_MINOR_VERSION = 2;
+crcpp_constexpr int CRCPP_PATCH_VERSION = 3;
+crcpp_constexpr int CRCPP_REVISION_VERSION = 0;
+crcpp_constexpr char CRCPP_COPYRIGHT[] = "Copyright (c) 2022-2026, Daniel Bahr";
+#else
+#define CRCPP_MAJOR_VERSION 1
+#define CRCPP_MINOR_VERSION 2
+#define CRCPP_PATCH_VERSION 3
+#define CRCPP_REVISION_VERSION 0
+#define CRCPP_COPYRIGHT "Copyright (c) 2022-2026, Daniel Bahr"
 #endif
 
   /**
@@ -240,6 +258,7 @@ namespace CRCPP
     static const Parameters< crcpp_uint8, 8>& CRC_8_MAXIM();
     static const Parameters< crcpp_uint8, 8>& CRC_8_WCDMA();
     static const Parameters< crcpp_uint8, 8>& CRC_8_LTE();
+    static const Parameters< crcpp_uint8, 8>& CRC_8_NRSC5();
     static const Parameters<crcpp_uint16, 10>& CRC_10();
     static const Parameters<crcpp_uint16, 10>& CRC_10_CDMA2000();
     static const Parameters<crcpp_uint16, 11>& CRC_11();
@@ -461,7 +480,8 @@ namespace CRCPP
   template <typename CRCType, crcpp_uint16 CRCWidth>
   inline CRCType CRC::Calculate(const void* data, crcpp_size size, const Parameters<CRCType, CRCWidth>& parameters)
   {
-    CRCType remainder = CalculateRemainder(data, size, parameters, parameters.initialValue);
+    CRCType initialValue = parameters.reflectInput ? Reflect(parameters.initialValue, CRCWidth) : parameters.initialValue;
+    CRCType remainder = CalculateRemainder(data, size, parameters, initialValue);
 
     // No need to mask the remainder here; the mask will be applied in the Finalize() function.
 
@@ -504,7 +524,8 @@ namespace CRCPP
   {
     const Parameters<CRCType, CRCWidth>& parameters = lookupTable.GetParameters();
 
-    CRCType remainder = CalculateRemainder(data, size, lookupTable, parameters.initialValue);
+    CRCType initialValue = parameters.reflectInput ? Reflect(parameters.initialValue, CRCWidth) : parameters.initialValue;
+    CRCType remainder = CalculateRemainder(data, size, lookupTable, initialValue);
 
     // No need to mask the remainder here; the mask will be applied in the Finalize() function.
 
@@ -590,7 +611,7 @@ namespace CRCPP
     crcpp_size wholeNumberOfBytes = size / CHAR_BIT;
     if (wholeNumberOfBytes > 0)
     {
-      remainder = CalculateRemainder(data, wholeNumberOfBytes, parameters, parameters.initialValue);
+      remainder = CalculateRemainder(data, wholeNumberOfBytes, parameters, remainder);
     }
 
     crcpp_size remainingNumberOfBits = size % CHAR_BIT;
@@ -664,7 +685,7 @@ namespace CRCPP
     crcpp_size wholeNumberOfBytes = size / CHAR_BIT;
     if (wholeNumberOfBytes > 0)
     {
-      remainder = CalculateRemainder(data, wholeNumberOfBytes, lookupTable, parameters.initialValue);
+      remainder = CalculateRemainder(data, wholeNumberOfBytes, lookupTable, remainder);
     }
 
     crcpp_size remainingNumberOfBits = size % CHAR_BIT;
@@ -1291,6 +1312,24 @@ namespace CRCPP
   inline const CRC::Parameters<crcpp_uint8, 8>& CRC::CRC_8_LTE()
   {
     static const Parameters<crcpp_uint8, 8> parameters = { 0x9B, 0x00, 0x00, false, false };
+    return parameters;
+  }
+
+  /**
+      @brief Returns a set of parameters for CRC-8 NRSC-5.
+      @note The parameters are static and are delayed-constructed to reduce memory footprint.
+      @note CRC-8 NRSC-5 has the following parameters and check value:
+          - polynomial     = 0x31
+          - initial value  = 0xFF
+          - final XOR      = 0x00
+          - reflect input  = false
+          - reflect output = false
+          - check value    = 0xF7
+      @return CRC-8 NRSC-5 parameters
+  */
+  inline const CRC::Parameters<crcpp_uint8, 8>& CRC::CRC_8_NRSC5()
+  {
+    static const Parameters<crcpp_uint8, 8> parameters = { 0x31, 0xFF, 0x00, false, false };
     return parameters;
   }
 
