@@ -35,6 +35,16 @@ int main()
   assert(moved.unit() == "em*px/s");
   assert(moveSource.unit() == Sass::Units(moveSource).unit());
 
+  Sass::Units reducible("px*ms*cm/s*in*foo");
+  double factor = reducible.reduce();
+  assert(factor == Sass::conversion_factor("ms", "s") * Sass::conversion_factor("px", "in"));
+  assert(reducible.unit() == "cm/foo");
+  Sass::Units noMatches("px/s*deg");
+  const sass::string unchanged = noMatches.unit();
+  assert(noMatches.reduce() == 1 && noMatches.unit() == unchanged);
+  assert(Sass::conversion_factor(static_cast<Sass::UnitType>(255), Sass::PX,
+    Sass::LENGTH, Sass::LENGTH) == 0);
+
   struct TestCase {
     const char* left;
     const char* right;

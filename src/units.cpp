@@ -188,8 +188,8 @@ namespace Sass {
     // can't convert different classes
     if (t1 != t2) return 0;
     // get absolute offset for array access
-    size_t i1 = u1 & 0x00FF;
-    size_t i2 = u2 & 0x00FF;
+    size_t i1 = static_cast<size_t>(u1 & 0x00FF);
+    size_t i2 = static_cast<size_t>(u2 & 0x00FF);
     // process known units
     switch (t1) {
       case LENGTH:
@@ -330,18 +330,21 @@ namespace Sass {
     stringified.clear();
     double factor = 1;
     // Match each denominator against the first compatible numerator.
-    for (size_t n = 0; n < denominators.size();) {
-      bool canceled = false;
-      for (size_t i = 0; i < numerators.size(); i++) {
-        double conversion = conversion_factor(numerators[i], denominators[n]);
-        if (conversion == 0) continue;
-        factor *= conversion;
-        numerators.erase(numerators.begin() + i);
-        denominators.erase(denominators.begin() + n);
-        canceled = true;
-        break;
+    for (auto denominator = denominators.begin(); denominator != denominators.end();) {
+      auto numerator = numerators.begin();
+      double conversion = 0;
+      for (; numerator != numerators.end(); ++numerator) {
+        conversion = conversion_factor(*numerator, *denominator);
+        if (conversion != 0) break;
       }
-      if (!canceled) n++;
+      if (numerator == numerators.end()) {
+        ++denominator;
+      }
+      else {
+        factor *= conversion;
+        numerators.erase(numerator);
+        denominator = denominators.erase(denominator);
+      }
     }
     return factor;
 
