@@ -413,15 +413,18 @@ namespace Sass {
       if (!scanner.peekChar(next)) {
         break;
       }
-      if (next == $percent ||
+      if (next == $backslash) {
+        const char* start = scanner.position;
+        StringBuffer escaped;
+        escape(escaped);
+        buffer.write(scanner.substring(start));
+      }
+      else if (next == $percent ||
           next == $ampersand ||
           next == $hash ||
           (next >= $asterisk && next <= $tilde) ||
           next >= 0x0080) {
         buffer.write(scanner.readChar());
-      }
-      else if (next == $backslash) {
-        escape(buffer);
       }
       else if (isWhitespace(next)) {
         scanWhitespace();
