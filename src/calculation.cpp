@@ -251,7 +251,7 @@ namespace Sass {
       double factor = number->factorToUnits(unit_rad);
       if (factor == 0.0) throw Exception::NoAngleArgument(logger, number, str_angle);
       return SASS_MEMORY_NEW(Number, number->pstate(),
-        std::sin(number->value() * factor));
+        sass::sin(number->value() * factor));
     }
     // EO calc_sin
 
@@ -267,7 +267,7 @@ namespace Sass {
       double factor = number->factorToUnits(unit_rad);
       if (factor == 0.0) throw Exception::NoAngleArgument(logger, number, str_angle);
       return SASS_MEMORY_NEW(Number, number->pstate(),
-        std::cos(number->value() * factor));
+        sass::cos(number->value() * factor));
     }
     // EO calc_cos
 
@@ -382,7 +382,7 @@ namespace Sass {
             double factor = nr_x->getUnitConversionFactor(nr_y, true);
             if (factor != 0 && nr_y->hasCompatibleUnits(nr_x)) {
               return SASS_MEMORY_NEW(Number, pstate,
-                std::atan2(nr_y->value(), nr_x->value() * factor)
+                sass::atan2(nr_y->value(), nr_x->value() * factor)
                   * Constants::Math::RAD_TO_DEG, unit_deg);
             }
           }

@@ -83,7 +83,42 @@
 // Small helper to avoid typing
 #define NPOS std::string::npos
 
+#if defined(__MINGW32__) && defined(_UCRT)
+extern "C" __declspec(dllimport) double __cdecl sass_ucrt_pow(double, double) __MINGW_ASM_CRT_CALL(pow);
+extern "C" __declspec(dllimport) double __cdecl sass_ucrt_sin(double) __MINGW_ASM_CRT_CALL(sin);
+extern "C" __declspec(dllimport) double __cdecl sass_ucrt_cos(double) __MINGW_ASM_CRT_CALL(cos);
+extern "C" __declspec(dllimport) double __cdecl sass_ucrt_atan2(double, double) __MINGW_ASM_CRT_CALL(atan2);
+#endif
+
 namespace sass {
+
+  // Bypass libmingwex to match the Dart VM's Windows trigonometry.
+  inline double sin(double value)
+  {
+#if defined(__MINGW32__) && defined(_UCRT)
+    return sass_ucrt_sin(value);
+#else
+    return std::sin(value);
+#endif
+  }
+
+  inline double cos(double value)
+  {
+#if defined(__MINGW32__) && defined(_UCRT)
+    return sass_ucrt_cos(value);
+#else
+    return std::cos(value);
+#endif
+  }
+
+  inline double atan2(double y, double x)
+  {
+#if defined(__MINGW32__) && defined(_UCRT)
+    return sass_ucrt_atan2(y, x);
+#else
+    return std::atan2(y, x);
+#endif
+  }
 
   // Round half away from zero like `std::round`, but also correct for
   // the largest double below 0.5 (0.49999999999999994), which MinGW-w64
@@ -116,7 +151,10 @@ namespace sass {
       if (base == 0.0) return 0.0;
       return std::sqrt(base);
     }
-#ifdef __MINGW32__
+#if defined(__MINGW32__) && defined(_UCRT)
+    // Bypass libmingwex: UCRT matches the Dart VM's Windows pow more closely.
+    return sass_ucrt_pow(base, exponent);
+#elif defined(__MINGW32__)
     // The `pow` of MinGW-w64 (libmingwex, also used with UCRT) is often
     // off by one ulp, e.g. for about half of all integer exponents, so
     // `math.pow(0.000000000001, -2)` gave `1000000000000000100000000`.

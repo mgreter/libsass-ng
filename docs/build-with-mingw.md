@@ -5,6 +5,11 @@ on continue or open the Installation Manager via `bin\mingw-get.exe`. Alternativ
 install MinGW via [Chocolatey][5] or use the [MSYS2][6] or [Cygwin][7] compiler toolchain.
 There should be plenty of information on the internet to setup a C++ tool-chain on windows.
 
+For MinGW-w64 builds targeting UCRT, LibSass uses UCRT's `pow`, `sin`, `cos`,
+and `atan2` for Sass math, calculations, and color conversions. Legacy
+MSVCRT-targeting builds retain MinGW's math functions and may produce different
+numeric results.
+
 If you use the MinGW You need to have the following components installed:
 ![](https://cloud.githubusercontent.com/assets/282293/5525466/947bf396-89e6-11e4-841d-4aa916f14de1.png)
 

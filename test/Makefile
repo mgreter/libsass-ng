@@ -7,7 +7,13 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer
+test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig
+
+test_math_pow: build/test_math_pow
+	build/test_math_pow
+
+test_math_trig: build/test_math_trig
+	build/test_math_trig
 
 test_interpolation_buffer: build/test_interpolation_buffer
 	build/test_interpolation_buffer
@@ -81,6 +87,12 @@ build:
 build/test_memory_allocator: test_memory_allocator.cpp ../src/memory_allocator.cpp | build
 	$(CXX) $(CXXFLAGS) -pthread ../src/memory_allocator.cpp -o $@ test_memory_allocator.cpp
 
+build/test_math_pow: test_math_pow.cpp ../src/capi_sass.hpp | build
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
+build/test_math_trig: test_math_trig.cpp ../src/capi_sass.hpp | build
+	$(CXX) $(CXXFLAGS) -o $@ $<
+
 build/test_scope_guard_semantics: test_scope_guard_semantics.cpp | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
@@ -150,4 +162,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
+.PHONY: test test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean

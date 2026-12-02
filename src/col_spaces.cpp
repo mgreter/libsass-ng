@@ -529,8 +529,8 @@ namespace Sass {
     return ColorSpaces::oklab.translate(
       dest, pstate,
       lightness,
-      chroma.value_or(0) * std::cos(hueRadians),
-      chroma.value_or(0) * std::sin(hueRadians),
+      chroma.value_or(0) * sass::cos(hueRadians),
+      chroma.value_or(0) * sass::sin(hueRadians),
       alpha,
       !chroma.has_value(),
       !hue.has_value());
@@ -691,8 +691,8 @@ namespace Sass {
     double hueRadians = hue.value_or(0) * PI / 180.0;
     auto rv = ColorSpaces::lab.translate(dest, pstate,
       lightness,
-      chroma.value_or(0) * std::cos(hueRadians),
-      chroma.value_or(0) * std::sin(hueRadians),
+      chroma.value_or(0) * sass::cos(hueRadians),
+      chroma.value_or(0) * sass::sin(hueRadians),
       alpha,
       !chroma.has_value(),
       !hue.has_value());

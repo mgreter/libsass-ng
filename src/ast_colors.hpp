@@ -329,7 +329,7 @@ namespace Sass {
       }
       if (missingHue == false) {
         if (!fuzzyEquals(chromatic, 0.0, 0.0000001)) {
-          hue = std::atan2(b.value_or(0), a.value_or(0)) * 180.0 / PI;
+          hue = sass::atan2(b.value_or(0), a.value_or(0)) * 180.0 / PI;
           if (hue < 0) hue.value() += 360.0;
         }
       }

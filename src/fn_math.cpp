@@ -317,7 +317,7 @@ namespace Sass {
       static BUILT_IN_FN(fnCos)
       {
         Number* number = arguments[0]->assertNumber(compiler, Strings::number);
-        return SASS_MEMORY_NEW(Number, pstate, std::cos(number
+        return SASS_MEMORY_NEW(Number, pstate, sass::cos(number
           ->coerceToUnit(compiler, unit_rad, Strings::number)));
       }
 
@@ -326,7 +326,7 @@ namespace Sass {
       static BUILT_IN_FN(fnSin)
       {
         Number* number = arguments[0]->assertNumber(compiler, Strings::number);
-        return SASS_MEMORY_NEW(Number, pstate, std::sin(number
+        return SASS_MEMORY_NEW(Number, pstate, sass::sin(number
           ->coerceToUnit(compiler, unit_rad, Strings::number)));
       }
 
@@ -380,7 +380,7 @@ namespace Sass {
         Number* x = arguments[1]->assertNumber(compiler, "x");
         assertConvertible(compiler, x, "x", y, "y");
         double factor = x->hasUnits() ? x->getUnitConversionFactor(y) : 1.0;
-        double result = std::atan2(y->value(), x->value() * factor) * 180.0 / PI;
+        double result = sass::atan2(y->value(), x->value() * factor) * 180.0 / PI;
         return SASS_MEMORY_NEW(Number, pstate, result, unit_deg);
       }
 
