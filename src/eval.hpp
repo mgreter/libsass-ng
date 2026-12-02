@@ -378,7 +378,7 @@ namespace Sass {
   public:
     ArgumentResults _evaluateArguments(CallableArguments* arguments);
     void _addRestValueMap(ArgumentResults& results, Map* map, const SourceSpan& nodeForSpan);
-    void _addRestExpressionMap(CallableArguments* arguments, Map* map, const SourceSpan& pstate);
+    void _addRestExpressionMap(ExpressionFlatMapObj& named, Map* map, const SourceSpan& pstate);
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////
@@ -395,7 +395,8 @@ namespace Sass {
 
     void _evaluateMacroArguments(
       CallableArguments* arguments,
-      ExpressionVector& positional);
+      ExpressionVector& positional,
+      ExpressionFlatMapObj& named);
 
     /////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////

@@ -1026,7 +1026,8 @@ namespace Sass {
 
   void Eval::_evaluateMacroArguments(
     CallableArguments* arguments,
-    ExpressionVector& positional)
+    ExpressionVector& positional,
+    ExpressionFlatMapObj& named)
   {
 
     if (arguments->restArg()) {
@@ -1034,7 +1035,7 @@ namespace Sass {
       ValueObj rest = arguments->restArg()->accept(this);
 
       if (Map* restMap = rest->isaMap()) {
-        _addRestExpressionMap(arguments, restMap,
+        _addRestExpressionMap(named, restMap,
           arguments->restArg()->pstate());
       }
       else if (List* restList = rest->isaList()) {
@@ -1045,10 +1046,10 @@ namespace Sass {
         // separator = list->separator();
         if (ArgumentList* args = rest->isaArgumentList()) {
           if (args->keywords()) {
+            if (!named) named = SASS_MEMORY_NEW0(ExpressionFlatMap);
             for (auto& kv : *args->keywords()) {
-              arguments->addNamed(kv.first,
-                SASS_MEMORY_NEW(ValueExpression,
-                  kv.second->pstate(), kv.second));
+              (*named)[kv.first] = SASS_MEMORY_NEW(ValueExpression,
+                kv.second->pstate(), kv.second);
             }
           }
         }
@@ -1067,8 +1068,8 @@ namespace Sass {
     ValueObj keywordRest = arguments->kwdRest()->accept(this);
 
     if (Map* restMap = keywordRest->isaMap()) {
-      _addRestExpressionMap(arguments, restMap,
-        arguments->restArg()->pstate());
+      _addRestExpressionMap(named, restMap,
+        arguments->kwdRest()->pstate());
       return;
     }
 
@@ -1380,13 +1381,15 @@ namespace Sass {
   {
     CallableArguments* arguments = node->arguments();
     CallStackFrame frame(logger, node->pstate());
-    // We need to make copies here to preserve originals
-    // We could optimize this further, but impact is slim
-    const ExpressionFlatMap* named(arguments->named());
+    // Preserve the parsed arguments across repeated calls.
+    ExpressionFlatMapObj named;
+    if (arguments->named()) {
+      named = SASS_MEMORY_NEW0(ExpressionFlatMap);
+      for (const auto& kv : *arguments->named()) (*named)[kv.first] = kv.second;
+    }
     ExpressionVector positional(arguments->positional());
-    // Rest arguments must be evaluated in all cases
-    // evaluateMacroArguments is only used for this
-    _evaluateMacroArguments(node->arguments(), positional);
+    // Rest arguments must be evaluated in all cases.
+    _evaluateMacroArguments(arguments, positional, named);
     ExpressionObj condition = getArgument(positional, named, 0, Keys::condition);
     ExpressionObj ifTrue = getArgument(positional, named, 1, Keys::ifTrue);
     ExpressionObj ifFalse = getArgument(positional, named, 2, Keys::ifFalse);
@@ -3100,14 +3103,14 @@ namespace Sass {
     }
   }
 
-  /// Adds the values in [map] to [values].
-  void Eval::_addRestExpressionMap(CallableArguments* arguments, Map* map, const SourceSpan& pstate) {
-    // convert ??= (value) = > value as T;
+  /// Adds the values in [map] to [named].
+  void Eval::_addRestExpressionMap(ExpressionFlatMapObj& named, Map* map, const SourceSpan& pstate) {
+    if (!named) named = SASS_MEMORY_NEW0(ExpressionFlatMap);
 
     for (const auto& kv : map->elements()) {
       if (const String* str = kv.first->isaString()) {
-        arguments->addNamed(str->value(), SASS_MEMORY_NEW(
-          ValueExpression, map->pstate(), kv.second));
+        (*named)[EnvKey(str->value())] = SASS_MEMORY_NEW(
+          ValueExpression, map->pstate(), kv.second);
       }
       else {
         CallStackFrame frame(logger, pstate);
