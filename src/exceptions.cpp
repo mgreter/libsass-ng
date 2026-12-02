@@ -276,8 +276,9 @@ namespace Sass {
     // }
 
     static sass::string formatTooManyArguments(const ValueFlatMap* superfluous, bool parameter) {
-      return sass::string("No ") + (parameter ? "parameter" : "argument") + " named " +
-        toSentence(getKeyVector(superfluous), "or", "$") + ".";
+      StringVector names = getKeyVector(superfluous);
+      return sass::string("No ") + pluralize(parameter ? "parameter" : "argument", names.size()) + " named " +
+        toSentence(names, "or", "$") + ".";
     }
 
     TooManyArguments::TooManyArguments(BackTraces traces, size_t given, size_t expected, bool positional)

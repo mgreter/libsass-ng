@@ -292,6 +292,15 @@ namespace Sass {
     // Or simply by calling `keywords` on the rest arguments
     ArgumentListObj restargs;
 
+    if (results.hasNamed()) {
+      size_t count = std::min(positional.size(), parameters.size());
+      for (size_t i = 0; i < count; i += 1) {
+        if (results.named()->count(parameters[i]->name())) {
+          throw Exception::ArgumentGivenTwice(logger, parameters[i]->name());
+        }
+      }
+    }
+
     // If the callable accepts rest argument we can pass all unknown args
     // Also if we must pass rest args we must pass only the remaining parts
     if (prototype->restArg().empty() == false) {
@@ -328,17 +337,6 @@ namespace Sass {
     // be passed to the function via the rest argument array
     else {
 
-      // Like dart-sass, first check for arguments passed both ways
-      if (results.hasNamed()) {
-        size_t count = std::min(positional.size(), parameters.size());
-        for (size_t i = 0; i < count; i += 1) {
-          if (results.named()->count(parameters[i]->name())) {
-            throw Exception::ArgumentGivenTwice(
-              logger, parameters[i]->name());
-          }
-        }
-      }
-
       // Check that all positional arguments are consumed
       if (positional.size() > parameters.size()) {
         throw Exception::TooManyArguments(logger,
@@ -373,10 +371,8 @@ namespace Sass {
     // either don't have any or somebody called `keywords` method
     if (restargs->hasAllKeywordsConsumed()) return result.detach();
 
-    // CallStackFrame frame(logger, arg.pstate());
-
     // Throw error since not all named arguments were consumed
-    throw Exception::DuplicateKeyArgument(logger, restargs->keywords());
+    throw Exception::TooManyArguments(logger, restargs->keywords());
   }
   // EO _callBuiltInCallable
 
