@@ -723,15 +723,6 @@ namespace Sass {
     public Equatable<ComplexSelector>,
     public Comparable<ComplexSelector>
   {
-
-
-    ADD_CONSTREF(bool, chroots);
-    // line break before list separator
-    ADD_CONSTREF(bool, hasPreLineFeed);
-
-    // line break after the selector?
-    ADD_CONSTREF(bool, hasLineBreak);
-
   protected:
     SelectorCombinatorVector leadingCombinators_;
   public:
@@ -747,6 +738,13 @@ namespace Sass {
     mutable unsigned long specificity_ = 0xFFFFFFFF;
     mutable unsigned long maxSpecificity_ = 0xFFFFFFFF;
     mutable unsigned long minSpecificity_ = 0xFFFFFFFF;
+
+    ADD_CONSTREF(bool, chroots);
+    // line break before list separator
+    ADD_CONSTREF(bool, hasPreLineFeed);
+
+    // line break after the selector?
+    ADD_CONSTREF(bool, hasLineBreak);
 
   public:
 

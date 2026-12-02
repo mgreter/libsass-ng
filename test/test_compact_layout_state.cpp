@@ -1,6 +1,7 @@
 #include "../src/emitter.hpp"
 #include "../src/modules.hpp"
 #include "../src/ast_css.hpp"
+#include "../src/ast_selectors.hpp"
 
 #include <cassert>
 
@@ -40,4 +41,35 @@ int main()
   assert(copy.isBuiltIn && copy.isLoaded && copy.isCompiled);
   assert(copy.transitivelyContainsExtensions);
   assert(copy.compiled == original.compiled);
+
+  const Sass::SourceSpan span = Sass::SourceSpan::internal32("layout-test");
+  Sass::ComplexSelector empty(span);
+  assert(empty.leadingCombinators().empty());
+  assert(!empty.chroots() && !empty.hasPreLineFeed() && !empty.hasLineBreak());
+  assert(empty.specificity_ == 0xFFFFFFFF);
+  assert(empty.maxSpecificity_ == 0xFFFFFFFF);
+  assert(empty.minSpecificity_ == 0xFFFFFFFF);
+  assert(empty.specificity() == 0 && empty.maxSpecificity() == 0 && empty.minSpecificity() == 0);
+
+  Sass::SelectorCombinatorVector combinators;
+  combinators.emplace_back(SASS_MEMORY_NEW(Sass::SelectorCombinator, span, Sass::CHILD));
+  const Sass::CplxSelComponentVector components;
+  Sass::ComplexSelector fromCopy(span, combinators, components, true);
+  assert(fromCopy.chroots() && fromCopy.hasPreLineFeed() && fromCopy.hasLineBreak());
+  assert(fromCopy.leadingCombinators().size() == 1);
+  assert(fromCopy.leadingCombinators()[0]->isChild());
+
+  Sass::ComplexSelector fromMove(span, Sass::SelectorCombinatorVector(combinators),
+    Sass::CplxSelComponentVector(), true);
+  assert(!fromMove.chroots() && fromMove.hasPreLineFeed() && fromMove.hasLineBreak());
+  assert(fromMove.leadingCombinators().size() == 1);
+  assert(fromMove.leadingCombinators()[0]->isChild());
+
+  Sass::ComplexSelector selectorCopy(&fromCopy);
+  assert(selectorCopy.chroots() && selectorCopy.hasPreLineFeed() && selectorCopy.hasLineBreak());
+  assert(selectorCopy.leadingCombinators().size() == 1);
+  assert(selectorCopy.leadingCombinators()[0]->isChild());
+  assert(selectorCopy.specificity_ == 0xFFFFFFFF);
+  assert(selectorCopy.maxSpecificity_ == 0xFFFFFFFF);
+  assert(selectorCopy.minSpecificity_ == 0xFFFFFFFF);
 }

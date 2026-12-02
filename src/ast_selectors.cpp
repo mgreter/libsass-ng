@@ -386,10 +386,10 @@ namespace Sass {
     CplxSelComponentVector&& components) :
     Selector(pstate),
     Vectorized(std::move(components)),
+    leadingCombinators_({}),
     chroots_(false),
     hasPreLineFeed_(false),
-    hasLineBreak_(false),
-    leadingCombinators_({})
+    hasLineBreak_(false)
   {}
 
   ComplexSelector::ComplexSelector(
@@ -399,10 +399,10 @@ namespace Sass {
     bool hasLineBreak) :
     Selector(pstate),
     Vectorized(components),
+    leadingCombinators_(leadingCombinators),
     chroots_(hasLineBreak),
     hasPreLineFeed_(hasLineBreak),
-    hasLineBreak_(hasLineBreak),
-    leadingCombinators_(leadingCombinators)
+    hasLineBreak_(hasLineBreak)
   {}
 
   ComplexSelector::ComplexSelector(
@@ -412,10 +412,10 @@ namespace Sass {
     bool hasLineBreak) :
     Selector(pstate),
     Vectorized(std::move(components)),
+    leadingCombinators_(std::move(leadingCombinators)),
     chroots_(false),
     hasPreLineFeed_(hasLineBreak),
-    hasLineBreak_(hasLineBreak),
-    leadingCombinators_(std::move(leadingCombinators))
+    hasLineBreak_(hasLineBreak)
   {}
 
   ComplexSelector::ComplexSelector(
@@ -423,10 +423,10 @@ namespace Sass {
     bool childless) :
     Selector(ptr),
     Vectorized(ptr, childless),
+    leadingCombinators_(ptr->leadingCombinators_),
     chroots_(ptr->chroots_),
     hasPreLineFeed_(ptr->hasPreLineFeed_),
-    hasLineBreak_(ptr->hasLineBreak_),
-    leadingCombinators_(ptr->leadingCombinators_)
+    hasLineBreak_(ptr->hasLineBreak_)
   {}
 
   ComplexSelector* ComplexSelector::withAdditionalComponent(
