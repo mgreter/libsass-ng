@@ -66,9 +66,13 @@
 #if defined(__MINGW32__) // mingw clang does not support non-trivial destructible types.
   // mingw gcc is still broken: https://gcc.gnu.org/bugzilla/show_bug.cgi?id=83562
 // new gcc defines __has_feature but no cxx_thread_local
-#elif (__clang__ + 0) // clang defines _MSC_VER as the cl builds it, or masquerades as gcc4.2, so check clang first
+#elif defined(__clang__) && (__clang__ + 0) // clang defines _MSC_VER as the cl builds it, or masquerades as gcc4.2, so check clang first
 # if __has_feature(cxx_thread_local)
+#  if defined(_LIBCPP_VERSION)
 #   define CC_HAS_THREAD_LOCAL (!(_LIBCPP_VERSION + 0) || _LIBCPP_VERSION >= 4000)
+#  else
+#   define CC_HAS_THREAD_LOCAL 1
+#  endif
 # endif
 // apple clang: no cxx_thread_local for iOS(and macOS if xcode<8),
 //   no thread_local/__thread. opensource clang: targeting macOS 10.7+
@@ -78,9 +82,9 @@
 //   https://lists.llvm.org/pipermail/llvm-dev/2018-December/128364.html
 // libstdc++(g++4.8+) and libc++4.0+(not apple). implemented in __cxa_thread_atexit in
 // libc++abi, 4.0+ abi has a fallback if no __cxa_thread_atexit_impl (e.g. android<23)
-#elif (_MSC_VER+0) >= 1900
+#elif defined(_MSC_VER) && (_MSC_VER+0) >= 1900
 # define CC_HAS_THREAD_LOCAL 1
-#elif (__GNUC__*100+__GNUC_MINOR__) >= 408 // can't be clang
+#elif defined(__GNUC__) && defined(__GNUC_MINOR__) && (__GNUC__*100+__GNUC_MINOR__) >= 408 // can't be clang
 # if defined(__GNUC__) && __GNUC__ < 5
 // Disable custom allocator for gcc before 5.0
 // #  define SASS_NO_PTHREAD
@@ -93,7 +97,7 @@
 // Disable custom allocator if we are not thread local
 /////////////////////////////////////////////////////////////////////////
 
-#if (CC_HAS_THREAD_LOCAL+0) != 1
+#if !defined(CC_HAS_THREAD_LOCAL) || (CC_HAS_THREAD_LOCAL+0) != 1
 # undef SASS_CUSTOM_ALLOCATOR
 #endif
 

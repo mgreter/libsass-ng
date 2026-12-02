@@ -205,10 +205,10 @@
 /////////////////////////////////////////////////////////////////////////
 
 #if defined(__MINGW32__)
-#elif (__clang__ + 0)
-#elif (_MSC_VER+0) >= 1900
+#elif defined(__clang__) && (__clang__ + 0)
+#elif defined(_MSC_VER) && (_MSC_VER+0) >= 1900
 # define CC_HAS_THREAD_LOCAL 1
-#elif (__GNUC__*100+__GNUC_MINOR__) <= 407 // can't be clang
+#elif defined(__GNUC__) && defined(__GNUC_MINOR__) && (__GNUC__*100+__GNUC_MINOR__) <= 407 // can't be clang
 # if defined(__GNUC__) && __GNUC__ < 5
 #  undef SASS_CUSTOM_ALLOCATOR
 #  undef SASS_USE_TSL_ROBIN_MAP
