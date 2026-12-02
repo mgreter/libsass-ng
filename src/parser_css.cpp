@@ -104,12 +104,9 @@ namespace Sass {
       error("This at-rule isn't allowed in plain CSS.",
         scanner.relevantSpanFrom(start));
     }
-    else if (plain == "charset") {
-      sass::string charset(string());
-      if (!root) {
-        error("This at-rule is not allowed here.",
-          scanner.relevantSpanFrom(start));
-      }
+    else if (plain == "charset" && root) {
+      string();
+      return nullptr;
     }
     else if (plain == "import") {
       return readImportRule(start);
