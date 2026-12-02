@@ -856,6 +856,7 @@ namespace Sass {
     assert(current->size() == 0);
 
     current->clear();
+    if (current == _stylesheet->compiled) _endOfImports = 0;
 
   }
 
