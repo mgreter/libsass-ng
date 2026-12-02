@@ -83,6 +83,9 @@ namespace Sass {
     // split a path string delimited by semicolons or colons (OS dependent)
     // StringVector split_path_list(sass::string paths);
 
+    // Decode UTF-16 BOM input; return false when no UTF-16 BOM is present.
+    bool decode_utf16(const char* contents, size_t size, sass::string& decoded);
+
     // try to load the given filename
     // returned memory must be freed
     char* slurp_file(const sass::string& path, const sass::string& CWD);

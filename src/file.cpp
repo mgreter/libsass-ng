@@ -42,13 +42,8 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
-  static char* decode_utf16(char* contents, size_t size)
+  bool File::decode_utf16(const char* contents, size_t size, sass::string& decoded)
   {
-    struct AllocatedBuffer {
-      void operator()(char* buffer) const { sass_free_memory(buffer); }
-    };
-    std::unique_ptr<char, AllocatedBuffer> original(contents);
-
     bool big_endian = (
       size >= 2 &&
       static_cast<unsigned char>(contents[0]) == 0xFE &&
@@ -59,9 +54,9 @@ namespace Sass {
       static_cast<unsigned char>(contents[0]) == 0xFF &&
       static_cast<unsigned char>(contents[1]) == 0xFE
     );
-    if (!big_endian && !little_endian) return original.release();
+    if (!big_endian && !little_endian) return false;
 
-    sass::string decoded;
+    decoded.clear();
     try {
       if ((size - 2) % 2 != 0) throw utf8::invalid_utf16(0);
 
@@ -81,6 +76,17 @@ namespace Sass {
     catch (const utf8::exception&) {
       decoded.assign(1, static_cast<char>(0xFF));
     }
+    return true;
+  }
+
+  static char* decode_file_utf16(char* contents, size_t size)
+  {
+    struct AllocatedBuffer {
+      void operator()(char* buffer) const { sass_free_memory(buffer); }
+    };
+    std::unique_ptr<char, AllocatedBuffer> original(contents);
+    sass::string decoded;
+    if (!File::decode_utf16(contents, size, decoded)) return original.release();
 
     std::unique_ptr<char, AllocatedBuffer> converted(
       static_cast<char*>(sass_alloc_memory(decoded.size() + 1))
@@ -775,7 +781,7 @@ namespace Sass {
         }
         contents[size] = '\0';
       #endif
-      return decode_utf16(contents, size);
+      return decode_file_utf16(contents, size);
     }
     // EO slurp_file
 

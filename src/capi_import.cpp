@@ -6,6 +6,7 @@
 
 #include "import.hpp"
 #include "sources.hpp"
+#include "file.hpp"
 
 extern "C" {
 
@@ -23,6 +24,10 @@ extern "C" {
     return capiGuard<struct SassImport*>(__func__, nullptr, [&]() {
       std::istreambuf_iterator<char> begin(std::cin), end;
       sass::string text(begin, end); // consume everything
+      sass::string decoded;
+      if (File::decode_utf16(text.data(), text.size(), decoded)) {
+        text = std::move(decoded);
+      }
       Import* import = SASS_MEMORY_NEW(Import,
         SASS_MEMORY_NEW(SourceString,
           path ? path : "stream://stdin",
