@@ -18,5 +18,8 @@
     "sass": "1.108.2",
     "uikit": "3.25.31",
     "vuetify": "4.3.6"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0"
   }
 }
