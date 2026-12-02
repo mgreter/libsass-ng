@@ -213,7 +213,7 @@ private:
 
   // Childless argument is ignored on ctor
   #define IMPLEMENT_SEL_COPY_IGNORE(klass) \
-    public: klass* copy(SASS_MEMORY_ARGS bool childless) const final { \
+    public: klass* copy(SASS_MEMORY_ARGS bool /* childless */) const final { \
       return SASS_MEMORY_NEW_DBG(klass, this); \
     } \
 

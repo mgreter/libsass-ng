@@ -181,7 +181,7 @@ namespace Sass {
     virtual bool isPseudoElement() const { return false; }
 
     // Checker if the name
-    virtual bool nsMatch(const SimpleSelector& r) const { return true; }
+    virtual bool nsMatch(const SimpleSelector& /* r */) const { return true; }
 
     virtual bool hasInvisible() const { return false; }
 

@@ -81,7 +81,7 @@ namespace Sass {
     }
 
     // deallocate storage ptr of deleted elements
-    void deallocate(pointer ptr, size_type count)
+    void deallocate(pointer ptr, size_type /* count */)
     {
       Sass::deallocateMem(ptr);
     }
@@ -121,18 +121,18 @@ namespace Sass {
 
   // Allocators are equal, don't care for type!
   template<typename T, typename U>
-    bool operator==(Allocator<T> const& left,
-      Allocator<U> const& right)
+    bool operator==(Allocator<T> const& /* left */,
+      Allocator<U> const& /* right */)
   {
-    return true; // left == right;
+    return true;
   }
 
   // Allocators are equal, don't care for type!
   template<typename T, typename U>
-    bool operator!=(Allocator<T> const& left,
-      Allocator<U> const& right)
+    bool operator!=(Allocator<T> const& /* left */,
+      Allocator<U> const& /* right */)
   {
-    return false; // !(left == right);
+    return false;
   }
 
   // EO custom allocator

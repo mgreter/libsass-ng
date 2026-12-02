@@ -450,7 +450,7 @@ namespace Sass {
     Value& operator=(const Value&) = default;
 
     // Use macro to allow location debugging
-    virtual Value* copy(SASS_MEMORY_ARGS bool childless = false) const {
+    virtual Value* copy(SASS_MEMORY_ARGS bool /* childless */ = false) const {
       throw std::runtime_error("Copy not implemented");
     }
 
@@ -609,7 +609,7 @@ namespace Sass {
 
     virtual const Value* assertColorChannel(Logger& logger, const sass::string& channel, const sass::string& name = Strings::empty) const;
 
-    virtual bool isSpecialNumber(bool withNoneKwd = false) const { return false; }
+    virtual bool isSpecialNumber(bool /* withNoneKwd */ = false) const { return false; }
 
     // Assert and return a mixin value or throws if incompatible
     virtual Mixin* assertMixin(Logger& logger, const sass::string& name = Strings::empty);

@@ -121,7 +121,7 @@ namespace Sass {
     CssParentNode* clone(SASS_MEMORY_ARGS bool childless) const override = 0;
 
     // Returns if items should bubble further up (to be specialized)
-    virtual bool bubbles(bool stopAtMediaRule = false) const { return false; }
+    virtual bool bubbles(bool /* stopAtMediaRule */ = false) const { return false; }
 
     // Helper function to bubble through parents
     CssParentNode* bubbleThrough(bool stopAtMediaRule = false)
@@ -241,10 +241,10 @@ namespace Sass {
       bool newline = false);
     CssComment(const CssComment* ptr);
 
-    CssComment* copy(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssComment* copy(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssComment, this);
     }
-    CssComment* clone(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssComment* clone(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssComment, this);
     }
 
@@ -287,10 +287,10 @@ namespace Sass {
         && name_[1] == '-';
     }
 
-    CssDeclaration* copy(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssDeclaration* copy(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssDeclaration, this);
     }
-    CssDeclaration* clone(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssDeclaration* clone(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssDeclaration, this);
     }
 
@@ -344,10 +344,10 @@ namespace Sass {
     // Copy constructor
     CssImport(const CssImport* ptr);
 
-    CssImport* copy(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssImport* copy(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssImport, this);
     }
-    CssImport* clone(SASS_MEMORY_ARGS bool childless = false) const final {
+    CssImport* clone(SASS_MEMORY_ARGS bool /* childless */ = false) const final {
       return SASS_MEMORY_NEW_DBG(CssImport, this);
     }
 
@@ -574,7 +574,7 @@ namespace Sass {
     bool isInvisibleCss() const final;
 
     // Media rules are sometimes transparent, sometimes not
-    bool bubbles(bool stopAtMediaRule) const final { return true; }
+    bool bubbles(bool /* stopAtMediaRule */) const final { return true; }
 
     // Css visitor and rendering entry function
     void accept(CssVisitor<void>* visitor) final {
