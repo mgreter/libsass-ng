@@ -1,0 +1,15 @@
+@use "govuk-frontend/dist/govuk/index" as govuk;
+@use "bulma/bulma";
+@use "@carbon/styles/index" as carbon;
+@use "foundation-sites/scss/foundation";
+@use "bootstrap/scss/bootstrap";
+@use "@uswds/uswds/src/stylesheets/uswds";
+@use "uikit";
+@use "vuetify/lib/styles/main";
+@use "vuetify/lib/components/VApp/VApp";
+@use "vuetify/lib/components/VBtn/VBtn";
+@use "vuetify/lib/components/VCard/VCard";
+@use "vuetify/lib/components/VTextField/VTextField";
+@use "material-components-web/material-components-web";
+
+@include foundation.foundation-everything;

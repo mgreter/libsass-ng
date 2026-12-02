@@ -1,0 +1,22 @@
+{
+  "name": "libsass-framework-benchmarks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Reproducible Sass framework compilation benchmarks",
+  "scripts": {
+    "bench": "node run.js",
+    "test": "node --test run.test.js"
+  },
+  "dependencies": {
+    "@carbon/styles": "1.121.0",
+    "@uswds/uswds": "3.14.0",
+    "bootstrap": "5.3.9",
+    "bulma": "1.0.4",
+    "foundation-sites": "6.9.0",
+    "govuk-frontend": "6.6.0",
+    "material-components-web": "14.0.0",
+    "sass": "1.108.2",
+    "uikit": "3.25.31",
+    "vuetify": "4.3.6"
+  }
+}
