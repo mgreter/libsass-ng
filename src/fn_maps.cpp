@@ -449,10 +449,21 @@ namespace Sass {
         }
         else {
           auto child = level->find(arguments[1]);
-          if (child == level->end()) return result.detach();
+          if (child == level->end()) {
+            if (cur.isLast()) {
+              level->insert({ arguments[1], SASS_MEMORY_NEW(Null, pstate) });
+            }
+            return result.detach();
+          }
           auto childMap = child->second->isaMap();
-          if (childMap == nullptr) return result.detach();
-          child.value() = level = SASS_MEMORY_COPY(childMap);
+          if (childMap) {
+            child.value() = level = SASS_MEMORY_COPY(childMap);
+          }
+          else if (auto list = child->second->isaList()) {
+            if (!list->empty() || cur.isLast()) return result.detach();
+            child.value() = level = SASS_MEMORY_NEW(Map, list->pstate());
+          }
+          else return result.detach();
         }
 
         while (cur != end) {
@@ -463,10 +474,25 @@ namespace Sass {
           else {
             // Go further down one key
             auto child = level->find(*cur);
-            if (child == level->end()) return result.detach();
+            if (child == level->end()) {
+              auto next = cur;
+              ++next;
+              if (next.isLast()) {
+                level->insert({ *cur, SASS_MEMORY_NEW(Null, pstate) });
+              }
+              return result.detach();
+            }
             auto childMap = child->second->isaMap();
-            if (childMap == nullptr) return result.detach();
-            child.value() = level = SASS_MEMORY_COPY(childMap);
+            if (childMap) {
+              child.value() = level = SASS_MEMORY_COPY(childMap);
+            }
+            else if (auto list = child->second->isaList()) {
+              auto next = cur;
+              ++next;
+              if (!list->empty() || next.isLast()) return result.detach();
+              child.value() = level = SASS_MEMORY_NEW(Map, list->pstate());
+            }
+            else return result.detach();
           }
           ++cur;
         }
