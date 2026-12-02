@@ -222,10 +222,14 @@ namespace Sass {
           }
         }
         if (hasVar) return SASS_MEMORY_NEW(Boolean, pstate, true);
-        EnvRef vidx = compiler.varRoot.findVarIdx(name, "", true);
-        if (!vidx.isValid()) return SASS_MEMORY_NEW(Boolean, pstate, false);
-        auto& var = compiler.varRoot.getVariable(vidx);
-        return SASS_MEMORY_NEW(Boolean, pstate, !var.isNull());
+        sass::vector<EnvRef> vidxs;
+        parent->findVarIdxs(vidxs, name, true);
+        for (const EnvRef& vidx : vidxs) {
+          if (compiler.varRoot.getSlotValue(compiler.varRoot.getVariableSlot(vidx))) {
+            return SASS_MEMORY_NEW(Boolean, pstate, true);
+          }
+        }
+        return SASS_MEMORY_NEW(Boolean, pstate, false);
 
       }
 
