@@ -382,6 +382,8 @@ extern "C" {
         case SassOperator::GTE: return sass_make_boolean(lhs->greaterThanOrEquals(rhs, logger, pstate));
         case SassOperator::LT:  return sass_make_boolean(lhs->lessThan(rhs, logger, pstate));
         case SassOperator::LTE: return sass_make_boolean(lhs->lessThanOrEquals(rhs, logger, pstate));
+        case SassOperator::ASSIGN:
+        case SassOperator::IESEQ:
         default: throw Exception::SassScriptException("Operation not implemented.", logger, pstate);
       }
       copy->refcount += 1;

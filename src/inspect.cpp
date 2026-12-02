@@ -1093,6 +1093,8 @@ namespace Sass {
       case SASS_DIV:
         return list->separator() == SASS_COMMA ||
           list->separator() == SASS_DIV;
+      case SASS_SPACE:
+      case SASS_UNDEF:
       default:
         return list->separator() != SASS_UNDEF;
       }
@@ -1108,6 +1110,7 @@ namespace Sass {
       return compressed ? "," : ", ";
     case SASS_DIV:
       return compressed ? "/" : " / ";
+    case SASS_UNDEF:
     default:
       return "";
     }
@@ -1767,6 +1770,17 @@ namespace Sass {
       case SUB: return 1;
       case MUL: return 2;
       case DIV: return 2;
+      case AND:
+      case ASSIGN:
+      case EQ:
+      case GT:
+      case GTE:
+      case IESEQ:
+      case LT:
+      case LTE:
+      case MOD:
+      case NEQ:
+      case OR:
       default: return 0;
     }
   }
@@ -1846,6 +1860,17 @@ namespace Sass {
         case SUB: append_string("-"); break;
         case MUL: append_string("*"); break;
         case DIV: append_string("/"); break;
+        case AND:
+        case ASSIGN:
+        case EQ:
+        case GT:
+        case GTE:
+        case IESEQ:
+        case LT:
+        case LTE:
+        case MOD:
+        case NEQ:
+        case OR:
         default: break;
       }
       if (additive) append_mandatory_space();

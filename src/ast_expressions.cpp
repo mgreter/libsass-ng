@@ -447,6 +447,7 @@ namespace Sass {
     case PLUS: strm << Character::$plus; break;
     case MINUS: strm << Character::$minus; break;
     case SLASH: strm << Character::$slash; break;
+    case NOT:
     default: break;
     }
     if (optype_ == NOT) {

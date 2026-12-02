@@ -3830,6 +3830,9 @@ namespace Sass {
     case IfCondition::SASS: return false;
     case IfCondition::FUNCTION:
     case IfCondition::RAW: return true;
+    case IfCondition::NEGATION:
+    case IfCondition::OPERATION:
+    case IfCondition::PARENTHESIZED:
     default:
       for (const IfConditionObj& inner : condition->conditions()) {
         if (!isPlainCssCondition(inner)) return false;

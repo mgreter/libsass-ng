@@ -456,6 +456,9 @@ void json_delete(JsonNode *node)
         }
         break;
       }
+      case JSON_NULL:
+      case JSON_BOOL:
+      case JSON_NUMBER:
       default:;
     }
 

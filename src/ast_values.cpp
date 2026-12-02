@@ -1136,6 +1136,7 @@ namespace Sass {
         : std::floor(value_ / steps)
         ) + 0.0) * steps;
     }
+    case Round::RNDSTRAT::OTHER:
     default:
       throw "Invalid rounding strategy";
     }

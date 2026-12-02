@@ -18,4 +18,11 @@ int main()
   assert(Parse("CaLc-SiZe") == Sass::Calc::SIZE);
   assert(Parse(sass::string("atan\xFF", 5)) == OTHER);
   assert(Parse(sass::string("calc-siz\xE9", 9)) == OTHER);
+  assert(ToString(SQRT) == "sqrt");
+  assert(ToString(OTHER).empty());
+  assert(ToString(Sass::Calc::SIZE).empty());
+  assert(ToString(static_cast<CFN>(255)).empty());
+  assert(Sass::Round::ToString(Sass::Round::NEAREST) == "nearest");
+  assert(Sass::Round::ToString(Sass::Round::OTHER).empty());
+  assert(Sass::Round::ToString(static_cast<Sass::Round::RNDSTRAT>(255)).empty());
 }

@@ -183,6 +183,13 @@ namespace Sass {
       case SassColorSpace::REC2020: return ColorSpaces::linearA98RgbToLinearRec2020;
       case SassColorSpace::XYZ_D65: return ColorSpaces::linearA98RgbToXyzD65;
       case SassColorSpace::XYZ_D50: return ColorSpaces::linearA98RgbToXyzD50;
+      case SassColorSpace::A98RGB:
+      case SassColorSpace::HSL:
+      case SassColorSpace::HWB:
+      case SassColorSpace::LAB:
+      case SassColorSpace::LCH:
+      case SassColorSpace::OKLAB:
+      case SassColorSpace::OKLCH:
       default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -237,6 +244,14 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::linearDisplayP3ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearDisplayP3ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearDisplayP3ToXyzD50;
+        case SassColorSpace::DISPLAY_P3:
+        case SassColorSpace::DISPLAY_P3_LINEAR:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -281,6 +296,14 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::linearDisplayP3ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearDisplayP3ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearDisplayP3ToXyzD50;
+        case SassColorSpace::DISPLAY_P3:
+        case SassColorSpace::DISPLAY_P3_LINEAR:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -452,6 +475,13 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::lmsToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::lmsToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::lmsToXyzD50;
+        case SassColorSpace::LMS:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
 
@@ -600,6 +630,13 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearProphotoRgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearProphotoRgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearProphotoRgbToLms;
+        case SassColorSpace::PROPHOTO_RGB:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -645,6 +682,13 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearRec2020ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearRec2020ToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearRec2020ToLms;
+        case SassColorSpace::REC2020:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -718,6 +762,15 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearSrgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearSrgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearSrgbToLms;
+        case SassColorSpace::RGB:
+        case SassColorSpace::SRGB:
+        case SassColorSpace::SRGB_LINEAR:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -765,6 +818,15 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearSrgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearSrgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearSrgbToLms;
+        case SassColorSpace::RGB:
+        case SassColorSpace::SRGB:
+        case SassColorSpace::SRGB_LINEAR:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -834,6 +896,13 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::xyzD50ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::xyzD50ToXyzD65;
         case SassColorSpace::LMS: return ColorSpaces::xyzD50ToLms;
+        case SassColorSpace::XYZ_D50:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }
@@ -902,6 +971,13 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::xyzD65ToLinearRec2020;
         case SassColorSpace::XYZ_D50: return ColorSpaces::xyzD65ToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::xyzD65ToLms;
+        case SassColorSpace::XYZ_D65:
+        case SassColorSpace::HSL:
+        case SassColorSpace::HWB:
+        case SassColorSpace::LAB:
+        case SassColorSpace::LCH:
+        case SassColorSpace::OKLAB:
+        case SassColorSpace::OKLCH:
         default: return ColorSpace::transformationMatrix(dest);
       }
     }

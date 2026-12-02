@@ -44,6 +44,10 @@ int main()
   assert(noMatches.reduce() == 1 && noMatches.unit() == unchanged);
   assert(Sass::conversion_factor(static_cast<Sass::UnitType>(255), Sass::PX,
     Sass::LENGTH, Sass::LENGTH) == 0);
+  assert(Sass::get_standard_unit(Sass::INCOMMENSURABLE) == Sass::UNKNOWN);
+  assert(Sass::get_standard_unit(Sass::LENGTH) == Sass::PX);
+  assert(sass::string(Sass::unit_to_string(Sass::UNKNOWN)).empty());
+  assert(sass::string(Sass::unit_to_string(Sass::PX)) == "px");
 
   struct TestCase {
     const char* left;

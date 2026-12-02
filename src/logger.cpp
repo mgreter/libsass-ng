@@ -101,6 +101,12 @@ namespace Sass {
       case WARN_MISPLACED_REST: return "misplaced-rest";
       case DEPR_COLOR_FUNCTIONS: return "color-functions";
       case DEPR_GLOBAL_BUILTIN: return "global-builtin";
+      case WARN_CAPI_FN:
+      case WARN_COLOR_ITPL:
+      case WARN_DOUBLE_DASH_MIXIN:
+      case WARN_DOUBLE_PARENT:
+      case WARN_EMPTY_SELECTOR:
+      case WARN_RULE:
       default: return nullptr;
     }
   }
