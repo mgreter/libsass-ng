@@ -112,6 +112,8 @@ namespace Sass {
       case LOG: return str_log;
       case ROUND: return str_round;
       case CALC: return str_calc;
+      // OTHER is unrecognized; SIZE retains the existing empty-name fallback
+      // even though calc-size is accepted by the parser.
       case OTHER:
       case SIZE:
       default: return str_empty;
@@ -156,6 +158,7 @@ namespace Sass {
       case DOWN: return str_down;
       case NEAREST: return str_nearest;
       case TO_ZERO: return str_to_zero;
+      // An unrecognized strategy has no canonical name.
       case OTHER:
       default: return str_empty;
       }

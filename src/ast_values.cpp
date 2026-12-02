@@ -1136,6 +1136,7 @@ namespace Sass {
         : std::floor(value_ / steps)
         ) + 0.0) * steps;
     }
+    // OTHER represents a name that did not match a rounding strategy.
     case Round::RNDSTRAT::OTHER:
     default:
       throw "Invalid rounding strategy";

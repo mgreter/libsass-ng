@@ -97,6 +97,10 @@ namespace Sass {
     // This only needs to return values for color spaces that aren't explicitly
     // supported in [convert]. If a color space explicitly supports all
     // conversions in [convert], it need not override this at all.
+    // convertLinear skips identity transforms and routes HSL/HWB through sRGB,
+    // Lab/LCH through XYZ D50, and OKLab/OKLCH through LMS. Direct conversions
+    // also handle related spaces, so the overrides below need no matrix for
+    // those destinations; unexpected direct matrix requests reach this throw.
     virtual const double* transformationMatrix(ColorSpace dest) const {
       throw std::runtime_error("transformation-matrix not implemented");
     }
@@ -183,6 +187,7 @@ namespace Sass {
       case SassColorSpace::REC2020: return ColorSpaces::linearA98RgbToLinearRec2020;
       case SassColorSpace::XYZ_D65: return ColorSpaces::linearA98RgbToXyzD65;
       case SassColorSpace::XYZ_D50: return ColorSpaces::linearA98RgbToXyzD50;
+      // Identity and indirect destinations need no direct matrix; see the base contract.
       case SassColorSpace::A98RGB:
       case SassColorSpace::HSL:
       case SassColorSpace::HWB:
@@ -244,6 +249,7 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::linearDisplayP3ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearDisplayP3ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearDisplayP3ToXyzD50;
+        // Identity, direct and indirect conversions need no matrix; see the base contract.
         case SassColorSpace::DISPLAY_P3:
         case SassColorSpace::DISPLAY_P3_LINEAR:
         case SassColorSpace::HSL:
@@ -296,6 +302,7 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::linearDisplayP3ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearDisplayP3ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearDisplayP3ToXyzD50;
+        // Identity, direct and indirect conversions need no matrix; see the base contract.
         case SassColorSpace::DISPLAY_P3:
         case SassColorSpace::DISPLAY_P3_LINEAR:
         case SassColorSpace::HSL:
@@ -475,6 +482,7 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::lmsToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::lmsToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::lmsToXyzD50;
+        // Identity and indirect destinations need no direct matrix; see the base contract.
         case SassColorSpace::LMS:
         case SassColorSpace::HSL:
         case SassColorSpace::HWB:
@@ -630,6 +638,7 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearProphotoRgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearProphotoRgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearProphotoRgbToLms;
+        // Identity and indirect destinations need no direct matrix; see the base contract.
         case SassColorSpace::PROPHOTO_RGB:
         case SassColorSpace::HSL:
         case SassColorSpace::HWB:
@@ -682,6 +691,7 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearRec2020ToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearRec2020ToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearRec2020ToLms;
+        // Identity and indirect destinations need no direct matrix; see the base contract.
         case SassColorSpace::REC2020:
         case SassColorSpace::HSL:
         case SassColorSpace::HWB:
@@ -762,6 +772,7 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearSrgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearSrgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearSrgbToLms;
+        // Identity, direct and indirect conversions need no matrix; see the base contract.
         case SassColorSpace::RGB:
         case SassColorSpace::SRGB:
         case SassColorSpace::SRGB_LINEAR:
@@ -818,6 +829,7 @@ namespace Sass {
         case SassColorSpace::XYZ_D65: return ColorSpaces::linearSrgbToXyzD65;
         case SassColorSpace::XYZ_D50: return ColorSpaces::linearSrgbToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::linearSrgbToLms;
+        // Identity, direct and indirect conversions need no matrix; see the base contract.
         case SassColorSpace::RGB:
         case SassColorSpace::SRGB:
         case SassColorSpace::SRGB_LINEAR:
@@ -896,6 +908,7 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::xyzD50ToLinearRec2020;
         case SassColorSpace::XYZ_D65: return ColorSpaces::xyzD50ToXyzD65;
         case SassColorSpace::LMS: return ColorSpaces::xyzD50ToLms;
+        // Identity and indirect destinations need no direct matrix; see the base contract.
         case SassColorSpace::XYZ_D50:
         case SassColorSpace::HSL:
         case SassColorSpace::HWB:
@@ -971,6 +984,7 @@ namespace Sass {
         case SassColorSpace::REC2020: return ColorSpaces::xyzD65ToLinearRec2020;
         case SassColorSpace::XYZ_D50: return ColorSpaces::xyzD65ToXyzD50;
         case SassColorSpace::LMS: return ColorSpaces::xyzD65ToLms;
+        // Identity and indirect destinations need no direct matrix; see the base contract.
         case SassColorSpace::XYZ_D65:
         case SassColorSpace::HSL:
         case SassColorSpace::HWB:

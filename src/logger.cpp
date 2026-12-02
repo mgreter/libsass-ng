@@ -101,6 +101,7 @@ namespace Sass {
       case WARN_MISPLACED_REST: return "misplaced-rest";
       case DEPR_COLOR_FUNCTIONS: return "color-functions";
       case DEPR_GLOBAL_BUILTIN: return "global-builtin";
+      // These warning types have no deprecation ID to include in the header.
       case WARN_CAPI_FN:
       case WARN_COLOR_ITPL:
       case WARN_DOUBLE_DASH_MIXIN:

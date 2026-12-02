@@ -53,6 +53,7 @@ namespace Sass {
     case SASS_COMMA: return ", ";
     case SASS_SPACE: return " ";
     case SASS_DIV: return " / ";
+    // An undetermined separator has no operator to print.
     case SASS_UNDEF:
     default: return "";
     }

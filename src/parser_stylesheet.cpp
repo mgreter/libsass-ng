@@ -3830,6 +3830,7 @@ namespace Sass {
     case IfCondition::SASS: return false;
     case IfCondition::FUNCTION:
     case IfCondition::RAW: return true;
+    // Composite conditions are plain CSS only when all their children are.
     case IfCondition::NEGATION:
     case IfCondition::OPERATION:
     case IfCondition::PARENTHESIZED:

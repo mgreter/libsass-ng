@@ -456,6 +456,7 @@ void json_delete(JsonNode *node)
         }
         break;
       }
+      // Scalar nodes own no child nodes or separately allocated string.
       case JSON_NULL:
       case JSON_BOOL:
       case JSON_NUMBER:

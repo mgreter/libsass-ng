@@ -447,6 +447,7 @@ namespace Sass {
     case PLUS: strm << Character::$plus; break;
     case MINUS: strm << Character::$minus; break;
     case SLASH: strm << Character::$slash; break;
+    // NOT has no single-character prefix here; its spacing is handled below.
     case NOT:
     default: break;
     }

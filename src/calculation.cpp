@@ -895,6 +895,7 @@ namespace Sass {
       case CFN::ROUND: return calc_round(logger, pstate, args);
       case CFN::CALC: return calc_calc(logger, pstate, args);
       case CFN::SIZE: return calc_size(logger, pstate, args);
+      // OTHER denotes an unrecognized name, not a calculation to dispatch.
       case CFN::OTHER:
       default: throw Exception::RuntimeException(logger, "Bad calc CFN");
       }

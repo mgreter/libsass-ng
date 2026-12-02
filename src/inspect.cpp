@@ -1093,6 +1093,7 @@ namespace Sass {
       case SASS_DIV:
         return list->separator() == SASS_COMMA ||
           list->separator() == SASS_DIV;
+      // Space and undetermined separators parenthesize any separated sublist.
       case SASS_SPACE:
       case SASS_UNDEF:
       default:
@@ -1110,6 +1111,7 @@ namespace Sass {
       return compressed ? "," : ", ";
     case SASS_DIV:
       return compressed ? "/" : " / ";
+    // An undetermined separator has nothing to serialize.
     case SASS_UNDEF:
     default:
       return "";
@@ -1770,6 +1772,7 @@ namespace Sass {
       case SUB: return 1;
       case MUL: return 2;
       case DIV: return 2;
+      // Other operators do not have a CSS calculation precedence here.
       case AND:
       case ASSIGN:
       case EQ:
@@ -1860,6 +1863,7 @@ namespace Sass {
         case SUB: append_string("-"); break;
         case MUL: append_string("*"); break;
         case DIV: append_string("/"); break;
+        // Only the four arithmetic operators above are serialized in calc().
         case AND:
         case ASSIGN:
         case EQ:

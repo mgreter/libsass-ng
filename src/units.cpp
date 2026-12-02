@@ -92,6 +92,7 @@ namespace Sass {
       case UnitClass::ANGLE:       return UnitType::DEG;
       case UnitClass::FREQUENCY:   return UnitType::HERTZ;
       case UnitClass::RESOLUTION:  return UnitType::DPI;
+      // Incommensurable units have no shared standard unit.
       case UnitClass::INCOMMENSURABLE:
       default:                     return UnitType::UNKNOWN;
     }
@@ -158,7 +159,7 @@ namespace Sass {
       case UnitType::DPI:     return "dpi";
       case UnitType::DPCM:    return "dpcm";
       case UnitType::DPPX:    return "dppx";
-      // for unknown units
+      // Unknown units have no canonical spelling in this table.
       case UnitType::UNKNOWN:
       default:                return "";
     }
