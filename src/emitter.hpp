@@ -47,22 +47,22 @@ namespace Sass {
       size_t indentation;
       size_t scheduled_space;
       size_t scheduled_linefeed;
+      const AstNode* scheduled_mapping;
+
+    public:
+      // source column of the custom property name (re-indentation)
+      size_t custom_property_column;
+      // nested lists need parentheses
+      sass::vector<SassSeparator> separators;
       bool parentheses_opened;
       bool force_next_mapping;
       bool scheduled_delimiter;
-      const AstNode* scheduled_mapping;
       // Close the next scope on the same line (e.g. `a { /* c */ }`)
       bool close_on_same_line;
-
-    public:
       // output strings different in custom css properties
       bool in_custom_property;
-      // source column of the custom property name (re-indentation)
-      size_t custom_property_column;
       // nested list must not have parentheses
       bool in_declaration;
-      // nested lists need parentheses
-      sass::vector<SassSeparator> separators;
       bool in_space_array;
       bool in_comma_array;
 

@@ -56,12 +56,12 @@ namespace Sass {
     // True once the module is compiled and ready
     bool isCompiled = false;
 
-    // The compiled AST-Tree
-    CssRootObj compiled;
-
     // Whether this module *or* any modules
     // in [upstream] contain `@extend` rules.
     bool transitivelyContainsExtensions = false;
+
+    // The compiled AST-Tree
+    CssRootObj compiled;
 
     void determineTransitivelyContainsExtensions();
 

@@ -18,15 +18,15 @@ namespace Sass {
     indentation(0),
     scheduled_space(0),
     scheduled_linefeed(0),
+    scheduled_mapping(nullptr),
+    custom_property_column(0),
+    separators(),
     parentheses_opened(false),
     force_next_mapping(false),
     scheduled_delimiter(false),
-    scheduled_mapping(nullptr),
     close_on_same_line(false),
     in_custom_property(false),
-    custom_property_column(0),
     in_declaration(true),
-    separators(),
     in_space_array(false),
     in_comma_array(false)
   { }
