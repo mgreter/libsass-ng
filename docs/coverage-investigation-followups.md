@@ -653,6 +653,16 @@ The descriptions below retain the original inventory for provenance:
     Apply the behavior consistently to cmd and POSIX runners without changing
     exit status or make-controlled parallelism. The option name and output
     format remain to be designed; this note does not implement the change.
+15. **Deferred VFS path binding (user-requested design follow-up).** Relative
+    registration and HRX mount paths currently resolve against the VFS base,
+    which defaults to CWD at VFS creation. Consider an opt-in mode that retains
+    relative paths until first compiler attachment, then binds the VFS to that
+    compiler's CWD. Decide collision handling, standalone lookup before binding,
+    sharing across compilers, and whether later attachment may ever rebase it.
+    Absolute paths should remain unchanged. Disk-backed HRX source paths may
+    require deferred mounting, whereas already parsed archives do not. Keep
+    current behavior unchanged until the user finishes considering the design;
+    this is a TODO, not approval to implement the suggested mode.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
