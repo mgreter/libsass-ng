@@ -383,9 +383,8 @@ test_probe: $(SASSC_BIN) $(SASS_SPEC_PATH)
 	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
 	--probe-todo $(SASS_SPEC_SPEC_DIR)
 
-clean-objects: | lib
-	-$(RM) lib/*.a lib/*.so lib/*.dll lib/*.dylib lib/*.la
-	-$(RMDIR) lib
+clean-objects:
+	$(RM) lib/*.a lib/*.so lib/*.dll lib/*.dylib lib/*.la
 clean: clean-objects
 	$(RM) $(CLEANUPS)
 

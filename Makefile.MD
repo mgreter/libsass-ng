@@ -122,8 +122,10 @@ make clean-all SASS_SASSC_PATH=../plugins/sassc
 ```
 
 `clean` removes libraries, objects, dependency files, precompiled headers, and
-the build-configuration fingerprint. `clean-all` also cleans SassC without
-re-entering LibSass cleanup recursively.
+the build-configuration fingerprint. It leaves the `lib` directory in place,
+preserving other files stored there; it does not create that directory if absent.
+Failures to remove build outputs are reported rather than ignored.
+`clean-all` also cleans SassC without re-entering LibSass cleanup recursively.
 
 ## Additional test Makefile
 
