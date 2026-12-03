@@ -304,6 +304,14 @@ bool yaml_string(const std::string& token, std::string& value)
       token == "null" || token == "Null" || token == "NULL" || token == "~" ||
       token == "true" || token == "True" || token == "TRUE" ||
       token == "false" || token == "False" || token == "FALSE") return false;
+  for (size_t i = 0; i < token.size(); ++i)
+    if (token[i] == ':' && (i + 1 == token.size() || token[i + 1] == ' ' || token[i + 1] == '\t')) return false;
+  size_t numeric = token[0] == '+' || token[0] == '-' ? 1 : 0;
+  if (numeric < token.size() && ((token[numeric] >= '0' && token[numeric] <= '9') ||
+      (token[numeric] == '.' && numeric + 1 < token.size() &&
+       ((token[numeric + 1] >= '0' && token[numeric + 1] <= '9') ||
+        token[numeric + 1] == 'i' || token[numeric + 1] == 'I' ||
+        token[numeric + 1] == 'n' || token[numeric + 1] == 'N')))) return false;
   value = token;
   return true;
 }

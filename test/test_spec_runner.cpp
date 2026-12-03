@@ -72,6 +72,10 @@ static void metadata_yaml_values()
   assert(!options(":todo: [dart-sass, [libsass]]\n", empty, error));
   assert(!options(":todo: [\"lib\\qass\"]\n", empty, error));
   assert(!options(":todo: [dart-sass,,libsass]\n", empty, error));
+  assert(!options(":todo: [dart-sass: libsass]\n", empty, error));
+  assert(!options(":todo: [123]\n", empty, error));
+  assert(options(":todo: ['123libsass']\n", empty, error));
+  assert(empty.todo);
 }
 
 static std::string test_executable;
@@ -352,6 +356,35 @@ static void cli_missing_expectations()
   assert(hrx_fs::cleanup(created));
 }
 
+static void cli_metadata_values()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-metadata-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  cli_file(created, root + "/options.yml", ":ignore_for: [dart-sass] # libsass\n:precision: 5 # comment\n");
+  const char* archive =
+    "<===> options.yml\n:todo:\n  - LibSass # libsass\n:output_style: 'compressed' # comment\n"
+    "<===> ordinary/input.scss\na {b: c}\n<===> ordinary/output.css\na{b:c}\n"
+    "<===> flagged/options.yml\n:todo: [\"lib\\u0073ass\"]\n"
+    "<===> flagged/input.scss\na {b: c}\n<===> flagged/output.css\nwrong\n"
+    "<===> mapping/options.yml\n:todo: [dart-sass: libsass]\n"
+    "<===> mapping/input.scss\na {b: c}\n<===> mapping/output.css\nwrong\n";
+  cli_file(created, root + "/metadata.hrx", archive);
+  const std::string common = "--root=runner-metadata-fixture --verbose ";
+  std::string out;
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
+    assert(cli_run(common + j, out) != 0);
+    assert(out.find("PASS metadata.hrx:ordinary") != std::string::npos);
+    assert(out.find("TODO metadata.hrx:flagged") != std::string::npos);
+    assert(out.find("UNSUPPORTED metadata.hrx:mapping") != std::string::npos);
+    assert(cli_run(common + j + "--probe-todo --filter=flagged", out) == 0);
+    assert(out.find("TODO metadata.hrx:flagged") != std::string::npos);
+  }
+  assert(hrx_fs::cleanup(created));
+}
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
@@ -369,5 +402,6 @@ int main(int argc, char** argv)
   TEST_RUN(cli_todo_modes());
   TEST_RUN(cli_conflicting_expectations());
   TEST_RUN(cli_missing_expectations());
+  TEST_RUN(cli_metadata_values());
   return TEST_END();
 }
