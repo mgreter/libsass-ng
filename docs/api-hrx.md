@@ -19,6 +19,23 @@ Serialization chooses a collision-free
 boundary and preserves file bytes, but does not preserve comments. Release the
 serialized buffer with `sass_free_memory`.
 
+### Content ownership
+
+| API | Input ownership | Required lifetime |
+| --- | --- | --- |
+| `sass_hrx_parse`, `sass_hrx_add`, `*_copy` | Caller retains input; archive owns its copied data. | Until the call returns. |
+| `sass_hrx_parse_borrow`, `sass_hrx_add_borrow` | Caller retains input; it is never mutated or freed. | Until the call returns; parsing and adding are eager and may copy. |
+| `sass_hrx_parse_take`, `sass_hrx_add_take` | Transfer occurs only on success. | Non-NULL input is released before successful return; on failure caller retains it. |
+
+A `SassBuffer` supplies bytes, length, optional release callback and cookie. A
+NULL callback uses `sass_free_memory`; otherwise the callback is called once with
+its cookie and original bytes and length. Callback and cookie must remain valid
+until release; callbacks must not throw. NULL data is allowed only with zero
+length; directory entries additionally require NULL data. All content APIs
+accept non-terminated buffers and embedded NUL, subject to HRX UTF-8 validation.
+Paths are copied, not transferred. Archive accessors still return NUL-terminated
+owned copies, valid until the next successful append or deletion.
+
 The API does not extract files or apply host-specific filesystem safety rules;
 consumers that write entries must also defend against symlinks, existing files
 and platform path aliases.

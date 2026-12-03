@@ -33,6 +33,22 @@ enum SassHrxStatus {
  */
 ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset);
+/* Explicit content ownership alternatives. All parse eagerly and retain no
+ * input pointer: copy and borrow retain caller ownership and require bytes to
+ * remain valid only until the call returns. take transfers only on SASS_HRX_OK,
+ * and releases non-NULL bytes before returning success; on failure the caller
+ * retains them. The callback and cookie follow SassBuffer's contract. These
+ * operations may copy internally and accept embedded NUL and non-terminated
+ * input just like sass_hrx_parse. */
+/* Parse caller-owned bytes. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
+  struct SassHrx** archive, size_t* error_offset);
+/* Parse borrowed bytes without modifying them. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse_borrow(const char* data, size_t length,
+  struct SassHrx** archive, size_t* error_offset);
+/* Parse and release transferred bytes on success. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse_take(struct SassBuffer buffer,
+  struct SassHrx** archive, size_t* error_offset);
 /* Release the owned object. */
 ADDAPI void ADDCALL sass_hrx_delete(struct SassHrx* archive);
 /* Return a static description of the status. */
@@ -58,6 +74,21 @@ ADDAPI size_t ADDCALL sass_hrx_get_warning_offset(const struct SassHrx* archive,
  */
 ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive,
   const char* path, bool directory, const char* content, size_t length);
+
+/* Explicit entry content ownership alternatives. Content is eagerly copied;
+ * copy and borrow require the input only until the call returns. take releases
+ * non-NULL bytes on SASS_HRX_OK before returning; failure retains caller
+ * ownership. Directory input must be NULL and length zero. The path is copied
+ * and is not subject to content ownership. */
+/* Append copied caller-owned content. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add_copy(struct SassHrx* archive,
+  const char* path, bool directory, const char* content, size_t length);
+/* Append borrowed content without modifying it. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add_borrow(struct SassHrx* archive,
+  const char* path, bool directory, const char* content, size_t length);
+/* Append and release transferred content on success. */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add_take(struct SassHrx* archive,
+  const char* path, bool directory, struct SassBuffer content);
 
 /* Serialize entries, choosing a boundary that cannot conflict with contents.
  * Comments are not retained. The allocated buffer is NUL-terminated but may

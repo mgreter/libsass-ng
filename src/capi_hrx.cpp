@@ -243,6 +243,52 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   }
 }
 
+/* Explicit ownership variants consume input eagerly, as the legacy APIs do. */
+/* Parse copy input. */
+enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
+  struct SassHrx** archive, size_t* error_offset)
+{ return sass_hrx_parse(data, length, archive, error_offset); }
+
+/* Parse borrow input. */
+enum SassHrxStatus ADDCALL sass_hrx_parse_borrow(const char* data, size_t length,
+  struct SassHrx** archive, size_t* error_offset)
+{ return sass_hrx_parse(data, length, archive, error_offset); }
+
+static void release_content(struct SassBuffer buffer)
+{
+  if (!buffer.bytes) return;
+  if (buffer.release) buffer.release(buffer.release_cookie, buffer.bytes, buffer.length);
+  else sass_free_memory(buffer.bytes);
+}
+
+/* Parse take input. */
+enum SassHrxStatus ADDCALL sass_hrx_parse_take(struct SassBuffer buffer,
+  struct SassHrx** archive, size_t* error_offset)
+{
+  enum SassHrxStatus status = sass_hrx_parse(buffer.bytes, buffer.length, archive, error_offset);
+  if (status == SASS_HRX_OK) release_content(buffer);
+  return status;
+}
+
+/* Add copy input. */
+enum SassHrxStatus ADDCALL sass_hrx_add_copy(struct SassHrx* archive,
+  const char* path, bool directory, const char* content, size_t length)
+{ return sass_hrx_add(archive, path, directory, content, length); }
+
+/* Add borrow input. */
+enum SassHrxStatus ADDCALL sass_hrx_add_borrow(struct SassHrx* archive,
+  const char* path, bool directory, const char* content, size_t length)
+{ return sass_hrx_add(archive, path, directory, content, length); }
+
+/* Add take input. */
+enum SassHrxStatus ADDCALL sass_hrx_add_take(struct SassHrx* archive,
+  const char* path, bool directory, struct SassBuffer content)
+{
+  enum SassHrxStatus status = sass_hrx_add(archive, path, directory, content.bytes, content.length);
+  if (status == SASS_HRX_OK) release_content(content);
+  return status;
+}
+
 /* Release the owned object. */
 void ADDCALL sass_hrx_delete(struct SassHrx* archive) { delete archive; }
 /* Return the number of duplicate-path warnings. */

@@ -83,6 +83,17 @@
 extern "C" {
 #endif
 
+  // Owned bytes for content-taking APIs. NULL release selects sass_free_memory.
+  // A non-NULL release and its cookie must remain valid until invoked; callbacks
+  // must not throw exceptions. Each API specifies when ownership transfers.
+  typedef void (ADDCALL *SassBufferRelease)(void* cookie, char* bytes, size_t length);
+  struct SassBuffer {
+    char* bytes;
+    size_t length;
+    SassBufferRelease release;
+    void* release_cookie;
+  };
+
   // Change the virtual current working directory
   // ADDAPI void ADDCALL sass_chdir(const char* path);
 

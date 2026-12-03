@@ -138,6 +138,67 @@ static void serialization_roundtrip(void)
   sass_hrx_delete(archive);
 }
 
+struct release_record { int calls; char* bytes; size_t length; };
+static void ADDCALL record_release(void* cookie, char* bytes, size_t length)
+{
+  struct release_record* record = (struct release_record*)cookie;
+  ++record->calls;
+  record->bytes = bytes;
+  record->length = length;
+}
+
+static void explicit_content_ownership(void)
+{
+  char input[] = { '<', '=', '>', ' ', 'x', '\n', 'a', 0, 'b' };
+  char value[] = { 'c', 0, 'd' };
+  char invalid[] = { '!' };
+  struct SassHrx* archive = NULL;
+  struct release_record record = { 0, NULL, 0 };
+  struct SassBuffer owned = { input, sizeof(input), record_release, &record };
+  size_t n;
+  const char* content;
+  char* heap;
+
+  assert(sass_hrx_parse_copy(input, sizeof(input), &archive, NULL) == SASS_HRX_OK);
+  input[6] = 'z';
+  content = sass_hrx_get_content(archive, 0, &n);
+  assert(n == 3 && memcmp(content, "a\0b", n) == 0);
+  sass_hrx_delete(archive);
+  assert(sass_hrx_parse_borrow(input, sizeof(input), &archive, NULL) == SASS_HRX_OK);
+  input[6] = 'q';
+  content = sass_hrx_get_content(archive, 0, &n);
+  assert(n == 3 && memcmp(content, "z\0b", n) == 0);
+  sass_hrx_delete(archive);
+  owned.bytes = invalid; owned.length = sizeof(invalid);
+  assert(sass_hrx_parse_take(owned, &archive, NULL) == SASS_HRX_INVALID_ARCHIVE);
+  assert(record.calls == 0 && invalid[0] == '!');
+  owned.bytes = input; owned.length = sizeof(input);
+  assert(sass_hrx_parse_take(owned, &archive, NULL) == SASS_HRX_OK);
+  assert(record.calls == 1 && record.bytes == input && record.length == sizeof(input));
+  assert(sass_hrx_add_copy(archive, "copy", false, value, sizeof(value)) == SASS_HRX_OK);
+  value[0] = 'e';
+  content = sass_hrx_get_content(archive, 1, &n);
+  assert(n == 3 && memcmp(content, "c\0d", n) == 0);
+  assert(sass_hrx_add_borrow(archive, "borrow", false, value, sizeof(value)) == SASS_HRX_OK);
+  value[0] = 'f';
+  content = sass_hrx_get_content(archive, 2, &n);
+  assert(n == 3 && memcmp(content, "e\0d", n) == 0);
+  owned.bytes = value; owned.length = sizeof(value);
+  assert(sass_hrx_add_take(archive, "copy", false, owned) == SASS_HRX_INVALID_ARCHIVE);
+  assert(record.calls == 1 && value[0] == 'f');
+  assert(sass_hrx_add_take(archive, "take", false, owned) == SASS_HRX_OK);
+  assert(record.calls == 2 && record.bytes == value && record.length == sizeof(value));
+  heap = (char*)sass_alloc_memory(1);
+  assert(heap != NULL);
+  *heap = 'h';
+  owned.bytes = heap; owned.length = 1; owned.release = NULL; owned.release_cookie = NULL;
+  assert(sass_hrx_add_take(archive, "default", false, owned) == SASS_HRX_OK);
+  content = sass_hrx_get_content(archive, 4, &n);
+  assert(n == 1 && content[0] == 'h');
+  sass_hrx_delete(archive);
+  assert(record.calls == 2);
+}
+
 int main(void)
 {
   TEST_BEGIN();
@@ -147,5 +208,6 @@ int main(void)
   TEST_RUN(invalid_archives());
   TEST_RUN(duplicate_warnings());
   TEST_RUN(serialization_roundtrip());
+  TEST_RUN(explicit_content_ownership());
   return TEST_END();
 }

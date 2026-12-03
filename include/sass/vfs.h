@@ -16,7 +16,7 @@ enum SassVfsStatus {
 enum SassVfsDuplicatePolicy { SASS_VFS_DUPLICATE_STRICT = 0, SASS_VFS_DUPLICATE_WARN, SASS_VFS_DUPLICATE_ALLOW };
 /* Release a buffer transferred to the VFS. The cookie must remain valid until
  * release; NULL selects sass_free_memory. */
-typedef void (ADDCALL *SassVfsBufferRelease)(void* cookie, char* bytes, size_t length);
+typedef SassBufferRelease SassVfsBufferRelease;
 struct SassVfsBuffer {
   char* bytes;
   size_t length;
