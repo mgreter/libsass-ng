@@ -318,8 +318,8 @@ enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* pa
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }
-/* Register a copy of caller-owned data. */
-enum SassVfsStatus ADDCALL sass_vfs_register_copy(struct SassVfs* vfs, const char* path,
+/* Register a file copy; without a loader its backing is never evicted. */
+enum SassVfsStatus ADDCALL sass_vfs_file_copy(struct SassVfs* vfs, const char* path,
   const void* bytes, size_t length, void* loader_cookie, SassVfsLoader loader) {
   if (!vfs || !path || !*path || (!bytes && length)) return SASS_VFS_INVALID_ARGUMENT;
   char* copy = static_cast<char*>(sass_alloc_memory(length ? length : 1));
@@ -332,8 +332,8 @@ enum SassVfsStatus ADDCALL sass_vfs_register_copy(struct SassVfs* vfs, const cha
   if (status != SASS_VFS_OK) sass_free_memory(copy);
   return status;
 }
-/* Register data whose ownership transfers only on success. */
-enum SassVfsStatus ADDCALL sass_vfs_register_take(struct SassVfs* vfs, const char* path,
+/* Take file data only on success; without a loader it is never evicted. */
+enum SassVfsStatus ADDCALL sass_vfs_file_take(struct SassVfs* vfs, const char* path,
   struct SassVfsBuffer buffer, void* loader_cookie, SassVfsLoader loader) {
   if (!vfs || !path || !*path || (!buffer.bytes && buffer.length)) return SASS_VFS_INVALID_ARGUMENT;
   char* bytes = buffer.bytes;

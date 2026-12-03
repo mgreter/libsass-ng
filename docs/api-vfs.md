@@ -43,14 +43,14 @@ its releaser. Bytes need not be NUL-terminated and may contain NUL; a NULL
 pointer is allowed for zero-length data, while nonzero length with NULL is
 invalid.
 
-`sass_vfs_register_copy(vfs, path, bytes, length, loader_cookie, loader)` copies
+`sass_vfs_file_copy(vfs, path, bytes, length, loader_cookie, loader)` copies
 exactly `length` bytes and leaves the caller's source untouched. With a loader,
 the copied bytes may be evicted and reloaded; without one, the initial copy stays
-resident and cannot be evicted or discarded. Such a permanent entry counts
-against both limits. If its size cannot fit, registration returns
-`SASS_VFS_LIMIT` without changing the cache.
+resident and cannot be evicted or discarded, even when limits are reached.
+Such a permanent entry counts against both limits. Operations that would need
+to evict it return `SASS_VFS_LIMIT` without changing the cache.
 
-`sass_vfs_register_take(vfs, path, buffer, loader_cookie, loader)` has the same
+`sass_vfs_file_take(vfs, path, buffer, loader_cookie, loader)` has the same
 reload behavior but accepts an owned `SassVfsBuffer`. Ownership transfers only
 when registration returns `SASS_VFS_OK`; on any failure the caller retains the
 pointer and its release responsibility; keep its release cookie valid until

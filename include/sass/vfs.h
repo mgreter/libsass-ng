@@ -65,14 +65,15 @@ ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const c
 /* Register a copy of length bytes. The caller retains its source buffer. An
  * optional loader cookie is borrowed and loader-provided data uses the buffer
  * ownership contract above. Its release cookie must outlive the buffer.
- * Without a loader, this content is non-reclaimable. */
-ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register_copy(struct SassVfs* vfs, const char* path,
+ * Without a loader, this content cannot be evicted or discarded, even when
+ * limits are reached; operations requiring that space fail with SASS_VFS_LIMIT. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_copy(struct SassVfs* vfs, const char* path,
   const void* bytes, size_t length, void* loader_cookie, SassVfsLoader loader);
 /* Register owned content. Ownership transfers only on SASS_VFS_OK; on failure
  * the caller retains buffer.bytes and its release responsibility. The loader
  * cookie is borrowed; the release cookie must outlive the buffer. Without a
- * loader, this content is non-reclaimable. */
-ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register_take(struct SassVfs* vfs, const char* path,
+ * loader, this content has the same non-evictable lifetime as file_copy. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_take(struct SassVfs* vfs, const char* path,
   struct SassVfsBuffer buffer, void* loader_cookie, SassVfsLoader loader);
 /* Mount under virtual_path. With NULL loader, reload from source_path on disk,
  * independently of virtual_path; source_path is required then. On success the

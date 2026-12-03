@@ -388,7 +388,7 @@ static void preloaded_copy_take_and_permanent(void) {
   char source[]={'a','\0','b'}; struct SassVfs* v=vfs_with_limits(0,0);
   struct SassVfsView* view=NULL; ReleaseCounter original={0}, rejected={0}, replacement={0};
   struct SassVfsBuffer buffer, candidate;
-  assert(v && sass_vfs_register_copy(v,"/copy",source,sizeof(source),NULL,NULL)==SASS_VFS_OK);
+  assert(v && sass_vfs_file_copy(v,"/copy",source,sizeof(source),NULL,NULL)==SASS_VFS_OK);
   source[0]='z';
   assert(sass_vfs_acquire(v,"/copy",&view)==SASS_VFS_OK);
   assert(sass_vfs_get_view_length(view)==3 && memcmp(sass_vfs_get_view_data(view),"a\0b",3)==0);
@@ -398,14 +398,14 @@ static void preloaded_copy_take_and_permanent(void) {
   assert(sass_vfs_get_loaded_bytes(v)==3 && sass_vfs_get_loaded_files(v)==1);
   assert(sass_vfs_set_duplicate_policy(v,SASS_VFS_DUPLICATE_ALLOW)==SASS_VFS_OK);
   buffer=owned_buffer("xy",2,&original);
-  assert(sass_vfs_register_take(v,"/take",buffer,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_file_take(v,"/take",buffer,NULL,NULL)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/take",&view)==SASS_VFS_OK);
   candidate=owned_buffer("n",1,&rejected);
-  assert(sass_vfs_register_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_PINNED && rejected.releases==0);
+  assert(sass_vfs_file_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_PINNED && rejected.releases==0);
   tracked_release(&rejected,candidate.bytes,candidate.length);
   sass_vfs_release(view);
   candidate=owned_buffer("n",1,&replacement);
-  assert(sass_vfs_register_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_OK && original.releases==1);
+  assert(sass_vfs_file_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_OK && original.releases==1);
   assert(sass_vfs_acquire(v,"/take",&view)==SASS_VFS_OK && sass_vfs_get_view_data(view)[0]=='n');
   sass_vfs_release(view); sass_vfs_delete(v);
   assert(original.releases==1 && replacement.releases==1);
@@ -413,12 +413,12 @@ static void preloaded_copy_take_and_permanent(void) {
 static void failed_take_retains_ownership(void) {
   struct SassVfs* v=vfs_with_limits(1,1); ReleaseCounter duplicate={0}, limited={0};
   struct SassVfsBuffer buffer; bool exists=true;
-  assert(v && sass_vfs_register_copy(v,"/same","x",1,NULL,NULL)==SASS_VFS_OK);
+  assert(v && sass_vfs_file_copy(v,"/same","x",1,NULL,NULL)==SASS_VFS_OK);
   buffer=owned_buffer("y",1,&duplicate);
-  assert(sass_vfs_register_take(v,"/same",buffer,NULL,NULL)==SASS_VFS_EXISTS && duplicate.releases==0);
+  assert(sass_vfs_file_take(v,"/same",buffer,NULL,NULL)==SASS_VFS_EXISTS && duplicate.releases==0);
   tracked_release(&duplicate,buffer.bytes,buffer.length); assert(duplicate.releases==1);
   buffer=owned_buffer("zz",2,&limited);
-  assert(sass_vfs_register_take(v,"/too-large",buffer,NULL,NULL)==SASS_VFS_LIMIT && limited.releases==0);
+  assert(sass_vfs_file_take(v,"/too-large",buffer,NULL,NULL)==SASS_VFS_LIMIT && limited.releases==0);
   tracked_release(&limited,buffer.bytes,buffer.length); assert(limited.releases==1);
   assert(sass_vfs_exists(v,"/too-large",&exists)==SASS_VFS_OK && !exists);
   assert(sass_vfs_get_loaded_bytes(v)==1 && sass_vfs_get_loaded_files(v)==1);
@@ -443,14 +443,14 @@ static void custom_loader_release_and_eviction(void) {
 static void permanent_capacity_is_atomic(void) {
   struct SassVfs* v=vfs_with_limits(0,0); CustomSource reload={"zz",2,0,0,SASS_VFS_OK};
   struct SassVfsView* view=NULL; bool exists=true;
-  assert(v && sass_vfs_register_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
+  assert(v && sass_vfs_file_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/reload",&reload,load_custom)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK); sass_vfs_release(view);
   assert(sass_vfs_set_byte_limit(v,1)==SASS_VFS_LIMIT && sass_vfs_get_byte_limit(v)==0);
   assert(sass_vfs_get_loaded_bytes(v)==4 && sass_vfs_get_loaded_files(v)==2 && reload.releases==0);
   assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK && reload.loads==1); sass_vfs_release(view);
   assert(sass_vfs_set_byte_limit(v,3)==SASS_VFS_OK && sass_vfs_get_loaded_bytes(v)==2 && reload.releases==1);
-  assert(sass_vfs_register_copy(v,"/too-large","abc",3,NULL,NULL)==SASS_VFS_LIMIT);
+  assert(sass_vfs_file_copy(v,"/too-large","abc",3,NULL,NULL)==SASS_VFS_LIMIT);
   assert(sass_vfs_exists(v,"/too-large",&exists)==SASS_VFS_OK && !exists);
   assert(sass_vfs_get_loaded_bytes(v)==2 && sass_vfs_get_loaded_files(v)==1);
   sass_vfs_delete(v); assert(reload.releases==1);
@@ -459,7 +459,7 @@ static void preloaded_take_reloads(void) {
   struct SassVfs* v=vfs_with_limits(2,1); ReleaseCounter initial={0};
   CustomSource reload={"xy",2,0,0,SASS_VFS_OK}; Source other={"o",1,0,0,SASS_VFS_OK};
   struct SassVfsBuffer buffer=owned_buffer("aa",2,&initial); struct SassVfsView* view=NULL;
-  assert(v && sass_vfs_register_take(v,"/preloaded",buffer,&reload,load_custom)==SASS_VFS_OK);
+  assert(v && sass_vfs_file_take(v,"/preloaded",buffer,&reload,load_custom)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/other",&other,load)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/preloaded",&view)==SASS_VFS_OK && reload.loads==0);
   assert(memcmp(sass_vfs_get_view_data(view),"aa",2)==0); sass_vfs_release(view);
@@ -470,8 +470,8 @@ static void preloaded_take_reloads(void) {
 }
 static void permanent_file_limit_is_atomic(void) {
   struct SassVfs* v=vfs_with_limits(0,1); bool exists=true;
-  assert(v && sass_vfs_register_copy(v,"/permanent-a","a",1,NULL,NULL)==SASS_VFS_OK);
-  assert(sass_vfs_register_copy(v,"/permanent-b","b",1,NULL,NULL)==SASS_VFS_LIMIT);
+  assert(v && sass_vfs_file_copy(v,"/permanent-a","a",1,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_file_copy(v,"/permanent-b","b",1,NULL,NULL)==SASS_VFS_LIMIT);
   assert(sass_vfs_exists(v,"/permanent-b",&exists)==SASS_VFS_OK && !exists);
   assert(sass_vfs_get_file_limit(v)==1 && sass_vfs_get_loaded_files(v)==1 && sass_vfs_get_loaded_bytes(v)==1);
   sass_vfs_delete(v);
@@ -480,10 +480,10 @@ static void failed_preload_does_not_evict(void) {
   struct SassVfs* v=vfs_with_limits(3,2); CustomSource reload={"r",1,0,0,SASS_VFS_OK};
   ReleaseCounter rejected={0}; struct SassVfsBuffer buffer=owned_buffer("zz",2,&rejected);
   struct SassVfsView* view=NULL;
-  assert(v && sass_vfs_register_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
+  assert(v && sass_vfs_file_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/reload",&reload,load_custom)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK); sass_vfs_release(view);
-  assert(sass_vfs_register_take(v,"/new",buffer,NULL,NULL)==SASS_VFS_LIMIT && rejected.releases==0);
+  assert(sass_vfs_file_take(v,"/new",buffer,NULL,NULL)==SASS_VFS_LIMIT && rejected.releases==0);
   assert(sass_vfs_get_loaded_bytes(v)==3 && sass_vfs_get_loaded_files(v)==2 && reload.releases==0);
   assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK && reload.loads==1 && reload.releases==0);
   sass_vfs_release(view); tracked_release(&rejected,buffer.bytes,buffer.length);
