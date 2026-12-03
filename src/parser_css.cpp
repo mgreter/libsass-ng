@@ -32,7 +32,6 @@ namespace Sass {
     scanWhitespace();
     Offset beforeQuery(scanner.offset);
     auto modifiers(tryImportModifiers());
-    // auto queries(tryImportQueries());
     expectStatementSeparator("@import rule");
     SourceSpan span(scanner.relevantSpanFrom(beforeQuery));
     ImportRuleObj imp(SASS_MEMORY_NEW(ImportRule, span));

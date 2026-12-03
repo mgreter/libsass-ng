@@ -1018,27 +1018,6 @@ namespace Sass {
   }
   // EO readContentRule
 
-  // Try to parse either `to` or `through`, if successful
-  // we will return `true`. The boolean passed via [inclusive]
-  // will be set to `true` if we parsed `through`. We return
-  // `false` if neither of the tokens could be parsed.
-  bool StylesheetParser::tryForRuleOperator(bool& inclusive)
-  {
-    if (!lookingAtIdentifier()) return false;
-    if (scanIdentifier("to")) {
-      inclusive = false;
-      return true;
-    }
-    else if (scanIdentifier("through")) {
-      inclusive = true;
-      return true;
-    }
-    else {
-      return false;
-    }
-  }
-    
-
   // Consumes an `@each` rule.
   // [start] should point before the `@`. [child] is called to consume any
   // children that are specifically allowed in the caller's context.
@@ -1480,46 +1459,6 @@ namespace Sass {
       name, value);
   }
   // EO tryImportSupportsFunction
-
-  // Consumes a supports condition and/or a media query after an `@import`.
-  std::pair<SupportsConditionObj, InterpolationObj> StylesheetParser::tryImportQueries()
-  {
-    SupportsConditionObj supports;
-    if (scanIdentifier("supports")) {
-      scanner.expectChar($lparen);
-      Offset start(scanner.offset);
-      if (scanIdentifier("not")) {
-        scanWhitespace();
-        SupportsCondition* condition = readSupportsConditionInParens();
-        supports = SASS_MEMORY_NEW(SupportsNegation,
-          scanner.relevantSpanFrom(start), condition);
-      }
-      else if (scanner.peekChar() == $lparen) {
-        supports = readSupportsCondition();
-      }
-      else {
-        Expression* name = readExpression();
-        scanner.expectChar($colon);
-        scanWhitespace();
-        Expression* value = readExpression();
-        supports = SASS_MEMORY_NEW(SupportsDeclaration,
-          scanner.relevantSpanFrom(start), name, value);
-      }
-      scanner.expectChar($rparen);
-      scanWhitespace();
-    }
-
-    InterpolationObj media;
-    if (scanner.peekChar() == $lparen) {
-      media = readMediaQueryList();
-    }
-    else if (lookingAtInterpolatedIdentifier()) {
-      media = readMediaQueryList();
-    }
-    return std::make_pair(supports, media);
-  }
-  // EO tryImportQueries
-
 
   // Consumes a `@use` rule.
   // [start] should point before the `@`.
@@ -4925,67 +4864,6 @@ namespace Sass {
   }
   // readMediaQuery
 
-  // Consumes a media query feature.
-  Interpolation* StylesheetParser::readMediaFeature()
-  {
-    if (scanner.peekChar() == $hash) {
-      Expression* interpolation = readSingleInterpolation();
-      Interpolation* itpl = SASS_MEMORY_NEW(Interpolation,
-        interpolation->pstate());
-      itpl->append(interpolation);
-      return itpl;
-    }
-
-    Offset start(scanner.offset);
-    InterpolationBuffer buffer(scanner);
-    scanner.expectChar($lparen);
-    buffer.write($lparen);
-    scanWhitespace();
-
-    buffer.add(readExpressionUntilComparison());
-    if (scanner.scanChar($colon)) {
-      scanWhitespace();
-      buffer.write($colon);
-      buffer.write($space);
-      buffer.add(readExpression());
-    }
-    else {
-      uint8_t next = scanner.peekChar();
-      bool isAngle = next == $lt || next == $gt;
-      if (isAngle || next == $equal) {
-        buffer.write($space);
-        buffer.write(scanner.readChar());
-        if (isAngle && scanner.scanChar($equal)) {
-          buffer.write($equal);
-        }
-        buffer.write($space);
-
-        scanWhitespace();
-        buffer.add(readExpressionUntilComparison());
-
-        if (isAngle && scanner.scanChar(next)) {
-          buffer.write($space);
-          buffer.write(next);
-          if (scanner.scanChar($equal)) {
-            buffer.write($equal);
-          }
-          buffer.write($space);
-
-          scanWhitespace();
-          buffer.add(readExpressionUntilComparison());
-        }
-      }
-    }
-
-    scanner.expectChar($rparen);
-    scanWhitespace();
-    buffer.write($rparen);
-
-    return buffer.getInterpolation(scanner.relevantSpanFrom(start));
-
-  }
-  // readMediaFeature
-
   // Helper function for until condition
   bool StylesheetParser::lookingAtExpressionEnd()
   {
@@ -5135,30 +5013,6 @@ namespace Sass {
     //  scanner.relevantSpanFrom(start), name, value);
   }
   // EO readSupportsConditionInParens
-
-  // Tries to consume a negated supports condition. Returns `null` if it fails.
-  SupportsNegation* StylesheetParser::trySupportsNegation()
-  {
-    StringScannerState start = scanner.state();
-    if (!scanIdentifier("not") || scanner.isDone()) {
-      scanner.backtrack(start);
-      return nullptr;
-    }
-
-    uint8_t next = scanner.peekChar();
-    if (!isWhitespace(next) && next != $lparen) {
-      scanner.backtrack(start);
-      return nullptr;
-    }
-
-    scanWhitespace();
-
-    return SASS_MEMORY_NEW(SupportsNegation,
-      scanner.relevantSpanFrom(start.offset),
-      readSupportsConditionInParens());
-
-  }
-  // trySupportsNegation
 
   // Parses and returns the right-hand side of
   // a declaration in a supports query.

@@ -287,12 +287,6 @@ namespace Sass {
     // [start] should point before the `@`.
     Statement* readFunctionRule(Offset start, Interpolation* atRuleName);
 
-    // Try to parse either `to` or `through`, if successful
-    // we will return `true`. The boolean passed via [inclusive]
-    // will be set to `true` if we parsed `through`. We return
-    // `false` if neither of the tokens could be parsed.
-    bool tryForRuleOperator(bool& inclusive);
-
     // Consumes a `@for` rule.
     // [start] should point before the `@`. [child] is called to consume any
     // children that are specifically allowed in the caller's context.
@@ -313,9 +307,6 @@ namespace Sass {
 
     // Returns whether [url] indicates that an `@import` is a plain CSS import.
     bool isPlainImportUrl(const sass::string& url) const;
-
-    // Consumes a supports condition and/or a media query after an `@import`.
-    std::pair<SupportsConditionObj, InterpolationObj> tryImportQueries();
 
     // Consumes a sequence of modifiers (such as media or supports queries)
     // after an import argument. Returns `null` if there are no modifiers.
@@ -552,9 +543,6 @@ namespace Sass {
     // Consumes a single media query and appends it to [buffer].
     void readMediaQuery(InterpolationBuffer& buffer);
 
-    // Consumes a media query feature.
-    Interpolation* readMediaFeature();
-
     // Returns `false` until the scanner reaches a
     // top-level `<`, `>`, or a `=` that's not `==`.
     bool lookingAtExpressionEnd();
@@ -568,10 +556,6 @@ namespace Sass {
 
     // Consumes a parenthesized supports condition, or an interpolation.
     SupportsCondition* readSupportsConditionInParens();
-
-    // Tries to consume a negated supports condition.
-    // Returns `nullptr` if it fails.
-    SupportsNegation* trySupportsNegation();
 
     SupportsDeclaration* readSupportsDeclarationValue(Expression* name, Offset& start);
 
