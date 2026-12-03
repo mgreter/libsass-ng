@@ -95,33 +95,22 @@ namespace Sass {
               // Second case shouldn't make a copy, since
               // it is the last child on the parent
 
-              bool lastInGrandParent = false;
+              CssParentNode* lastInGrandParent = nullptr;
 
               if (parent()->size()) {
                 if (auto grand = parent()->last()->isaCssParentNode()) {
                   if (grand->equalsIgnoringChildren(this)) {
-                    lastInGrandParent = true;
+                    lastInGrandParent = grand;
                   }
                 }
               }
 
               // Retain and append copy of parent
 
-              auto copy = this;
-              if (!lastInGrandParent) {
+              auto copy = lastInGrandParent;
+              if (!copy) {
                 copy = SASS_MEMORY_RESECT(this);
                 parent()->addChildAt(copy, false);
-              }
-              else {
-                const auto& foo = parent()->last();
-                if (auto grand = foo->isaCssParentNode()) {
-                  // std::cerr << "Use last child\n";
-                  copy = grand;
-                }
-                else {
-                  copy = SASS_MEMORY_RESECT(this);
-                  parent()->addChildAt(copy, false);
-                }
               }
               copy->elements_.push_back(child);
               child->parent(copy);

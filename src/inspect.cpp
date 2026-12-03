@@ -1887,9 +1887,6 @@ namespace Sass {
     else if (auto val = dynamic_cast<Value*>(node)) {
       val->accept(this);
     }
-    else if (auto operation = dynamic_cast<CalcOperation*>(node)) {
-      operation->accept(this);
-    }
     else {
       append_string("[NOSUP]");
     }
@@ -1982,13 +1979,7 @@ namespace Sass {
   {
 
     if (std::isnan(value)) {
-      append_string("calc(");
-      if (value < 0) {
-        append_string("-NaN");
-      }
-      else {
-        append_string("NaN");
-      }
+      append_string("calc(NaN");
       if (unit != nullptr) {
         append_string(" * 1");
         append_string(unit);

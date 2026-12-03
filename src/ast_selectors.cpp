@@ -98,13 +98,6 @@ namespace Sass {
 
   SimpleSelector::SimpleSelector(
     const SourceSpan& pstate,
-    const sass::string& name) :
-    Selector(pstate),
-    name_(name)
-  {}
-
-  SimpleSelector::SimpleSelector(
-    const SourceSpan& pstate,
     sass::string&& name) :
     Selector(pstate),
     name_(std::move(name))

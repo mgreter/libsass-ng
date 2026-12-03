@@ -146,11 +146,6 @@ namespace Sass {
     // Value constructor
     SimpleSelector(
       const SourceSpan& pstate,
-      const sass::string& name);
-
-    // Value constructor
-    SimpleSelector(
-      const SourceSpan& pstate,
       sass::string&& name);
 
     // Copy constructor
