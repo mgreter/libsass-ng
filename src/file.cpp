@@ -538,7 +538,9 @@ namespace Sass {
       size_t directories = 0;
       for (size_t right = 0; right < stripped_base.size(); ++right) {
         if (stripped_base[right] == '/') {
-          if (stripped_base.substr(left, 2) != "..") {
+          const bool parent = right - left == 2 &&
+            stripped_base[left] == '.' && stripped_base[left + 1] == '.';
+          if (!parent) {
             ++directories;
           }
           else if (directories > 1) {

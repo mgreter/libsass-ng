@@ -76,6 +76,25 @@ static void check_source_and_scanner()
 #endif
   assert(File::abs2rel(root + "x/a.scss", root + "a/b/../out.css", root) == "../x/a.scss");
   assert(File::abs2rel(root + "x/a.scss", root + "a/../out.css", root) == "x/a.scss");
+  assert(File::abs2rel(root + "base/file", root + "base/..foo/", root) == "../file");
+  assert(File::abs2rel(root + "base/..foo/file", root + "base/..foo/", root) == "file");
+  assert(File::abs2rel(root + "base/sibling/file", root + "base/..foo/", root) == "../sibling/file");
+  assert(File::abs2rel(root + "base/file", root + "base/../", root) == "file");
+#ifdef _WIN32
+  assert(File::abs2rel("C:/file", "C:/base/..foo/", "C:/") == "../../file");
+  assert(File::abs2rel("D:/else/file", "C:/base/..foo/", "C:/") == "D:/else/file");
+  assert(File::abs2rel("C:/base/file", "C:/base\\..foo\\", "C:/") == "../file");
+#endif
+
+  Compiler compiler;
+  compiler.PWD = root;
+  compiler.mapopt.path = root + "base/file.map";
+  compiler.mapopt.origin = root + "base/..foo/";
+  compiler.srcmap = sass_copy_string("{}");
+  SourceMap sourceMap;
+  char* footer = compiler.renderSrcMapLink(sourceMap);
+  assert(footer && sass::string(footer) == "\n/*# sourceMappingURL=../file.map */");
+  sass_free_c_string(footer);
 }
 
 #ifdef _WIN32
