@@ -101,13 +101,6 @@ namespace Sass {
 
     Module(const sass::string& url, EnvRefs* idxs);
 
-    void addExtension(
-      const SelectorListObj& extender,
-      const SimpleSelectorObj& target,
-      const CssMediaRuleObj& mediaQueryContext,
-      const ExtendRuleObj& extend,
-      bool is_optional) const;
-
   };
 
   /////////////////////////////////////////////////////////////////////////

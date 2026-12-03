@@ -24,10 +24,6 @@ namespace Sass {
     : AstNode(pstate), Vectorized<Statement>(reserve), Module(pstate.getSource()->getAbsPath(), nullptr)
   {}
 
-  Stylesheet::Stylesheet(const SourceSpan& pstate, StatementVector&& vec)
-    : AstNode(pstate), Vectorized<Statement>(std::move(vec)), Module(pstate.getSource()->getAbsPath(), nullptr)
-  {}
-
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 

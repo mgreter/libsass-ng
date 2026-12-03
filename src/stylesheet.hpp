@@ -38,9 +38,6 @@ namespace Sass {
 
     Stylesheet(const SourceSpan& pstate, size_t reserve = 0);
 
-    Stylesheet(const SourceSpan& pstate, StatementVector&& vec);
-
-
   };
 
 }

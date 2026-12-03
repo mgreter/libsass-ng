@@ -30,16 +30,6 @@ namespace Sass {
   {
   }
 
-  void Module::addExtension(
-    const SelectorListObj& extender3,
-    const SimpleSelectorObj& target,
-    const CssMediaRuleObj& mediaQueryContext,
-    const ExtendRuleObj& extend,
-    bool is_optional) const
-  {
-    extender52->addExtension(extender3, target, mediaQueryContext->queries(), extend, is_optional);
-  }
-
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 

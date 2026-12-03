@@ -79,7 +79,6 @@ namespace Sass {
     bool isLoaded() const;
     const char* getImpPath() const;
     const char* getAbsPath() const;
-    const char* getFileName() const;
     // This is used by custom importer
     // Easiest way to communicate back
     const char* getErrorMsg() const;

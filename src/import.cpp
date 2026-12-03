@@ -58,11 +58,6 @@ namespace Sass {
     return source->getAbsPath();
   }
 
-  const char* Import::getFileName() const
-  {
-    return source->getFileName();
-  }
-
   const char* Import::getErrorMsg() const
   {
     return error;
