@@ -190,6 +190,82 @@ static void cli_subprocess_output()
   assert(hrx_fs::cleanup(created));
 }
 
+
+static void cli_todo_modes()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-todo-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* archive =
+    "<===> todo-fail/options.yml\n:todo: [libsass]\n"
+    "<===> todo-fail/input.scss\na {b: c}\n<===> todo-fail/output.css\nwrong\n"
+    "<===> todo-pass/options.yml\n:todo: [libsass]\n"
+    "<===> todo-pass/input.scss\na {b: c}\n<===> todo-pass/output.css\na {\n  b: c;\n}\n"
+    "<===> ignored/options.yml\n:ignore_for: [libsass]\n:todo: [libsass]\n"
+    "<===> ignored/input.scss\na {b: c}\n<===> ignored/output.css\nwrong\n"
+    "<===> warning-fail/options.yml\n:warning_todo: [libsass]\n"
+    "<===> warning-fail/input.scss\na {b: c}\n<===> warning-fail/output.css\na {\n  b: c;\n}\n<===> warning-fail/warning-libsass\nwrong\n"
+    "<===> warning-pass/options.yml\n:warning_todo: [libsass]\n"
+    "<===> warning-pass/input.scss\na {b: c}\n<===> warning-pass/output.css\na {\n  b: c;\n}\n"
+    "<===> warning-css/options.yml\n:warning_todo: [libsass]\n"
+    "<===> warning-css/input.scss\na {b: c}\n<===> warning-css/output.css\nwrong\n"
+    "<===> ordinary/input.scss\na {b: c}\n<===> ordinary/output.css\na {\n  b: c;\n}\n"
+    "<===> unsupported/options.yml\n:end_version: 3.2\n"
+    "<===> unsupported/input.scss\na {b: c}\n<===> unsupported/output.css\nwrong\n";
+  cli_file(created, root + "/modes.hrx", archive);
+  const std::string common = "--root=runner-todo-fixture --verbose ";
+  std::string out;
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
+    assert(cli_run(common + j, out) != 0);
+    assert(out.find("TODO modes.hrx:todo-fail") != std::string::npos);
+    assert(out.find("TODO modes.hrx:todo-pass") != std::string::npos);
+    assert(out.find("SKIP modes.hrx:ignored") != std::string::npos);
+    assert(out.find("cases=8 pass=3 fail=1 skip=1 unsupported=1 todo=2") != std::string::npos);
+    assert(cli_run(common + j + "--run-todo", out) != 0);
+    assert(out.find("cases=8 pass=3 fail=3 skip=1 unsupported=1 todo=0") != std::string::npos);
+    assert(cli_run(common + j + "--probe-todo", out) != 0);
+    assert(out.find("FAIL modes.hrx:todo-pass: unnecessary todo") != std::string::npos);
+    assert(out.find("FAIL modes.hrx:warning-pass: unnecessary todo") != std::string::npos);
+    assert(out.find("PASS modes.hrx:warning-css") != std::string::npos);
+    assert(out.find("cases=8 pass=3 fail=2 skip=1 unsupported=1 todo=1") != std::string::npos);
+  }
+  assert(cli_run(common + "--probe-todo --filter=todo-fail", out) == 0);
+  assert(out.find("todo=1") != std::string::npos);
+  assert(cli_run(common + "--probe-todo --filter=todo-pass", out) != 0);
+  assert(cli_run(common + "--run-todo --filter=todo-pass", out) == 0);
+  assert(cli_run(common + "--run-todo --filter=todo-fail", out) != 0);
+  assert(cli_run(common + "--run-todo --probe-todo", out) != 0 && out.find("conflict") != std::string::npos);
+  assert(cli_run(common + "--run-todo=invalid", out) != 0);
+  const char* extra =
+    "<===> options.yml\n:todo: [libsass]\n"
+    "<===> override/input.scss\na {b: c}\n"
+    "<===> override/output.css\nwrong\n"
+    "<===> override/output-libsass.css\na {\n  b: c;\n}\n"
+    "<===> both/options.yml\n:warning_todo: [libsass]\n"
+    "<===> both/input.scss\na {b: c}\n<===> both/output.css\nwrong\n"
+    "<===> version/options.yml\n:start_version: 3.5\n"
+    "<===> version/input.scss\na {b: c}\n<===> version/output.css\nwrong\n"
+    "<===> error/input.scss\n@error \"bad\";\n"
+    "<===> error/error\nwrong\n"
+    "<===> error/error-libsass\nError: \"bad\"\n  ,\n1 | @error \"bad\";\n  | ^^^^^^^^^^^^\n  '\n  input.scss 1:1  root stylesheet\n";
+  cli_file(created, root + "/extra.hrx", extra);
+  assert(cli_run(common + "--run-todo --filter=extra.hrx:override", out) == 0);
+  assert(out.find("PASS extra.hrx:override") != std::string::npos);
+  assert(cli_run(common + "--probe-todo --filter=extra.hrx:override", out) != 0);
+  assert(out.find("unnecessary todo") != std::string::npos);
+  assert(cli_run(common + "--probe-todo --filter=extra.hrx:both", out) == 0);
+  assert(out.find("TODO extra.hrx:both") != std::string::npos);
+  assert(cli_run(common + "--run-todo --filter=extra.hrx:error", out) == 0);
+  assert(out.find("PASS extra.hrx:error") != std::string::npos);
+  assert(cli_run(common + "--probe-todo --filter=extra.hrx:error", out) != 0);
+  assert(out.find("unnecessary todo") != std::string::npos);
+  assert(cli_run(common + "--probe-todo --filter=extra.hrx:version", out) == 0);
+  assert(out.find("SKIP extra.hrx:version") != std::string::npos);
+  assert(hrx_fs::cleanup(created));
+}
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
@@ -203,5 +279,6 @@ int main(int argc, char** argv)
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(end_version_is_unsupported());
   TEST_RUN(cli_subprocess_output());
+  TEST_RUN(cli_todo_modes());
   return TEST_END();
 }

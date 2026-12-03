@@ -44,11 +44,12 @@ struct Archive {
 struct Options {
   int precision;
   SassOutputStyle style;
-  bool skip, warning_todo;
-  Options() : precision(10), style(SASS_STYLE_EXPANDED), skip(false), warning_todo(false) {}
+  bool skip, todo, warning_todo;
+  Options() : precision(10), style(SASS_STYLE_EXPANDED), skip(false), todo(false), warning_todo(false) {}
 };
-struct Case { Archive* archive; std::string dir, input; Options options; std::string unsupported; };
-struct Result { std::string name, detail; enum Kind { PASS, FAIL, SKIP, UNSUPPORTED } kind; };
+enum TodoMode { DEFAULT_TODO, RUN_TODO, PROBE_TODO };
+struct Case { Archive* archive; std::string dir, input; Options options; std::string unsupported; TodoMode mode; Case() : mode(DEFAULT_TODO) {} };
+struct Result { std::string name, detail; enum Kind { PASS, FAIL, SKIP, UNSUPPORTED, TODO } kind; };
 
 bool read_file(const std::string& path, std::string& content)
 {
@@ -222,6 +223,7 @@ bool options(const std::string& text, Options& out, std::string& error)
       if (sequence.empty()) { error = "unexpected YAML sequence"; return false; }
       if (lower(line).find("libsass") != std::string::npos) {
         if (sequence == "warning_todo") out.warning_todo = true;
+        else if (sequence == "todo") out.todo = true;
         else out.skip = true;
       }
       continue;
@@ -235,7 +237,9 @@ bool options(const std::string& text, Options& out, std::string& error)
       if (value.empty()) sequence = key;
       else if (value[0] == '[' && value[value.size() - 1] == ']') {
         if (lower(value).find("libsass") != std::string::npos) {
-          if (key == "warning_todo") out.warning_todo = true; else out.skip = true;
+          if (key == "warning_todo") out.warning_todo = true;
+          else if (key == "todo") out.todo = true;
+          else out.skip = true;
         }
       } else { error = "unsupported YAML sequence: " + line; return false; }
     } else if (key == "precision") {
@@ -396,6 +400,7 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
   Result r; r.name = make_name(test.archive->path, test.dir);
   if (!test.unsupported.empty()) { r.kind = Result::UNSUPPORTED; r.detail = test.unsupported; return r; }
   if (test.options.skip) { r.kind = Result::SKIP; return r; }
+  if (test.options.todo && test.mode == DEFAULT_TODO) { r.kind = Result::TODO; return r; }
   const std::string work = spec_root + (test.archive->path.empty() ? "" : "/" +
     (test.archive->physical_dir.empty() ? test.archive->path.substr(0, test.archive->path.size() - 4) : test.archive->path));
   SassCompiler* compiler = sass_make_compiler();
@@ -447,9 +452,16 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
       r.kind = Result::FAIL; r.detail = "formatted error mismatch\nexpected:\n" + normalized_diagnostic(*expected_error, work, virtual_root) + "\nactual:\n" + normalized_diagnostic(complete_error, work, virtual_root);
     } else if (!failed && normalized_text(actual_output ? actual_output : "") != normalized_text(*output)) {
       r.kind = Result::FAIL; r.detail = "CSS mismatch\nexpected:\n" + normalized_text(*output) + "\nactual:\n" + normalized_text(actual_output ? actual_output : "");
-    } else if (!failed && !test.options.warning_todo && normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root) != normalized_diagnostic(warning ? *warning : "", work, virtual_root)) {
+    } else if (!failed && !(test.options.warning_todo && test.mode == DEFAULT_TODO) && normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root) != normalized_diagnostic(warning ? *warning : "", work, virtual_root)) {
       r.kind = Result::FAIL; r.detail = "warning mismatch\nexpected:\n" + normalized_diagnostic(warning ? *warning : "", work, virtual_root) + "\nactual:\n" + normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
     } else r.kind = Result::PASS;
+    // Upstream probes the whole comparison, including CSS and errors, for warning todos.
+    if (test.mode == PROBE_TODO && r.kind != Result::UNSUPPORTED &&
+        (test.options.todo || test.options.warning_todo)) {
+      if (r.kind == Result::PASS) { r.kind = Result::FAIL; r.detail = "unnecessary todo: test unexpectedly passed"; }
+      else if (test.options.todo) { r.kind = Result::TODO; r.detail.clear(); }
+      else { r.kind = Result::PASS; r.detail.clear(); }
+    }
     sass_delete_compiler(compiler);
   }
   return r;
@@ -471,17 +483,19 @@ bool write_case(FILE* f, const Case& c) {
   return write_string(f, c.archive->path) && write_number(f, c.archive->physical_dir.empty() ? 0u : 1u) &&
       write_string(f, c.dir) && write_string(f, c.input) && write_string(f, c.unsupported) &&
       std::fwrite(&c.options.precision, sizeof(c.options.precision), 1, f) == 1 && write_number(f, static_cast<unsigned int>(c.options.style)) &&
-      write_number(f, c.options.skip ? 1u : 0u) && write_number(f, c.options.warning_todo ? 1u : 0u);
+      write_number(f, c.options.skip ? 1u : 0u) && write_number(f, c.options.todo ? 1u : 0u) &&
+      write_number(f, c.options.warning_todo ? 1u : 0u) && write_number(f, static_cast<unsigned int>(c.mode));
 }
 bool read_case(FILE* f, Case& c, Archive& archive) {
-  unsigned int physical, style, skip, warning;
+  unsigned int physical, style, skip, todo, warning, mode;
   archive.hrx = NULL; c.archive = &archive;
   if (!read_string(f, archive.path) || !read_number(f, physical) || !read_string(f, c.dir) || !read_string(f, c.input) ||
-      !read_string(f, c.unsupported) || std::fread(&c.options.precision, sizeof(c.options.precision), 1, f) != 1 || !read_number(f, style) || !read_number(f, skip) || !read_number(f, warning)) return false;
-  if (physical > 1 || skip > 1 || warning > 1 || style > SASS_STYLE_COMPRESSED) return false;
+      !read_string(f, c.unsupported) || std::fread(&c.options.precision, sizeof(c.options.precision), 1, f) != 1 || !read_number(f, style) || !read_number(f, skip) || !read_number(f, todo) || !read_number(f, warning) || !read_number(f, mode)) return false;
+  if (physical > 1 || skip > 1 || todo > 1 || warning > 1 || mode > PROBE_TODO || style > SASS_STYLE_COMPRESSED) return false;
   if (physical) archive.physical_dir = ".";
   c.options.style = static_cast<SassOutputStyle>(style);
-  c.options.skip = skip != 0; c.options.warning_todo = warning != 0;
+  c.options.skip = skip != 0; c.options.todo = todo != 0; c.options.warning_todo = warning != 0;
+  c.mode = static_cast<TodoMode>(mode);
   return true;
 }
 int worker_main(unsigned int index, unsigned int count) {
@@ -508,8 +522,8 @@ int worker_main(unsigned int index, unsigned int count) {
 struct CommandLine {
   std::string root, filter, jobs_text;
   std::vector<std::string> paths;
-  bool help, verbose;
-  CommandLine() : jobs_text("1"), help(false), verbose(false) {}
+  bool help, verbose, run_todo, probe_todo;
+  CommandLine() : jobs_text("1"), help(false), verbose(false), run_todo(false), probe_todo(false) {}
 };
 CommandLine* command_line = NULL;
 void cli_root(SassGetOpt*, SassOptionValue v) { command_line->root = v.string ? v.string : ""; }
@@ -517,6 +531,8 @@ void cli_filter(SassGetOpt*, SassOptionValue v) { command_line->filter = v.strin
 void cli_jobs(SassGetOpt*, SassOptionValue v) { command_line->jobs_text = v.string ? v.string : ""; }
 void cli_help(SassGetOpt*, SassOptionValue v) { command_line->help = v.boolean; }
 void cli_verbose(SassGetOpt*, SassOptionValue v) { command_line->verbose = v.boolean; }
+void cli_run_todo(SassGetOpt*, SassOptionValue v) { command_line->run_todo = v.boolean; }
+void cli_probe_todo(SassGetOpt*, SassOptionValue v) { command_line->probe_todo = v.boolean; }
 void cli_path(SassGetOpt*, const char* value) { command_line->paths.push_back(value); }
 
 struct Child {
@@ -647,6 +663,8 @@ int main(int argc, char** argv)
   if (!parser) { sass_delete_compiler(parser_compiler); return 2; }
   sass_getopt_register_option(parser, 'h', "help", "Show this help.", true, NULL, false, NULL, NULL, cli_help);
   sass_getopt_register_option(parser, 'v', "verbose", "Print every case; disable progress.", true, NULL, false, NULL, NULL, cli_verbose);
+  sass_getopt_register_option(parser, 0, "run-todo", "Run todos as ordinary tests, including warning checks.", true, NULL, false, NULL, NULL, cli_run_todo);
+  sass_getopt_register_option(parser, 0, "probe-todo", "Report unexpectedly passing todos; tolerate expected failures.", true, NULL, false, NULL, NULL, cli_probe_todo);
   sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
   sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
   sass_getopt_register_option(parser, 'f', "filter", "Literal substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
@@ -671,10 +689,12 @@ int main(int argc, char** argv)
       << "PATH selects a directory or HRX archive relative to --root; a single\n"
       << "nonexistent PATH is a literal case-name filter, like the Perl runner.\n"
       << "Short options accept attached values (e.g. -j24); use -- to end options.\n"
-      << "This runner does not implement Perl unpack flags.\n";
+      << "This runner does not implement Perl unpack flags.\n"
+      << "Examples: sass-spec --run-todo -j24; sass-spec --probe-todo --filter precision\n";
     if (help) { std::cout << help; sass_free_c_string(help); }
     return 0;
   }
+  if (cli.run_todo && cli.probe_todo) { std::cerr << "--run-todo and --probe-todo conflict\n"; return 2; }
   char* end = NULL;
   long n = std::strtol(cli.jobs_text.c_str(), &end, 10);
   if (cli.jobs_text.empty() || *end || n < 1 || n > 256) { std::cerr << "--jobs must be an integer from 1 to 256\n"; return 2; }
@@ -759,6 +779,7 @@ int main(int argc, char** argv)
       if (!filter.empty() && make_name(relative, dir).find(filter) == std::string::npos) continue;
       Case c; c.archive = archive; c.dir = dir; c.input = input;
       c.options = inherited; c.unsupported = parent_error;
+      c.mode = cli.run_todo ? RUN_TODO : cli.probe_todo ? PROBE_TODO : DEFAULT_TODO;
       std::string parent;
       const std::string* opt = find(*archive, "options.yml");
       if (opt && c.unsupported.empty()) options(*opt, c.options, c.unsupported);
@@ -796,7 +817,7 @@ int main(int argc, char** argv)
   std::atomic<size_t> active(0), peak(0);
   std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
-  size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0;
+  size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0, progress_todo = 0;
   std::vector<std::thread> workers;
   std::vector<int> statuses(jobs, -1);
   std::vector<int> errors(jobs, 0);
@@ -826,7 +847,7 @@ int main(int argc, char** argv)
         if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
         unsigned int index, kind; std::string detail;
         if (!read_number(child.output, index) || !read_number(child.output, kind) ||
-            index >= cases.size() || index % jobs != j || kind > Result::UNSUPPORTED || !read_string(child.output, detail)) {
+            index >= cases.size() || index % jobs != j || kind > Result::TODO || !read_string(child.output, detail)) {
           read_ok = false; break;
         }
         std::lock_guard<std::mutex> lock(result_mutex);
@@ -836,9 +857,10 @@ int main(int argc, char** argv)
         if (kind == Result::FAIL) ++progress_failed;
         else if (kind == Result::SKIP) ++progress_skipped;
         else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
+        else if (kind == Result::TODO) ++progress_todo;
         if (!cli.verbose && terminal)
           std::cout << "\r" << completed << "/" << cases.size() << " completed fail=" << progress_failed
-                    << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << std::flush;
+                    << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << " todo=" << progress_todo << std::flush;
       }
       if (child.output && std::fclose(child.output) != 0) read_ok = false;
       if (writer.joinable()) writer.join();
@@ -855,15 +877,15 @@ int main(int argc, char** argv)
       launch_error = true;
     }
   }
-  size_t passed = 0, failed = launch_error ? 1 : 0, skipped = 0, unsupported = 0;
+  size_t passed = 0, failed = launch_error ? 1 : 0, skipped = 0, unsupported = 0, todo = 0;
   for (size_t i = 0; i < results.size(); ++i) {
     const Result& r = results[i];
-    const char* label = r.kind == Result::PASS ? "PASS" : r.kind == Result::FAIL ? "FAIL" : r.kind == Result::SKIP ? "SKIP" : "UNSUPPORTED";
-    if (r.kind == Result::PASS) ++passed; else if (r.kind == Result::FAIL) ++failed; else if (r.kind == Result::SKIP) ++skipped; else ++unsupported;
+    const char* label = r.kind == Result::PASS ? "PASS" : r.kind == Result::FAIL ? "FAIL" : r.kind == Result::SKIP ? "SKIP" : r.kind == Result::TODO ? "TODO" : "UNSUPPORTED";
+    if (r.kind == Result::PASS) ++passed; else if (r.kind == Result::FAIL) ++failed; else if (r.kind == Result::SKIP) ++skipped; else if (r.kind == Result::TODO) ++todo; else ++unsupported;
     if (cli.verbose || r.kind == Result::FAIL || r.kind == Result::UNSUPPORTED)
       std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];
-  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " peak-workers=" << peak.load() << "\n";
+  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo << " peak-workers=" << peak.load() << "\n";
   return failed || unsupported || cases.empty() ? 1 : 0;
 }
