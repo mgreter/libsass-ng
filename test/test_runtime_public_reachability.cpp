@@ -52,6 +52,10 @@ static void check_source_and_scanner()
   assert(position == Offset::init(0, 1));
   position.plus('\n');
   assert(position == Offset::init(1, 0));
+  position.plus('\r', 'x');
+  assert(position == Offset::init(2, 0));
+  position.plus('x');
+  assert(position == Offset::init(2, 1));
   Logger logger;
   SourceDataObj source = SASS_MEMORY_NEW(SourceString, "quote.scss", sass::string("x"));
   StringScanner scanner(logger, source);
