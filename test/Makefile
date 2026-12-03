@@ -10,6 +10,7 @@ LIBSASS_TEST_LIB ?= ../lib/libsass.a
 PLUGIN_EXT := so
 PLUGIN_FLAGS := -shared -fPIC
 PLUGIN_LIBS := -ldl
+JSON_WRAP_FLAGS := -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free
 ifeq ($(OS),Windows_NT)
 ifeq (,$(findstring /cygdrive/,$(PATH)))
 PLUGIN_EXT := dll
@@ -21,13 +22,14 @@ ifeq ($(shell uname -s),Darwin)
 PLUGIN_EXT := dylib
 PLUGIN_FLAGS := -dynamiclib -fPIC
 PLUGIN_LIBS :=
+JSON_WRAP_FLAGS :=
 endif
 ifneq (,$(filter FreeBSD OpenBSD,$(shell uname -s)))
 PLUGIN_LIBS :=
 endif
 endif
 
-test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_json_library
 
 test_parser_eval_reachability: build/test_parser_eval_reachability
 	build/test_parser_eval_reachability
@@ -159,6 +161,17 @@ test_robin: build/test_robin
 
 test_json: build/test_json
 	build/test_json
+
+ifneq ($(strip $(JSON_WRAP_FLAGS)),)
+test_json_library: build/test_json_library
+	build/test_json_library
+
+build/test_json_library: test_json.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -DTEST_JSON_LIBRARY -o $@ $< $(LIBSASS_TEST_LIB) $(JSON_WRAP_FLAGS) -pthread
+else
+test_json_library:
+	@echo "GNU linker allocation wrapping unavailable; skipping linked JSON allocation-failure test"
+endif
 
 test_base64: build/test_base64
 	build/test_base64
@@ -343,4 +356,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
+.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_json_library test_base64 test_scope_guard_semantics clean

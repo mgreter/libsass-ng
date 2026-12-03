@@ -131,7 +131,12 @@ ownership, compiler lifecycle, and error trace access.
 `test_json_tree` checks JSON parsing,
 Unicode validation, serialization, tree ownership, and integrity diagnostics
 through the library; `test_json` separately injects allocation failures by
-compiling the JSON implementation into its harness.
+compiling the JSON implementation into its harness. The aggregate's
+`test_json_library` reuses those failure and ownership sweeps against the actual
+static library using GNU linker `--wrap` support, so production allocation-error
+handlers are exercised without recompiling JSON. Apple's linker lacks this
+facility; that target explicitly reports a skip there. Both modes assert that
+allocation failures occurred and that subsequent successful operations recover.
 The AST suites exercise value and selector operations directly; the diagnostic
 and built-in suites check internal helper behavior as well as compiler output.
 `test_runtime_helpers` checks terminal formatting, source positions, source-map

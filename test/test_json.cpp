@@ -8,7 +8,28 @@
 #include <cstring>
 #include <new>
 
+#ifdef TEST_JSON_LIBRARY
+extern "C" {
+  void* __real_malloc(size_t);
+  void* __real_calloc(size_t, size_t);
+  void* __real_realloc(void*, size_t);
+  void __real_free(void*);
+}
+#define JSON_TEST_MALLOC __real_malloc
+#define JSON_TEST_CALLOC __real_calloc
+#define JSON_TEST_REALLOC __real_realloc
+#define JSON_TEST_FREE __real_free
+#else
+#define JSON_TEST_MALLOC std::malloc
+#define JSON_TEST_CALLOC std::calloc
+#define JSON_TEST_REALLOC std::realloc
+#define JSON_TEST_FREE std::free
+#endif
+
 namespace {
+#ifdef TEST_JSON_LIBRARY
+  bool track_library_allocations = false;
+#endif
   void* allocations[256] = {};
   int allocation_count = 0;
   int fail_at = -1;
@@ -45,7 +66,7 @@ namespace {
   void* test_malloc(size_t size)
   {
     if (fail_allocation()) return nullptr;
-    void* p = std::malloc(size);
+    void* p = JSON_TEST_MALLOC(size);
     track(p);
     return p;
   }
@@ -53,7 +74,7 @@ namespace {
   void* test_calloc(size_t count, size_t size)
   {
     if (fail_allocation()) return nullptr;
-    void* p = std::calloc(count, size);
+    void* p = JSON_TEST_CALLOC(count, size);
     track(p);
     return p;
   }
@@ -62,7 +83,7 @@ namespace {
   {
     if (fail_allocation()) return nullptr;
     untrack(p);
-    void* result = std::realloc(p, size);
+    void* result = JSON_TEST_REALLOC(p, size);
     track(result ? result : p);
     return result;
   }
@@ -70,10 +91,29 @@ namespace {
   void test_free(void* p)
   {
     untrack(p);
-    std::free(p);
+    JSON_TEST_FREE(p);
   }
 }
 
+#ifdef TEST_JSON_LIBRARY
+extern "C" void* __wrap_malloc(size_t size)
+{
+  return track_library_allocations ? test_malloc(size) : __real_malloc(size);
+}
+extern "C" void* __wrap_calloc(size_t count, size_t size)
+{
+  return track_library_allocations ? test_calloc(count, size) : __real_calloc(count, size);
+}
+extern "C" void* __wrap_realloc(void* pointer, size_t size)
+{
+  return track_library_allocations ? test_realloc(pointer, size) : __real_realloc(pointer, size);
+}
+extern "C" void __wrap_free(void* pointer)
+{
+  if (track_library_allocations) test_free(pointer);
+  else __real_free(pointer);
+}
+#else
 #define malloc test_malloc
 #define calloc test_calloc
 #define realloc test_realloc
@@ -83,10 +123,12 @@ namespace {
 #undef calloc
 #undef realloc
 #undef free
+#endif
 
 static void check_failures(void (*operation)())
 {
   bool completed = false;
+  int failures = 0;
   for (int failure = 0; failure < 256; ++failure) {
     allocation_count = 0;
     fail_at = failure;
@@ -94,11 +136,12 @@ static void check_failures(void (*operation)())
       operation();
       completed = true;
     } catch (const std::bad_alloc&) {
+      ++failures;
     }
     for (void* allocation : allocations) assert(!allocation);
     if (completed) break;
   }
-  assert(completed);
+  assert(completed && failures > 0);
   fail_at = -1;
 }
 
@@ -132,9 +175,13 @@ static void construct_tree()
 
 int main()
 {
+#ifdef TEST_JSON_LIBRARY
+  track_library_allocations = true;
+#endif
   check_failures(decode);
   check_failures(encode_string);
   check_failures(construct_tree);
+#ifndef TEST_JSON_LIBRARY
   {
     SB buffer;
     sb_init(&buffer);
@@ -149,6 +196,7 @@ int main()
     assert(std::strcmp(sb_finish(&buffer), "prefix-after-growing-the-buffer") == 0);
     sb_free(&buffer);
   }
+#endif
   assert(!json_decode("{\"key\":[true,]}"));
   {
     JsonNodeOwner node(json_decode("\"\\u00e9\\uD83D\\uDE00\\/\\\"\\\\\""));
@@ -159,4 +207,7 @@ int main()
   }
   assert(!json_decode("\"\\uD83D\\u0041\""));
   for (void* allocation : allocations) assert(!allocation);
+#ifdef TEST_JSON_LIBRARY
+  track_library_allocations = false;
+#endif
 }
