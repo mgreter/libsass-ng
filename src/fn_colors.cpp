@@ -911,15 +911,6 @@ namespace Sass {
       return { input, nullptr };
     }
 
-    bool isNone(Value* value) {
-
-      String* str = value->isaString();
-      if (str == nullptr) return false;
-      if (str->hasQuotes()) return false;
-      return StringUtils::equalsIgnoreCase(
-        str->value(), "none", 4);
-    }
-
     // This one is now very close to dart sass!!!!
     Value* _parseChannels(const sass::string& fname,
       Value* input, const sass::string& name,
@@ -1605,17 +1596,6 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
       /*******************************************************************/
 
       
-      Color* _colorInSpace(Color* colorUntyped, const String* spaceUntyped, Compiler& compiler, const sass::string& fname, bool legacyMissing = true)
-      {
-        Color* color = colorUntyped->assertColor2(compiler, "color");
-        if (spaceUntyped == nullptr) return color;
-        if (spaceUntyped->isNull()) return color;
-        spaceUntyped->assertUnquoted(compiler, fname);
-        const ColorSpace& space = ColorSpace::fromNameRef(compiler, *spaceUntyped, fname);
-        Color* rv = color->toSpace(space, colorUntyped->pstate(), legacyMissing);
-        return rv;
-      }
-
       /// Returns the [colorUntyped] as a [SassColor] in the color space specified by
       /// [spaceUntyped].
       ///
@@ -2842,23 +2822,6 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         else return nullptr;
       }
 
-
-      tl::optional<double> _adjustChannel(Color* color, const ColorChannel& channel, tl::optional<double> oldValue, Number* adjustmentArg)
-      {
-        return 0;
-      }
-
-      Color* _adjustColor(Logger& logger, Color* color, Number** channelArgs, Number* alphaArg)
-      {
-        Color* rv = Color::_forSpace(color->pstate(), color->space(),
-          _adjustChannel(color, color->space()._channels[0], color->getChannel0(), channelArgs[0]),
-          _adjustChannel(color, color->space()._channels[1], color->getChannel1(), channelArgs[1]),
-          _adjustChannel(color, color->space()._channels[2], color->getChannel2(), channelArgs[2]),
-          _adjustChannel(color, AlphaChannel, color->getAlpha(), alphaArg)
-            .and_then([&](tl::optional<double> a) { return a; })
-        );
-        return rv;
-      }
 
       // static BUILT_IN_FN(adjust)
       // {

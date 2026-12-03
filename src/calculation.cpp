@@ -764,34 +764,19 @@ namespace Sass {
                 str_round, { arg_0, arg_1, arg_2 });
             }
           }
-          // Check if anything is not a number or string
-          else if (nr_number == nullptr ||
-            nr_step == nullptr ||
-            SASS_CAST(String, arg_1) ||
-            SASS_CAST(String, arg_2))
-          {
-            // Return as wrapped calc value
+          else {
+            // At least one operand isn't a number; preserve the CSS calculation.
             return new Calculation(pstate,
               str_round, { arg_0, arg_1, arg_2 });
-          }
-          else {
-            throw Exception::SassScriptException(logger, pstate,
-              "If strategy is not null, step is required.");
           }
         }
         else if (strategy->isVar()) {
           return new Calculation(pstate,
             str_round, { arg_0, arg_1, arg_2 });
         }
-        else if (arg_0->isaString()) {
+        else {
           return new Calculation(pstate,
             str_round, { arg_0, arg_1, arg_2 });
-        }
-        else {
-          CallStackFrame frame(logger, strategy->pstate());
-          throw Exception::SassScriptException(strategy->toString() +
-            " must be either nearest, up, down or to-zero.",
-            logger, strategy->pstate());
         }
       }
       else if (arg_0 != nullptr) {

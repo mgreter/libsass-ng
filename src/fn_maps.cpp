@@ -81,59 +81,6 @@ namespace Sass {
       }
 
 
-      // Merges [map1] and [map2], with values in [map2] taking precedence.
-      // If both [map1] and [map2] have a map value associated with
-      // the same key, this recursively merges those maps as well.
-      Map* deepMergeImplOptimized(Map* map1, Map* map2)
-      {
-        VALUE_NESTING_GUARD();
-
-        if (map2->empty()) return map1;
-
-        // Avoid making a mutable copy of `map2` if it would totally overwrite `map1`
-        // anyway.
-        // var mutable = false;
-        // var result = map2.contents;
-        // void _ensureMutable() {
-        //   if (mutable) return;
-        //   mutable = true;
-        //   result = Map.of(result);
-        // }
-
-        MapObj result = SASS_MEMORY_COPY(map2);
-
-        // Because values in `map2` take precedence over `map1`, we just check if any
-        // entries in `map1` don't have corresponding keys in `map2`, or if they're
-        // maps that need to be merged in their own right.
-        // Note: this changes insertion order, bad!?
-        for (const auto& kv : map1->elements()) {
-          Value* key = kv.first;
-          Value* value = kv.second;
-          auto it = result->find(key);
-          if (it != result->end()) {
-            Map* valueMap = value->isaMap();
-            Map* resultMap = it->second->isaMap();
-            if (resultMap != nullptr && valueMap != nullptr) {
-              Map* merged = deepMergeImplOptimized(valueMap, resultMap);
-              // if (identical(merged, resultMap)) return;
-              it.value() = merged;
-            }
-            else {
-              // Might got an empty list that could be a map
-              List* resultList = it->second->isaList();
-              if (resultList && resultList->empty()) {
-                it.value() = kv.second;
-              }
-            }
-          }
-          else {
-            result->insert(kv);
-          }
-        }
-
-        return result.detach();
-      }
-
       /*******************************************************************/
 
       static BUILT_IN_FN(get)

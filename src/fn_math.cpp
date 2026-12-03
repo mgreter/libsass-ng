@@ -19,17 +19,6 @@ namespace Sass {
 
       /*******************************************************************/
 
-      double coerceToRad(Number* number, Logger& compiler, const sass::string& vname) {
-          if (double factor = number->getUnitConversionFactor(unit_rad)) {
-            return number->value() * factor;
-          }
-          CallStackFrame csf(compiler, number->pstate());
-          throw Exception::RuntimeException(compiler, "$" + vname +
-            ": Expected " + number->inspect() + " to have an angle unit (deg, grad, rad, turn).");
-      }
-
-      /*******************************************************************/
-
       static BUILT_IN_FN(round)
       {
         Number* number = arguments[0]->assertNumber(compiler, Strings::number);
