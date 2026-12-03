@@ -1,0 +1,66 @@
+#include "../src/plugins.hpp"
+#include "../src/compiler.hpp"
+#include "../src/file.hpp"
+#include "../src/randomize.hpp"
+
+#include <cassert>
+#include <cstring>
+#include <iostream>
+#include <sstream>
+
+#ifndef _WIN32
+#include <dlfcn.h>
+#endif
+
+int main(int argc, char** argv)
+{
+  assert(argc == 2);
+  const sass::string path = Sass::File::rel2abs(argv[1], Sass::get_pwd(), Sass::get_pwd());
+#ifdef _WIN32
+  HMODULE handle = LoadLibraryA(path.c_str());
+  assert(handle != nullptr);
+  typedef void (*SetVersion)(const char*);
+  typedef int (*GetInitializations)();
+  typedef uint32_t (*GetSeed)();
+  SetVersion set_version = reinterpret_cast<SetVersion>(GetProcAddress(handle, "fixture_set_version"));
+  GetInitializations get_initializations = reinterpret_cast<GetInitializations>(GetProcAddress(handle, "fixture_get_initializations"));
+  GetSeed get_seed = reinterpret_cast<GetSeed>(GetProcAddress(handle, "fixture_get_seed"));
+#else
+  void* handle = dlopen(path.c_str(), RTLD_NOW);
+  assert(handle != nullptr);
+  typedef void (*SetVersion)(const char*);
+  typedef int (*GetInitializations)();
+  typedef uint32_t (*GetSeed)();
+  SetVersion set_version = reinterpret_cast<SetVersion>(dlsym(handle, "fixture_set_version"));
+  GetInitializations get_initializations = reinterpret_cast<GetInitializations>(dlsym(handle, "fixture_get_initializations"));
+  GetSeed get_seed = reinterpret_cast<GetSeed>(dlsym(handle, "fixture_get_seed"));
+#endif
+  assert(set_version && get_initializations && get_seed);
+  Sass::Compiler compiler;
+  Sass::Plugins plugins(compiler);
+  set_version("incompatible-test-version");
+  assert(!plugins.load_plugin(path));
+  assert(get_initializations() == 0);
+  set_version("[na]");
+  assert(!plugins.load_plugin(path));
+  set_version(libsass_version());
+  if (std::strcmp(libsass_version(), "[na]") != 0) {
+    assert(plugins.load_plugin(path));
+    assert(get_initializations() == 1);
+    assert(get_seed() == Sass::getHashSeed());
+    assert(plugins.load_plugins(Sass::File::dir_name(path)) >= 1);
+    assert(get_initializations() == 2);
+  }
+  assert(plugins.load_plugins(path + "/missing/") == 0);
+  std::ostringstream errors;
+  std::streambuf* previous = std::cerr.rdbuf(errors.rdbuf());
+  const bool loaded = plugins.load_plugin(path + ".does-not-exist");
+  std::cerr.rdbuf(previous);
+  assert(!loaded);
+  assert(errors.str().find("failed loading plugin") != std::string::npos);
+#ifdef _WIN32
+  FreeLibrary(handle);
+#else
+  dlclose(handle);
+#endif
+}

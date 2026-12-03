@@ -186,6 +186,54 @@ static void check_integrity_diagnostics()
   assert(std::strcmp(message, "child does not point back to parent") == 0);
   child->parent = array.get();
   assert(json_check(array.get(), message));
+  array->children.head = nullptr;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "head is NULL, but tail is not") == 0);
+  array->children.head = child;
+  child->prev = child;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "First child's prev pointer is not NULL") == 0);
+  child->prev = nullptr;
+  child->next = child;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "child->next == child (cycle)") == 0);
+  child->next = nullptr;
+  JsonNode* second = json_mknumber(2);
+  json_append_element(array.get(), second);
+  second->next = child;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "child->next == head (cycle)") == 0);
+  second->next = nullptr;
+  second->prev = nullptr;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "child->next does not point back to child") == 0);
+  second->prev = child;
+  array->children.tail = child;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message,
+    "tail does not match pointer found by starting at head and following next links") == 0);
+  array->children.tail = second;
+  char key[] = "key";
+  child->key = key;
+  assert(!json_check(array.get(), message));
+  assert(std::strcmp(message, "Array element's key is not NULL") == 0);
+  child->key = nullptr;
+  char invalid[] = "\x80";
+  child->key = invalid;
+  assert(!json_check(child, message));
+  assert(std::strcmp(message, "key contains invalid UTF-8") == 0);
+  child->key = nullptr;
+  assert(json_check(array.get(), message));
+
+  JsonNodeOwner object(json_mkobject());
+  JsonNode* member = json_mknull();
+  json_append_member(object.get(), "member", member);
+  char* member_key = member->key;
+  member->key = nullptr;
+  assert(!json_check(object.get(), message));
+  assert(std::strcmp(message, "Object member's key is NULL") == 0);
+  member->key = member_key;
+  assert(json_check(object.get(), message));
 
   JsonNodeOwner text(json_mkstring("valid"));
   char* saved = text->string_;
@@ -193,8 +241,15 @@ static void check_integrity_diagnostics()
   assert(!json_check(text.get(), message));
   assert(std::strcmp(message, "string_ is NULL") == 0);
   assert(!json_check(text.get(), nullptr));
-  text->string_ = saved;
-  assert(json_check(text.get(), message));
+  text->string_ = invalid;
+  assert(!json_check(text.get(), message));
+  assert(std::strcmp(message, "string_ contains invalid UTF-8") == 0);
+  assert(!json_check(text.get(), nullptr));
+  json_append_member(object.get(), "invalid-child", text.release());
+  assert(!json_check(object.get(), message));
+  member = json_find_member(object.get(), "invalid-child");
+  member->string_ = saved;
+  assert(json_check(object.get(), message));
 }
 
 int main()
