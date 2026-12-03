@@ -90,12 +90,27 @@ struct SassVfs {
   SassVfsDuplicatePolicy policy;
   SassVfsWarning warning;
   void* warning_cookie;
-  bool disk_fallback;
+  bool disk_fallback, parent_frozen;
+  SassVfs* parent;
   SassVfs(size_t b, size_t f, const std::string& root, SassVfsDuplicatePolicy p, SassVfsWarning w, void* cookie, bool disk)
-    : bytes(0), byte_limit(b), file_limit(f), base(root), policy(p), warning(w), warning_cookie(cookie), disk_fallback(disk) {}
+    : bytes(0), byte_limit(b), file_limit(f), base(root), policy(p), warning(w), warning_cookie(cookie), disk_fallback(disk), parent_frozen(false), parent(NULL) {}
 };
 struct SassVfsView { std::shared_ptr<Backing> backing; const char* data; size_t length; };
+namespace Sass {
+void freeze_vfs_parents(SassVfs* vfs) {
+  for (; vfs; vfs = vfs->parent) vfs->parent_frozen = true;
+}
+}
 namespace {
+template <class Vfs>
+Vfs* explicit_owner(Vfs* vfs, const std::string& path) {
+  for (; vfs; vfs = vfs->parent) {
+    const auto it = vfs->entries.find(path);
+    if (it != vfs->entries.end() && !it->second.backing->fallback) return vfs;
+  }
+  return NULL;
+}
+
 std::string append_path(const std::string& base, const char* path) {
   return base + (!base.empty() && base[base.size() - 1] == '/' ? "" : "/") + path;
 }
@@ -217,6 +232,15 @@ struct SassVfs* ADDCALL sass_vfs_create(void) {
     return new SassVfs(64u * 1024u * 1024u, 1024, key(cwd.c_str()), SASS_VFS_DUPLICATE_STRICT, NULL, NULL, false);
   } catch (...) { return NULL; }
 }
+/* Parent links are non-owning and fixed before namespace use or attachment. */
+enum SassVfsStatus ADDCALL sass_vfs_set_parent(struct SassVfs* vfs, struct SassVfs* parent) {
+  if (!vfs) return SASS_VFS_INVALID_ARGUMENT;
+  for (const SassVfs* ancestor = parent; ancestor; ancestor = ancestor->parent)
+    if (ancestor == vfs) return SASS_VFS_INVALID_ARGUMENT;
+  if (vfs->parent_frozen || !vfs->entries.empty() || !vfs->empty_archives.empty()) return SASS_VFS_EXISTS;
+  vfs->parent = parent; return SASS_VFS_OK;
+}
+struct SassVfs* ADDCALL sass_vfs_get_parent(const struct SassVfs* vfs) { return vfs ? vfs->parent : NULL; }
 /* Set the base before registering paths. */
 enum SassVfsStatus ADDCALL sass_vfs_set_base(struct SassVfs* vfs, const char* base) {
   if (!vfs || (base && !*base)) return SASS_VFS_INVALID_ARGUMENT;
@@ -441,8 +465,8 @@ enum SassVfsStatus ADDCALL sass_vfs_exists(const struct SassVfs* vfs, const char
   if (!vfs || !path || !exists) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
-    *exists = vfs->entries.find(resolved) != vfs->entries.end() ||
-      (vfs->disk_fallback && disk_exists(resolved, vfs->base));
+    *exists = explicit_owner(vfs, resolved) != NULL ||
+      (vfs->disk_fallback && (vfs->entries.find(resolved) != vfs->entries.end() || disk_exists(resolved, vfs->base)));
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }
@@ -453,6 +477,14 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
   try {
     const std::string resolved = resolve(vfs, path);
     std::map<std::string, Entry>::iterator it = vfs->entries.find(resolved);
+    if (vfs->parent && (it == vfs->entries.end() || it->second.backing->fallback)) {
+      for (SassVfs* ancestor = vfs->parent; ancestor; ancestor = ancestor->parent) {
+        std::map<std::string, Entry>::iterator found = ancestor->entries.find(resolved);
+        if (found != ancestor->entries.end() && !found->second.backing->fallback) {
+          vfs = ancestor; it = found; break;
+        }
+      }
+    }
     if (it == vfs->entries.end()) {
       if (!vfs->disk_fallback || !disk_exists(resolved, vfs->base)) return SASS_VFS_NOT_FOUND;
       Entry disk; disk.backing.reset(new Backing); disk.backing->disk = true; disk.backing->fallback = true;
@@ -545,7 +577,10 @@ void ADDCALL sass_vfs_release(struct SassVfsView* view) { if (view) { --view->ba
 enum SassVfsStatus ADDCALL sass_vfs_discard(struct SassVfs* vfs, const char* path) {
   if (!vfs || !path) return SASS_VFS_INVALID_ARGUMENT;
   try {
-    std::map<std::string, Entry>::iterator it = vfs->entries.find(resolve(vfs, path));
+    const std::string resolved = resolve(vfs, path);
+    SassVfs* owner = explicit_owner(vfs, resolved);
+    if (owner) vfs = owner;
+    std::map<std::string, Entry>::iterator it = vfs->entries.find(resolved);
     if (it == vfs->entries.end()) return SASS_VFS_NOT_FOUND;
     Backing& backing = *it->second.backing;
     if (backing.pins) return SASS_VFS_PINNED;

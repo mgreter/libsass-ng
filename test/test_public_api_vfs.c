@@ -548,4 +548,115 @@ static void borrowed_content_and_loaders(void) {
   sass_vfs_release(view); sass_vfs_delete(v);
   assert(memcmp(content,"a\0b",3)==0 && memcmp(reload.data,"xy",2)==0);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(borrowed_content_and_loaders()); TEST_RUN(borrowed_compilation_and_owned_load()); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); TEST_RUN(failed_preload_does_not_evict()); return TEST_END(); }
+static void parent_overlay_resolution(void) {
+  Source a={"a",1,0,0,SASS_VFS_OK}, b={"b",1,0,0,SASS_VFS_OK};
+  Source bad={"",0,0,0,SASS_VFS_LOAD_FAILED};
+  struct SassVfs *root=vfs_with_limits(0,1), *middle=vfs_with_limits(0,0), *child=vfs_with_limits(1,1);
+  struct SassVfsView *view=NULL, *other=NULL; bool exists=false; char path[4096];
+  assert(root && middle && child);
+  assert(sass_vfs_set_base(root,"/other-root")==SASS_VFS_OK);
+  assert(sass_vfs_set_base(middle,"/other-middle")==SASS_VFS_OK);
+  assert(sass_vfs_set_base(child,"/overlay")==SASS_VFS_OK);
+  assert(sass_vfs_set_parent(NULL,root)==SASS_VFS_INVALID_ARGUMENT);
+  assert(sass_vfs_get_parent(NULL)==NULL && sass_vfs_get_parent(child)==NULL);
+  assert(sass_vfs_set_parent(child,child)==SASS_VFS_INVALID_ARGUMENT);
+  assert(sass_vfs_set_parent(middle,root)==SASS_VFS_OK);
+  assert(sass_vfs_set_parent(child,middle)==SASS_VFS_OK && sass_vfs_get_parent(child)==middle);
+  assert(sass_vfs_set_parent(root,child)==SASS_VFS_INVALID_ARGUMENT);
+  assert(sass_vfs_get_parent(root)==NULL);
+  assert(strlen(sass_vfs_get_base(child))+20<sizeof(path));
+  sprintf(path,"%s/a",sass_vfs_get_base(child));
+  assert(sass_vfs_register(root,path,&a,load)==SASS_VFS_OK);
+  sprintf(path,"%s/b",sass_vfs_get_base(child));
+  assert(sass_vfs_register(root,path,&b,load)==SASS_VFS_OK);
+  assert(sass_vfs_register(root,"relative",&b,load)==SASS_VFS_OK);
+  assert(sass_vfs_exists(child,"relative",&exists)==SASS_VFS_OK && !exists);
+  assert(sass_vfs_exists(child,"a",&exists)==SASS_VFS_OK && exists && a.loads==0);
+  assert(sass_vfs_acquire(child,"a",&view)==SASS_VFS_OK && sass_vfs_get_view_data(view)[0]=='a');
+  assert(sass_vfs_get_loaded_files(child)==0 && sass_vfs_get_loaded_bytes(root)==1);
+  assert(sass_vfs_discard(child,"a")==SASS_VFS_PINNED);
+  assert(sass_vfs_acquire(child,"b",&other)==SASS_VFS_LIMIT && !other);
+  sass_vfs_release(view); view=NULL;
+  assert(sass_vfs_acquire(child,"b",&view)==SASS_VFS_OK && b.loads==2);
+  sass_vfs_release(view); view=NULL;
+  assert(sass_vfs_discard(child,"b")==SASS_VFS_OK && sass_vfs_get_loaded_files(root)==0);
+  assert(sass_vfs_file_copy(child,"a","c",1,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(child,"a",&view)==SASS_VFS_OK && sass_vfs_get_view_data(view)[0]=='c');
+  sass_vfs_release(view); view=NULL;
+  assert(sass_vfs_register(child,"b",&bad,load)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(child,"b",&view)==SASS_VFS_LOAD_FAILED && !view && b.loads==2 && bad.loads==1);
+  assert(sass_vfs_set_parent(child,NULL)==SASS_VFS_EXISTS);
+  sass_vfs_delete(child); sass_vfs_delete(middle); sass_vfs_delete(root);
+}
+static void parent_overlay_disk_fallback(void) {
+  char base[4096], path[4096]; char *slash, *back;
+  Source grand={"grand",5,0,0,SASS_VFS_OK}, parent={"parent",6,0,0,SASS_VFS_OK};
+  struct SassVfs *root, *middle, *child; struct SassVfsView *disk=NULL,*view=NULL; bool exists=false;
+  assert(strlen(__FILE__)+40<sizeof(base)); strcpy(base,__FILE__);
+  slash=strrchr(base,'/'); back=strrchr(base,'\\'); if (!slash || (back && back>slash)) slash=back;
+  assert(slash); strcpy(slash+1,"spec-runner-fixtures/loose");
+  root=vfs_with_limits(0,0); middle=vfs_with_limits(0,0);
+  child=vfs_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
+  assert(root && middle && child);
+  assert(sass_vfs_set_parent(middle,root)==SASS_VFS_OK && sass_vfs_set_parent(child,middle)==SASS_VFS_OK);
+  assert(sass_vfs_set_disk_fallback(middle,true)==SASS_VFS_OK);
+  assert(sass_vfs_exists(child,"input.scss",&exists)==SASS_VFS_OK && !exists);
+  assert(sass_vfs_acquire(child,"input.scss",&view)==SASS_VFS_NOT_FOUND && !view);
+  assert(strlen(sass_vfs_get_base(child))+20<sizeof(path)); sprintf(path,"%s/input.scss",sass_vfs_get_base(child));
+  assert(sass_vfs_acquire(middle,path,&disk)==SASS_VFS_OK); sass_vfs_release(disk); disk=NULL;
+  assert(sass_vfs_register(root,path,&grand,load)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(child,"input.scss",&view)==SASS_VFS_OK && sass_vfs_get_view_length(view)==5);
+  sass_vfs_release(view); view=NULL;
+  sass_vfs_delete(child); sass_vfs_delete(middle); sass_vfs_delete(root);
+  root=vfs_with_limits(0,0); child=vfs_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  assert(root && child && sass_vfs_set_parent(child,root)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(child,"input.scss",&disk)==SASS_VFS_OK);
+  assert(sass_vfs_register(root,path,&parent,load)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(child,"input.scss",&view)==SASS_VFS_OK && sass_vfs_get_view_length(view)==6);
+  assert(memcmp(sass_vfs_get_view_data(view),"parent",6)==0);
+  assert(sass_vfs_discard(child,"input.scss")==SASS_VFS_PINNED);
+  sass_vfs_release(view); sass_vfs_release(disk);
+  assert(sass_vfs_discard(child,"input.scss")==SASS_VFS_OK);
+  sass_vfs_delete(child); sass_vfs_delete(root);
+}
+static void parent_overlay_compiler(void) {
+  struct SassVfs *root=vfs_with_limits(0,0), *child=vfs_with_limits(0,0), *empty=vfs_with_limits(0,0);
+  struct SassCompiler* c=sass_make_compiler(); struct SassImport* in;
+  assert(root && child && empty && c && sass_vfs_set_parent(child,root)==SASS_VFS_OK);
+  assert(sass_vfs_file_copy(root,"/virtual/_module.scss","$v: 42;",7,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_file_copy(root,"/virtual/_legacy.scss","b {x: 1}",8,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_compiler_set_vfs(c,child)==SASS_VFS_OK);
+  assert(sass_vfs_set_parent(root,empty)==SASS_VFS_EXISTS);
+  assert(sass_vfs_set_parent(child,NULL)==SASS_VFS_EXISTS);
+  in=test_content_import("@use 'module'; @import 'legacy'; a {v: module.$v}","/virtual/input.scss");
+  assert(in); sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_suppress_stderr(c,true);
+  sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+  assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"42"));
+  assert(strstr(sass_compiler_get_output_string(c),"x: 1")); sass_delete_compiler(c);
+  sass_vfs_delete(child); sass_vfs_delete(root);
+  root=vfs_with_limits(0,0); child=vfs_with_limits(0,0); c=sass_make_compiler();
+  assert(root && child && c && sass_vfs_set_parent(child,root)==SASS_VFS_OK);
+  assert(sass_compiler_set_vfs(c,child)==SASS_VFS_OK);
+  assert(sass_compiler_set_vfs(c,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_set_parent(root,empty)==SASS_VFS_EXISTS);
+  assert(sass_vfs_set_parent(child,NULL)==SASS_VFS_EXISTS);
+  sass_delete_compiler(c); sass_vfs_delete(child); sass_vfs_delete(root); sass_vfs_delete(empty);
+}
+static void parent_overlay_ambiguity(void) {
+  int use;
+  for (use=0; use<2; ++use) {
+    struct SassVfs *root=vfs_with_limits(0,0), *child=vfs_with_limits(0,0);
+    struct SassCompiler* c=sass_make_compiler(); struct SassImport* in;
+    assert(root && child && c && sass_vfs_set_parent(child,root)==SASS_VFS_OK);
+    assert(sass_vfs_file_copy(root,"/virtual/_part.scss","a {x: 1}",8,NULL,NULL)==SASS_VFS_OK);
+    assert(sass_vfs_file_copy(child,"/virtual/part.scss","b {x: 2}",8,NULL,NULL)==SASS_VFS_OK);
+    assert(sass_compiler_set_vfs(c,child)==SASS_VFS_OK);
+    in=test_content_import(use ? "@use 'part';" : "@import 'part';","/virtual/input.scss");
+    assert(in); sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_suppress_stderr(c,true);
+    sass_compiler_parse(c); if (!sass_compiler_get_status(c)) sass_compiler_compile(c);
+    assert(sass_compiler_get_status(c)!=0);
+    assert(strstr(sass_error_get_formatted(sass_compiler_get_error(c)),"not clear which file to import"));
+    sass_delete_compiler(c); sass_vfs_delete(child); sass_vfs_delete(root);
+  }
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(parent_overlay_resolution()); TEST_RUN(parent_overlay_disk_fallback()); TEST_RUN(parent_overlay_compiler()); TEST_RUN(parent_overlay_ambiguity()); TEST_RUN(borrowed_content_and_loaders()); TEST_RUN(borrowed_compilation_and_owned_load()); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); TEST_RUN(failed_preload_does_not_evict()); return TEST_END(); }

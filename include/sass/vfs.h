@@ -49,6 +49,12 @@ typedef void (ADDCALL *SassVfsWarning)(void* cookie, const char* path);
 ADDAPI struct SassVfs* ADDCALL sass_vfs_create(void);
 /* Destroy after compilers and views; callbacks and cookies must remain valid. */
 ADDAPI void ADDCALL sass_vfs_delete(struct SassVfs* vfs);
+/* Set a borrowed parent before registrations, cached fallback or compiler
+ * attachment. Cycles are invalid. Parents outlive children, their views and
+ * compilers. Attachment permanently freezes parent links in the whole chain. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_parent(struct SassVfs* vfs, struct SassVfs* parent);
+/* Return the borrowed parent, or NULL. */
+ADDAPI struct SassVfs* ADDCALL sass_vfs_get_parent(const struct SassVfs* vfs);
 /* The base can change only before any registration or cached fallback entry. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_base(struct SassVfs* vfs, const char* base);
 /* Return the borrowed registration base. */
@@ -107,9 +113,10 @@ ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_borrow(struct SassVfs* vfs, cons
  * Reloaded ordered paths and directory flags must match the initial manifest. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* virtual_path,
   const char* source_path, struct SassHrx* archive, void* cookie, SassVfsHrxLoader loader, SassVfsDestroyCookie destroy);
-/* Existence checks never load explicit registrations. */
+/* Search exact child-resolved keys child-first; existence never loads them.
+ * All explicit registrations precede requesting-child disk fallback. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_exists(const struct SassVfs* vfs, const char* path, bool* exists);
-/* Acquire pins the backing until the view is released. */
+/* Acquire pins the owning VFS backing, using its limits and LRU. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* path, struct SassVfsView** view);
 /* Return borrowed bytes from a pinned view. */
 ADDAPI const char* ADDCALL sass_vfs_get_view_data(const struct SassVfsView* view);
@@ -117,9 +124,9 @@ ADDAPI const char* ADDCALL sass_vfs_get_view_data(const struct SassVfsView* view
 ADDAPI size_t ADDCALL sass_vfs_get_view_length(const struct SassVfsView* view);
 /* Release a view and unpin its backing. */
 ADDAPI void ADDCALL sass_vfs_release(struct SassVfsView* view);
-/* Discard a reloadable unpinned backing; permanent content returns INVALID_ARGUMENT. */
+/* Discard the visible backing in its owning VFS; permanent content returns INVALID_ARGUMENT. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_discard(struct SassVfs* vfs, const char* path);
-/* Resident payload bytes and backing count; an archive is one backing. */
+/* Local resident payload bytes and backing count; an archive is one backing. */
 ADDAPI size_t ADDCALL sass_vfs_get_loaded_bytes(const struct SassVfs* vfs);
 /* Return the number of resident backings. */
 ADDAPI size_t ADDCALL sass_vfs_get_loaded_files(const struct SassVfs* vfs);

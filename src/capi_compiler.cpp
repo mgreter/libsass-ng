@@ -12,6 +12,8 @@
 
 namespace Sass {
 
+  void freeze_vfs_parents(SassVfs* vfs);
+
   /////////////////////////////////////////////////////////////////////////
   // Some specific implementations that could also go into C++ part
   // ToDo: maybe we should guard all C-API functions this way!?
@@ -389,6 +391,7 @@ extern "C" {
       Compiler& c = Compiler::unwrap(compiler);
       if (c.state != SASS_COMPILER_CREATED) return SASS_VFS_INVALID_ARGUMENT;
       if (vfs && !c.work_directory_explicit) c.PWD = sass_vfs_get_base(vfs);
+      if (vfs) freeze_vfs_parents(vfs);
       c.vfs = vfs;
       c.fileExistsCache.clear();
       c.resolveCache[0].clear(); c.resolveCache[1].clear();

@@ -26,6 +26,32 @@ Changing limits preflights pinned backings: if they cannot fit, it returns
 `SASS_VFS_PINNED` and changes nothing; otherwise it evicts unpinned LRU backings
 as needed. Getters for resident payload and backing count report current usage.
 
+### Parent overlays
+
+`sass_vfs_set_parent(child, parent)` installs a borrowed parent, or NULL to
+remove it. Configure each link before that VFS has registrations or cached
+fallback entries and before a compiler attaches to it or a descendant; attachment
+permanently freezes parent configuration throughout the chain. Cycles, including
+self-parenting, return `SASS_VFS_INVALID_ARGUMENT`; a frozen or populated child
+returns `SASS_VFS_EXISTS`. Parents must outlive children, their views and attached
+compilers. Synchronize all access across the entire chain.
+
+Lookup canonicalizes against the requesting child's base once, then searches exact
+keys child-first through its ancestors. Parent bases are not applied again.
+Duplicate policy is local, so a child may shadow a parent even under STRICT. All
+explicit registrations take precedence over disk fallback, including previously
+cached fallback entries. Only the requesting child's fallback flag and base govern
+disk lookup and caching; ancestor fallback entries are not inherited. Failure or
+limits at a selected registration do not retry an ancestor or disk. No directory
+shadowing, tombstones, or merged budgets are provided.
+
+Inherited views pin the original owner's backing; its LRU and limits apply,
+and its resident counters alone include that backing. `sass_vfs_discard` selects
+the same visible registration and discards it in its owner (or the requesting
+child's cached fallback). Cache and limit setters remain local. Register all
+sources and configure fallback before compilation: modifying a namespace during
+compilation can invalidate compiler lookup caches.
+
 `sass_vfs_register(vfs, path, cookie, loader)` registers a file without loading
 it. A NULL loader reads the registered path from disk relative to the VFS base,
 independently of disk fallback. Missing/unreadable explicitly registered files
