@@ -16,15 +16,56 @@
 #include "logger.hpp"
 #include "replace_expressions.hpp"
 #include "output.hpp"
+#include "sources.hpp"
 
 #include <cassert>
 #include <cmath>
 #include <iostream>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace {
+
+  // The actual wrapper chain is Output -> Cssize -> Inspect -> Emitter.
+  // Its non-const lvalue parameters reject direct temporary options. A
+  // forwarder or conversion can hide a temporary: the owner must outlive
+  // every emitter, including one created inside a wrapper or by moving it.
+  static_assert(std::is_constructible<Sass::Emitter, const Sass::OutputOptions&>::value,
+    "Emitter accepts long-lived const options");
+  static_assert(!std::is_constructible<Sass::Emitter, Sass::OutputOptions&&>::value,
+    "Emitter rejects temporary options");
+  static_assert(!std::is_constructible<Sass::Emitter, const Sass::OutputOptions&&>::value,
+    "Emitter rejects const temporary options");
+  static_assert(!std::is_constructible<Sass::Emitter, Sass::Logger&&>::value,
+    "Emitter rejects temporary derived options");
+  static_assert(std::is_constructible<Sass::Inspect, const Sass::OutputOptions&>::value,
+    "Inspect accepts long-lived const options");
+  static_assert(!std::is_constructible<Sass::Inspect, Sass::OutputOptions&&>::value,
+    "Inspect rejects temporary options");
+  static_assert(!std::is_constructible<Sass::Inspect, const Sass::OutputOptions&&>::value,
+    "Inspect rejects const temporary options");
+  static_assert(!std::is_constructible<Sass::Inspect, Sass::Logger&&>::value,
+    "Inspect rejects temporary derived options");
+  static_assert(std::is_constructible<Sass::Cssize, Sass::OutputOptions&>::value,
+    "Cssize accepts mutable lvalue options");
+  static_assert(!std::is_constructible<Sass::Cssize, const Sass::OutputOptions&>::value,
+    "Cssize requires mutable options");
+  static_assert(!std::is_constructible<Sass::Cssize, Sass::OutputOptions&&>::value,
+    "Cssize rejects temporary options");
+  static_assert(!std::is_constructible<Sass::Cssize, const Sass::OutputOptions&&>::value,
+    "Cssize rejects const temporary options");
+  static_assert(std::is_constructible<Sass::Output, Sass::OutputOptions&>::value,
+    "Output accepts mutable lvalue options");
+  static_assert(!std::is_constructible<Sass::Output, const Sass::OutputOptions&>::value,
+    "Output requires mutable options");
+  static_assert(!std::is_constructible<Sass::Output, Sass::OutputOptions&&>::value,
+    "Output rejects temporary options");
+  static_assert(!std::is_constructible<Sass::Output, const Sass::OutputOptions&&>::value,
+    "Output rejects const temporary options");
+  static_assert(!std::is_constructible<Sass::Output, Sass::Logger&&>::value,
+    "Output rejects temporary derived options");
 
   template <typename ExceptionType>
   void expectMessage(const ExceptionType& exception, const char* expected)
@@ -562,6 +603,60 @@ namespace {
     assert(clonedUnary->operand() == unary->operand());
   }
 
+  void testBorrowedOptionsAndSourceBackedDiagnostics()
+  {
+    using namespace Sass;
+
+    OutputOptions options(SASS_STYLE_EXPANDED, 10);
+    Emitter initial(options);
+    Emitter moved(std::move(initial));
+    Cssize cssize(options);
+    Output output(options);
+    options.output_style = SASS_STYLE_COMPRESSED;
+    assert(moved.output_style() == SASS_STYLE_COMPRESSED);
+    assert(cssize.output_style() == SASS_STYLE_COMPRESSED);
+    assert(output.output_style() == SASS_STYLE_COMPRESSED);
+
+    // SourceSpan owns a shared source; diagnostics need a source with a valid
+    // resolved path and positions in its content. A default span is not valid
+    // for rendering; use internal32 for synthetic frames, not a null source.
+    SourceSpan span;
+    {
+      SourceDataObj source = SASS_MEMORY_NEW(SourceString,
+        "diagnostic-source.scss", sass::string("first line\n  color: red;\n"));
+      span = SourceSpan(source, Offset::init(1, 2), Offset::init(0, 5));
+    }
+    Logger logger(false, false, 10, 80, SASS_STYLE_EXPANDED);
+    logger.addDebug("details", span);
+    assert(logger.logstrm.str().find("diagnostic-source.scss:2 DEBUG: details") != sass::string::npos);
+    logger.logstrm.str(sass::string());
+    logger.addWarning(span, Logger::WARN_CAPI_FN, []() { return "source warning"; });
+    const sass::string warning = logger.logstrm.str();
+    assert(warning.find("WARNING on line 2, column 3 of ") != sass::string::npos);
+    assert(warning.find("diagnostic-source.scss:") != sass::string::npos);
+    assert(warning.find("source warning") != sass::string::npos);
+    assert(warning.find("2 |   color: red;") != sass::string::npos);
+    assert(warning.find("  |   ^^^^^") != sass::string::npos);
+    assert(warning.find("2:3") != sass::string::npos);
+    assert(warning.find("root stylesheet") != sass::string::npos);
+    logger.logstrm.str(sass::string());
+    logger.addDeprecation(span, Logger::WARN_MATH_DIV, []() { return "source deprecation"; });
+    const sass::string deprecation = logger.logstrm.str();
+    assert(deprecation.find("DEPRECATION WARNING [slash-div] on line 2, column 3") != sass::string::npos);
+    assert(deprecation.find("source deprecation") != sass::string::npos);
+    assert(deprecation.find("2 |   color: red;") != sass::string::npos);
+    assert(deprecation.find("  |   ^^^^^") != sass::string::npos);
+
+    StackTraces traces;
+    traces.emplace_back(span);
+    span = SourceSpan();
+    sass::ostream rendered;
+    logger.writeStackTraces(rendered, traces);
+    assert(rendered.str().find("2 |   color: red;") != sass::string::npos);
+    assert(rendered.str().find("  |   ^^^^^") != sass::string::npos);
+    assert(rendered.str().find("diagnostic-source.scss 2:3") != sass::string::npos);
+  }
+
   void testInspectionAndLogging()
   {
     using namespace Sass;
@@ -653,6 +748,7 @@ int main()
   testExceptionFormatting();
   testEnvironmentReferences();
   testReplaceExpressionVisitor();
+  testBorrowedOptionsAndSourceBackedDiagnostics();
   testInspectionAndLogging();
   testCssVisitorsAndOutput();
   testCalculationInspectionAndStatementConstructors();
