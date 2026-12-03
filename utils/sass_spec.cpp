@@ -44,8 +44,8 @@ struct Archive {
 struct Options {
   int precision;
   SassOutputStyle style;
-  bool skip, todo, warning_todo;
-  Options() : precision(10), style(SASS_STYLE_EXPANDED), skip(false), todo(false), warning_todo(false) {}
+  bool skip, version_skip, todo, warning_todo;
+  Options() : precision(10), style(SASS_STYLE_EXPANDED), skip(false), version_skip(false), todo(false), warning_todo(false) {}
 };
 enum TodoMode { DEFAULT_TODO, RUN_TODO, PROBE_TODO };
 struct Case { Archive* archive; std::string dir, input; Options options; std::string unsupported; TodoMode mode; Case() : mode(DEFAULT_TODO) {} };
@@ -375,7 +375,7 @@ bool options(const std::string& text, Options& out, std::string& error)
     } else if (key == "start_version") {
       char* end = NULL; double version = std::strtod(value.c_str(), &end);
       if (value.empty() || *end) { error = "invalid version: " + value; return false; }
-      if (version > 3.4) out.skip = true;
+      out.version_skip = version > 3.4;
     } else { error = "unsupported option: " + key; return false; }
   }
   return true;
@@ -521,7 +521,7 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
 {
   Result r; r.name = make_name(test.archive->path, test.dir);
   if (!test.unsupported.empty()) { r.kind = Result::UNSUPPORTED; r.detail = test.unsupported; return r; }
-  if (test.options.skip) { r.kind = Result::SKIP; return r; }
+  if (test.options.skip || test.options.version_skip) { r.kind = Result::SKIP; return r; }
   if (test.options.todo && test.mode == DEFAULT_TODO) { r.kind = Result::TODO; return r; }
   const std::string work = spec_root + (test.archive->path.empty() ? "" : "/" +
     (test.archive->physical_dir.empty() ? test.archive->path.substr(0, test.archive->path.size() - 4) : test.archive->path));
@@ -611,7 +611,7 @@ bool write_case(FILE* f, const Case& c) {
   return write_string(f, c.archive->path) && write_number(f, c.archive->physical_dir.empty() ? 0u : 1u) &&
       write_string(f, c.dir) && write_string(f, c.input) && write_string(f, c.unsupported) &&
       std::fwrite(&c.options.precision, sizeof(c.options.precision), 1, f) == 1 && write_number(f, static_cast<unsigned int>(c.options.style)) &&
-      write_number(f, c.options.skip ? 1u : 0u) && write_number(f, c.options.todo ? 1u : 0u) &&
+      write_number(f, c.options.skip || c.options.version_skip ? 1u : 0u) && write_number(f, c.options.todo ? 1u : 0u) &&
       write_number(f, c.options.warning_todo ? 1u : 0u) && write_number(f, static_cast<unsigned int>(c.mode));
 }
 bool read_case(FILE* f, Case& c, Archive& archive) {

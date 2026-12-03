@@ -48,7 +48,9 @@ static void end_version_is_unsupported()
   assert(error == "unsupported option: end_version");
   error.clear();
   assert(options(":start_version: 3.5\n", opt, error));
-  assert(opt.skip);
+  assert(opt.version_skip);
+  assert(options(":ignore_for: [libsass]\n:start_version: 3.2\n", opt, error));
+  assert(!opt.version_skip && opt.skip);
 }
 
 static void metadata_yaml_values()
@@ -385,6 +387,32 @@ static void cli_metadata_values()
   assert(hrx_fs::cleanup(created));
 }
 
+static void cli_version_override()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-version-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* archive =
+    "<===> options.yml\n:start_version: 3.5\n"
+    "<===> inherited/input.scss\na {b: c}\n<===> inherited/output.css\nwrong\n"
+    "<===> lower/options.yml\n:start_version: 3.2\n"
+    "<===> lower/input.scss\na {b: c}\n<===> lower/output.css\na {\n  b: c;\n}\n"
+    "<===> ignored/options.yml\n:ignore_for: [libsass]\n:start_version: 3.2\n"
+    "<===> ignored/input.scss\na {b: c}\n<===> ignored/output.css\nwrong\n";
+  cli_file(created, root + "/version.hrx", archive);
+  std::string out;
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
+    assert(cli_run("--root=runner-version-fixture --verbose " + j, out) == 0);
+    assert(out.find("SKIP version.hrx:inherited") != std::string::npos);
+    assert(out.find("SKIP version.hrx:ignored") != std::string::npos);
+    assert(out.find("PASS version.hrx:lower") != std::string::npos);
+    assert(out.find("cases=3 pass=1 fail=0 skip=2") != std::string::npos);
+  }
+  assert(hrx_fs::cleanup(created));
+}
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
@@ -403,5 +431,6 @@ int main(int argc, char** argv)
   TEST_RUN(cli_conflicting_expectations());
   TEST_RUN(cli_missing_expectations());
   TEST_RUN(cli_metadata_values());
+  TEST_RUN(cli_version_override());
   return TEST_END();
 }

@@ -149,9 +149,10 @@ be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 1–256; this prevents unsafe cross-thread compiler state sharing.
 The runner compares complete warnings and errors (including warnings
 before an error), normalizing line endings and trailing newlines; this is
-stricter than matching warning identifiers alone. It uses LibSass-specific
-expectations when present. A canonical output/error pair or a LibSass-specific
-output/error pair is rejected as conflicting, even when probing a todo; a
+stricter than matching warning identifiers alone. CSS comparison also retains
+internal blank lines, unlike upstream's newline collapsing. It uses
+LibSass-specific expectations when present. A canonical output/error pair or a
+LibSass-specific output/error pair is rejected as conflicting, even when probing a todo; a
 LibSass-specific expectation may override the opposite canonical kind.
 Its deliberately limited metadata reader supports
 `:precision`, `:output_style`, `:start_version`, `:todo`, `:ignore_for`, and
@@ -160,8 +161,9 @@ are matched case-sensitively as substrings, as in upstream Sass spec. Comments
 are excluded from values; common quoted strings are supported, but not every
 YAML construct. Quote numeric-leading sequence strings, which the limited reader
 otherwise rejects rather than misinterpreting as YAML numbers. In common with
-the Perl runner, `:start_version` is compared numerically with 3.4; `:end_version` is explicitly unsupported rather
-than silently ignored. Unsupported metadata is reported as `UNSUPPORTED` with a nonzero
+the Perl runner, `:start_version` is compared numerically with 3.4; descendant
+values override inherited ones without cancelling an ignore. `:end_version` is
+explicitly unsupported rather than silently ignored. Unsupported metadata is reported as `UNSUPPORTED` with a nonzero
 exit, not ignored. The exit status is 0 for passing or skipped cases, 1 for
 failures or unsupported cases, and 2 for invocation/setup errors. This runner
 is not a full replacement for the Perl or upstream Sass spec runners.
