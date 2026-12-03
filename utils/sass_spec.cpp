@@ -485,7 +485,7 @@ int worker_main(const std::string& work, unsigned int index, unsigned int count)
     try { r = run_case(c, root, fixtures.vfs); }
     catch (const std::exception& e) { r.kind = Result::FAIL; r.detail = std::string("runner exception: ") + e.what(); }
     catch (...) { r.kind = Result::FAIL; r.detail = "unknown runner exception"; }
-    ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail);
+    ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail) && std::fflush(out) == 0;
   }
   if (in && std::fclose(in) != 0) ok = false;
   if (out && std::fclose(out) != 0) ok = false;
