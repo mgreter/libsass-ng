@@ -80,6 +80,28 @@ static void metadata_yaml_values()
   assert(empty.todo);
 }
 
+static void progress_formatting()
+{
+  assert(progress_width(80) == 56);
+  assert(progress_width(100) == 60);
+  assert(progress_width(40) == 28);
+  assert(progress_width(0) == 56);
+  assert(elapsed_text(std::chrono::milliseconds(1234), 3) == "1.234s");
+  assert(elapsed_text(std::chrono::milliseconds(1234), 1) == "1.2s");
+  assert(progress_line(1, 5, 0, "1.2s", "color/alpha", 60) == "1/5 1.2s color/alpha");
+  assert(progress_line(1, 5, 2, "1.2s", "color/alpha", 60) == "1/5 1.2s fail=2 color/alpha");
+  const std::string name = "core_functions/color/very_long_archive_name.hrx:invalid_argument";
+  for (short columns = 1; columns <= 200; ++columns) {
+    const size_t width = progress_width(columns);
+    const std::string line = progress_line(1000000, 1000000, 1000000, "123456.7s", name, width);
+    assert(line.size() <= width && line.size() <= 60);
+  }
+  const std::string shortened = progress_line(10, 100, 0, "1.2s", name, 56);
+  assert(shortened.size() == 56 && shortened.find("...") != std::string::npos);
+  assert(shortened.substr(shortened.size() - 16) == "invalid_argument");
+  assert(shorten_progress("bad\r\n\t\033name", 60) == "bad????name");
+}
+
 static std::string test_executable;
 
 FILE* open_binary(const std::string& path, bool write) {
@@ -139,6 +161,12 @@ static int fake_worker(const std::string& mode)
   if (!write_number(stdout, 0) || !write_number(stdout, Result::PASS) ||
       !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
   if (mode == "crash") return 3;
+  if (mode == "duplicate-start" || mode == "unfinished-start") {
+    write_number(stdout, 1); write_number(stdout, CASE_STARTED); write_string(stdout, "");
+    write_number(stdout, mode == "duplicate-start" ? 1 : 2);
+    write_number(stdout, mode == "duplicate-start" ? CASE_STARTED : Result::PASS);
+    write_string(stdout, ""); std::fflush(stdout); return 0;
+  }
   if (mode == "truncated") { write_number(stdout, 1); std::fflush(stdout); return 0; }
   if (mode == "oversized") {
     write_number(stdout, 1); write_number(stdout, Result::FAIL);
@@ -170,6 +198,15 @@ static void cli_subprocess_output()
   std::string out;
   assert(cli_run("--help", out) == 0 && out.find("usage: sass-spec ") != std::string::npos);
   assert(out.find("--work-dir") == std::string::npos);
+  assert(out.find("Perl") == std::string::npos && out.find("perl") == std::string::npos);
+  const std::string help_output = normalized_text(out);
+  assert(help_output.find("Selection:\n  PATH") != std::string::npos);
+  assert(help_output.find("--filter TEXT selects cases whose full name contains") != std::string::npos);
+  assert(help_output.find("[PATH ... | FILTER]") == std::string::npos);
+  assert(help_output.find("    sass-spec core_functions/color/alpha.hrx\n") != std::string::npos);
+  assert(help_output.find("    sass-spec directives/import directives/use\n") != std::string::npos);
+  assert(help_output.find("    sass-spec --filter precision\n") != std::string::npos);
+  assert(help_output.find("    sass-spec --filter alpha core_functions/color\n") != std::string::npos);
   assert(cli_run("--unknown", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run("--work-dir=runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run("-w runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
@@ -185,15 +222,24 @@ static void cli_subprocess_output()
   assert(out.find("PASS -dash") != std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run(common + "ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run(common + "ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
+  assert(cli_run(common + "--filter ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run(common + "--filter good good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run(common + "--filter good ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
   assert(cli_run(common + "-f good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run("-rrunner-cli-fixture -j24 -fgood", out) == 0);
   assert(out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run("-rrunner-cli-fixture -vj2 -fgood", out) == 0);
   assert(out.find("PASS good") != std::string::npos);
-  const std::string attached_output = out;
+  const size_t elapsed = out.rfind(" elapsed=");
+  assert(elapsed != std::string::npos);
+  const char* timing = out.c_str() + elapsed + 9;
+  char* timing_end = NULL;
+  assert(std::strtod(timing, &timing_end) >= 0 && timing_end != timing);
+  assert(normalized_text(timing_end) == "s");
+  const std::string attached_output = out.substr(0, elapsed);
   assert(cli_run(common + "--verbose --jobs=2 --filter=good", out) == 0);
-  assert(out == attached_output);
+  assert(out.substr(0, out.rfind(" elapsed=")) == attached_output);
   assert(cli_run(common + "-vj 2 -fgood", out) == 0 && out.find("PASS good") != std::string::npos);
   assert(cli_run(common + "-j=2 -fgood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run("-vh", out) == 0 && out.find("usage: sass-spec") != std::string::npos);
@@ -203,7 +249,7 @@ static void cli_subprocess_output()
   assert(cli_run(common + "-j --", out) != 0 && out.find("requires an argument") != std::string::npos);
   assert(cli_run(common + "-v -- -dash", out) == 0 && out.find("PASS -dash") != std::string::npos);
   assert(cli_run(common + "--unpack-once", out) != 0 && out.find("unrecognized option") != std::string::npos);
-  const char* broken[] = { "crash", "truncated", "oversized", "duplicate", "invalid-index" };
+  const char* broken[] = { "crash", "truncated", "oversized", "duplicate", "invalid-index", "duplicate-start", "unfinished-start" };
   for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); ++i) {
     test_worker_mode(broken[i]);
     assert(cli_run(common + "--jobs=1 --verbose", out) != 0);
@@ -424,6 +470,7 @@ int main(int argc, char** argv)
   TEST_BEGIN();
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
+  TEST_RUN(progress_formatting());
   TEST_RUN(end_version_is_unsupported());
   TEST_RUN(metadata_yaml_values());
   TEST_RUN(cli_subprocess_output());

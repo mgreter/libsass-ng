@@ -133,8 +133,12 @@ static void check_console()
   assert(Terminal::isConsoleAttached());
   assert(Terminal::isConsoleAttached(true));
   assert(Terminal::hasColorSupport());
-  assert(Terminal::getColumns() == info.dwMaximumWindowSize.X);
-  assert(Terminal::getColumns(true) == info.dwMaximumWindowSize.X);
+  assert(Terminal::getColumns() == info.srWindow.Right - info.srWindow.Left + 1);
+  assert(Terminal::getColumns(true) == info.srWindow.Right - info.srWindow.Left + 1);
+  SMALL_RECT narrow = { 0, 0, 19, 0 };
+  assert(SetConsoleWindowInfo(console.buffer(), TRUE, &narrow));
+  assert(Terminal::getColumns() == 20);
+  assert(Terminal::getColumns(true) == 20);
   assert(Terminal::hasUnicodeSupport() == (GetConsoleOutputCP() == CP_UTF8));
   std::ostringstream capture;
   std::streambuf* previous = std::cout.rdbuf(capture.rdbuf());

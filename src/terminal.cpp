@@ -37,9 +37,8 @@ namespace Terminal {
     // Get information of the screen buffer
     CONSOLE_SCREEN_BUFFER_INFO csbi;
     HANDLE handle = GetStdHandle(fd);
-    GetConsoleScreenBufferInfo(handle, &csbi);
-    // csbi.srWindow.Right - csbi.srWindow.Left
-    return csbi.dwMaximumWindowSize.X;
+    if (!GetConsoleScreenBufferInfo(handle, &csbi)) return SassDefaultColumns;
+    return static_cast<short>(csbi.srWindow.Right - csbi.srWindow.Left + 1);
     #else
     int fd = open("/dev/tty", O_RDWR);
     struct winsize ws;

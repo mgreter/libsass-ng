@@ -139,11 +139,19 @@ make test-full SASS_SPEC_ARGS="--filter precision"
 
 Run `--help` for selection and filtering options. `-v`/`--verbose` prints all
 cases without progress. By default an interactive terminal displays live
-carriage-return progress; redirected output contains failures and the final
-summary only. A single positional value that is not an existing selector is a
-literal case-name substring filter, similar to the Perl runner; Perl extraction
-flags are not supported. Selectors are relative to
-`--root`; with none, discovery is recursive. Short options accepting values may
+carriage-return progress: completed/total, elapsed seconds, failures when present,
+and one currently active case (workers run cases in parallel). Long case names
+are shortened with `...`; the entire line uses at most 70% of the detected terminal
+columns, capped at 60 characters, and adapts on subsequent updates after resizing.
+Redirected output contains failures and the final summary only. The summary adds
+`elapsed=1.234s`, measured with a monotonic clock from runner startup through
+discovery, worker execution and result reporting. Positional arguments always
+select directories or HRX archives relative to `--root`; missing paths are errors.
+Use `--filter TEXT` (or `-f TEXT`) for literal case-name substring matching.
+It filters within the selected paths, or across the entire root when none are
+supplied. For example, `sass-spec --filter alpha core_functions/color` searches
+only the color directory; `sass-spec --filter precision` searches the entire root.
+With no selections or filter, discovery is recursive across the entire root. Short options accepting values may
 be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 `--` ends option parsing. `--jobs` bounds isolated compiler processes to
 1–256; this prevents unsafe cross-thread compiler state sharing.
@@ -174,6 +182,18 @@ warnings). No CSS differences were reported in that run. These are recorded
 failures, not skipped cases or a claim that the full suite passes. Canonical
 expectations were not changed. This measurement used the VFS runner and
 the LibSass-owned spec checkout at `1b1e2ed2`.
+
+On 2026-12-04, builtin argument validation was moved before global deprecation
+warnings and rectangular-space hue errors were aligned with Dart Sass. The
+remaining complete-diagnostic differences were captured in LibSass-specific
+expectations, without changing canonical expectations. The updated spec checkout
+`59f07647f` includes three additional nested-import regressions: all **15,344 cases
+passed**, with zero failures, skips, unsupported cases or todos, using 24 workers
+and `SASS_HASH_SEED=12345`. All 123 originally failing cases had matching complete
+LibSass stderr, and all 115 primary errors matched canonical and Dart controls.
+The native aggregate completed 90 suites (89 passing, one explicit allocator
+skip); MSVC built successfully, and 51 Perl HRX/ownership/plugin checks passed.
+These Windows results do not establish POSIX runtime or full Dart-suite success.
 
 A separate Windows MinGW reproduction on 2026-12-03 copied
 `directives/import/nested_functions_coverage.hrx` 96 times and ran 24 workers.

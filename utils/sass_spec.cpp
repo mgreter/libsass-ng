@@ -4,8 +4,10 @@
 #define _WIN32_WINNT 0x0600
 #endif
 #endif
+#include "terminal.hpp"
 #include <sass.h>
 #include "hrx_filesystem.hpp"
+#include <iomanip>
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -34,6 +36,43 @@
 #endif
 
 namespace {
+using Clock = std::chrono::steady_clock;
+
+std::string elapsed_text(Clock::duration elapsed, int precision)
+{
+  std::ostringstream text;
+  text << std::fixed << std::setprecision(precision)
+       << std::chrono::duration<double>(elapsed).count() << "s";
+  return text.str();
+}
+
+size_t progress_width(short columns)
+{
+  return (std::min)(size_t(60), static_cast<size_t>(columns > 0 ? columns : 80) * 7 / 10);
+}
+
+std::string shorten_progress(const std::string& text, size_t width)
+{
+  std::string safe = text;
+  for (size_t i = 0; i < safe.size(); ++i)
+    if (static_cast<unsigned char>(safe[i]) < 32 || static_cast<unsigned char>(safe[i]) > 126) safe[i] = '?';
+  if (safe.size() <= width) return safe;
+  if (width <= 3) return safe.substr(0, width);
+  const size_t head = (width - 3) / 3;
+  return safe.substr(0, head) + "..." + safe.substr(safe.size() - (width - 3 - head));
+}
+
+std::string progress_line(size_t completed, size_t total, size_t failed,
+    const std::string& elapsed, const std::string& current, size_t width)
+{
+  std::ostringstream prefix;
+  prefix << completed << "/" << total << " " << elapsed;
+  if (failed) prefix << " fail=" << failed;
+  const std::string status = prefix.str();
+  if (current.empty() || status.size() + 1 >= width) return shorten_progress(status, width);
+  return status + " " + shorten_progress(current, width - status.size() - 1);
+}
+
 struct Archive {
   std::string path;
   std::string physical_dir;
@@ -50,6 +89,7 @@ struct Options {
 enum TodoMode { DEFAULT_TODO, RUN_TODO, PROBE_TODO };
 struct Case { Archive* archive; std::string dir, input; Options options; std::string unsupported; TodoMode mode; Case() : mode(DEFAULT_TODO) {} };
 struct Result { std::string name, detail; enum Kind { PASS, FAIL, SKIP, UNSUPPORTED, TODO } kind; };
+const unsigned int CASE_STARTED = Result::TODO + 1;
 
 bool read_file(const std::string& path, std::string& content)
 {
@@ -640,6 +680,9 @@ int worker_main(unsigned int index, unsigned int count) {
     Archive archive; Case c;
     ok = read_case(in, c, archive);
     if (!ok || i % count != index) continue;
+    ok = write_number(out, i) && write_number(out, CASE_STARTED) &&
+      write_string(out, "") && std::fflush(out) == 0;
+    if (!ok) break;
     Result r;
     try { r = run_case(c, root, fixtures.vfs); }
     catch (const std::exception& e) { r.kind = Result::FAIL; r.detail = std::string("runner exception: ") + e.what(); }
@@ -780,6 +823,7 @@ int main(int argc, char** argv)
     if (*end1 || *end2 || count == 0 || count > 256 || index >= count) return 2;
     return worker_main(static_cast<unsigned int>(index), static_cast<unsigned int>(count));
   }
+  const Clock::time_point started = Clock::now();
   const char* configured_root = std::getenv("SASS_SPEC_PATH");
   CommandLine cli;
   cli.root = configured_root && *configured_root ? std::string(configured_root) + "/spec" : "sass-spec/spec";
@@ -815,13 +859,37 @@ int main(int argc, char** argv)
   sass_delete_compiler(parser_compiler); command_line = NULL;
   for (int i = end_options + 1; i < argc; ++i) cli.paths.push_back(argv[i]);
   if (cli.help) {
-    std::cout << "usage: sass-spec [OPTIONS] [PATH ... | FILTER]\n"
-      << "PATH selects a directory or HRX archive relative to --root; a single\n"
-      << "nonexistent PATH is a literal case-name filter, like the Perl runner.\n"
-      << "Short options accept attached values (e.g. -j24); use -- to end options.\n"
-      << "This runner does not implement Perl unpack flags.\n"
-      << "Examples: sass-spec --run-todo -j24; sass-spec --probe-todo --filter precision\n";
-    if (help) { std::cout << help; sass_free_c_string(help); }
+    std::cout << "usage: sass-spec [OPTIONS] [PATH ...]\n\n"
+      << "Selection:\n"
+      << "  PATH ... selects one or more directories or HRX archives under --root.\n"
+      << "    Directories are searched recursively; paths are relative to --root.\n"
+      << "  --filter TEXT selects cases whose full name contains the literal text.\n"
+      << "    With PATHs, filter only within those selections.\n"
+      << "    Without PATHs, filter across the entire spec root.\n"
+      << "  With neither PATHs nor --filter, run the entire spec root.\n\n"
+      << "Options:\n"
+      << "  Use -- to end option parsing.\n";
+    if (help) {
+      std::istringstream lines(help);
+      std::string line;
+      while (std::getline(lines, line)) std::cout << "  " << line << "\n";
+      sass_free_c_string(help);
+    }
+    std::cout << "\nExamples:\n"
+      << "  All cases, including todos, with 24 workers:\n"
+      << "    sass-spec --run-todo -j24\n"
+      << "  One directory (PATH):\n"
+      << "    sass-spec core_functions/color\n"
+      << "  One archive (PATH):\n"
+      << "    sass-spec core_functions/color/alpha.hrx\n"
+      << "  Multiple selections (PATH ...):\n"
+      << "    sass-spec directives/import directives/use\n"
+      << "  Case-name substring across the entire root:\n"
+      << "    sass-spec --filter precision\n"
+      << "  Filter within a directory:\n"
+      << "    sass-spec --filter alpha core_functions/color\n"
+      << "  Probe todos matching a filter across the entire root:\n"
+      << "    sass-spec --probe-todo --filter precision\n";
     return 0;
   }
   if (cli.run_todo && cli.probe_todo) { std::cerr << "--run-todo and --probe-todo conflict\n"; return 2; }
@@ -832,10 +900,6 @@ int main(int argc, char** argv)
   std::string root = absolute_path(cli.root), filter = cli.filter;
   std::vector<std::string> paths = cli.paths;
   if (root.empty()) { std::cerr << "cannot resolve spec root\n"; return 2; }
-  if (paths.size() == 1 && filter.empty() && !ends(paths[0], ".hrx") &&
-      file_exists(root + "/" + paths[0]) == 0) {
-    filter = paths[0]; paths.clear();
-  }
   if (paths.empty()) paths.push_back("");
   std::vector<Selected> selections;
   for (size_t i = 0; i < paths.size(); ++i) {
@@ -948,7 +1012,17 @@ int main(int argc, char** argv)
   std::atomic<size_t> active(0), peak(0);
   std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
-  size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0, progress_todo = 0;
+  size_t completed = 0, progress_failed = 0, progress_unsupported = 0, previous_width = 0;
+  std::vector<size_t> running(jobs, cases.size());
+  const auto show_progress = [&](const std::string& current) {
+    if (cli.verbose || !terminal) return;
+    const size_t width = progress_width(Terminal::getColumns());
+    const std::string line = progress_line(completed, cases.size(), progress_failed + progress_unsupported,
+      elapsed_text(Clock::now() - started, 1), current, width);
+    std::cout << "\r" << line << std::string((std::min)(previous_width, width) > line.size()
+      ? (std::min)(previous_width, width) - line.size() : 0, ' ') << std::flush;
+    previous_width = line.size();
+  };
   std::vector<std::thread> workers;
   std::vector<int> statuses(jobs, -1);
   std::vector<int> errors(jobs, 0);
@@ -980,25 +1054,36 @@ int main(int argc, char** argv)
         if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
         unsigned int index, kind; std::string detail;
         if (!read_number(child.output, index) || !read_number(child.output, kind) ||
-            index >= cases.size() || index % jobs != j || kind > Result::TODO || !read_string(child.output, detail)) {
+            index >= cases.size() || index % jobs != j || kind > CASE_STARTED || !read_string(child.output, detail)) {
           read_ok = false; break;
         }
         std::lock_guard<std::mutex> lock(result_mutex);
         if (received[index]) { read_ok = false; break; }
+        if (kind == CASE_STARTED) {
+          if (running[j] != cases.size() || !detail.empty()) { read_ok = false; break; }
+          running[j] = index;
+          show_progress(results[index].name);
+          continue;
+        }
+        if (running[j] != cases.size() && running[j] != index) { read_ok = false; break; }
+        running[j] = cases.size();
         received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail.swap(detail);
         ++completed;
         if (kind == Result::FAIL) ++progress_failed;
-        else if (kind == Result::SKIP) ++progress_skipped;
         else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
-        else if (kind == Result::TODO) ++progress_todo;
-        if (!cli.verbose && terminal)
-          std::cout << "\r" << completed << "/" << cases.size() << " completed fail=" << progress_failed
-                    << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << " todo=" << progress_todo << std::flush;
+        std::string current;
+        for (size_t k = 0; k < running.size(); ++k)
+          if (running[k] != cases.size()) { current = results[running[k]].name; break; }
+        show_progress(current);
       }
       if (child.output && std::fclose(child.output) != 0) read_ok = false;
       if (writer.joinable()) writer.join();
       statuses[j] = wait_worker(child);
       if (!read_ok || !write_ok) errors[j] = 1;
+      {
+        std::lock_guard<std::mutex> lock(result_mutex);
+        running[j] = cases.size();
+      }
       active.fetch_sub(1);
     }));
   } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }
@@ -1019,6 +1104,7 @@ int main(int argc, char** argv)
       std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];
-  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo << " peak-workers=" << peak.load() << "\n";
+  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo << " peak-workers=" << peak.load()
+            << " elapsed=" << elapsed_text(Clock::now() - started, 3) << "\n";
   return failed || unsupported || cases.empty() ? 1 : 0;
 }
