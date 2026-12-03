@@ -133,11 +133,26 @@ static void test_parser_cases(void)
     { SASS_IMPORT_SCSS, "a{x:1e+}", "Expected digit.", NULL },
     { SASS_IMPORT_SCSS, "@import \"unterminated", "Expected \".", NULL },
     { SASS_IMPORT_SCSS, "a{x:url(foo}", "expected \"{\".", NULL },
+    { SASS_IMPORT_SCSS, "@forward \"sass:math\" with ($x: 1 !foo);", "Invalid flag name.", NULL },
+    { SASS_IMPORT_SCSS, "@function f($a...){@return 1} a{x:f(()..., 1...)}",
+      "Variable keyword arguments must be a map (was $keywordRest).", NULL },
+    { SASS_IMPORT_SCSS, "@mixin f($a...){x:1} a{@include f((1,)..., 1...)}",
+      "Variable keyword arguments must be a map (was $keywordRest).", NULL },
+    { SASS_IMPORT_SCSS, "@use \"sass:selector\"; a{x:selector.parse(\"a:foo(url(\")}",
+      "$selector: expected \")\".", NULL },
+    { SASS_IMPORT_SCSS, "a:foo(\"hello\\\r\nworld\") {x:y}", "Expected \".", NULL },
     { SASS_IMPORT_CSS, "a{x:calc(foo.$bar)}", "expected \"{\".", NULL },
     { SASS_IMPORT_CSS, "@import \"x.css\" // comment\n;",
       "Silent comments aren't allowed in plain CSS.", NULL },
     { SASS_IMPORT_CSS, "a {x: +foo}", "Operators aren't allowed in plain CSS.", NULL },
     { SASS_IMPORT_SCSS, "a:url(foo) {x:y}", NULL, "a:url(foo) {\n  x: y;\n}\n" },
+    { SASS_IMPORT_SCSS, "a{b::before{x:y}}", NULL, "a b::before {\n  x: y;\n}\n" },
+    { SASS_IMPORT_SCSS, "@use \"sass:selector\"; a{x:selector.parse(\"a:foo(url)\")}",
+      NULL, "a {\n  x: a:foo(url);\n}\n" },
+    { SASS_IMPORT_SCSS, "@use \"sass:selector\"; a{x:selector.parse(\"a:foo(url(a!b))\")}",
+      NULL, "a {\n  x: a:foo(url(a!b));\n}\n" },
+    { SASS_IMPORT_SASS, "@import url.css\na\n  x: y\n", NULL,
+      "@import \"url.css\";\na {\n  x: y;\n}\n" },
     { SASS_IMPORT_SCSS, "a{x:1 u+1?}", NULL, "a {\n  x: 1 u+1?;\n}\n" },
     { SASS_IMPORT_SCSS, "a {--foo: \\75 xx(foo);}", NULL,
       "a {\n  --foo: uxx(foo);\n}\n" },
@@ -160,11 +175,28 @@ static void test_parser_cases(void)
   }
 }
 
+static void test_if_keyword_rest(void)
+{
+  struct SassCompiler* compiler = compiler_for(
+    "a{x:if((true, 1, 2)..., 1...)}", SASS_IMPORT_SCSS);
+  const struct SassError* error;
+  const char* warning;
+  compile(compiler);
+  error = sass_compiler_get_error(compiler);
+  warning = sass_compiler_get_warn_string(compiler);
+  assert(sass_compiler_get_status(compiler) == 1 && error);
+  assert(strcmp(sass_error_get_string(error),
+    "Variable keyword arguments must be a map (was $keywordRest).") == 0);
+  assert(warning && strstr(warning, "DEPRECATION WARNING [if-function]"));
+  sass_delete_compiler(compiler);
+}
+
 int main(void)
 {
   test_callback_results();
   test_message_overrides();
   test_selector_and_namespace();
   test_parser_cases();
+  test_if_keyword_rest();
   return 0;
 }

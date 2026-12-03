@@ -311,6 +311,34 @@ static void check_nan_stringify(void)
   sass_delete_value(number);
 }
 
+static void check_deep_value_stringify(void)
+{
+  struct SassValue* value = sass_make_number(1, "");
+  struct SassValue* text;
+  size_t i;
+  assert(value != NULL);
+  for (i = 0; i < 520; ++i) {
+    struct SassValue* outer = sass_make_list(SASS_COMMA, false);
+    assert(outer != NULL);
+    sass_list_push(outer, value);
+    sass_delete_value(value);
+    value = outer;
+  }
+  text = sass_value_stringify(value, false, 10);
+  assert(text != NULL && sass_value_is_error(text));
+  assert(strstr(sass_error_get_message(text), "Too deep recursion detected") != NULL);
+  sass_delete_value(text);
+  sass_delete_value(value);
+
+  value = sass_make_number(7, "px");
+  assert(value != NULL);
+  text = sass_value_stringify(value, false, 10);
+  assert(text != NULL && sass_value_is_string(text));
+  assert(strcmp(sass_string_get_value(text), "7px") == 0);
+  sass_delete_value(text);
+  sass_delete_value(value);
+}
+
 static void check_empty_lookup(void)
 {
   struct SassCompiler* compiler = new_compiler();
@@ -380,6 +408,7 @@ int main(void)
   check_value_accessors();
   check_colored_warnings();
   check_nan_stringify();
+  check_deep_value_stringify();
   check_empty_lookup();
   check_long_error_span();
   check_non_css_values();
