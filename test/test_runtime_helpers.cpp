@@ -125,6 +125,8 @@ static void check_source_positions()
   assert(Offset::init(0, 2) * 3 == Offset::init(0, 6));
   assert(Offset::init(1, 2) * 3 == Offset::init(3, 2));
   const SourceSpan span(source, start, Offset::init(0, 3));
+  assert(sass::string(span.getFileName()) == "input.scss");
+  assert(span.getContent() == source->content());
   assert(span.first(1) == SourceSpan(source, start, Offset::init(0, 1)));
   Number left(span, 1);
   Number right(SourceSpan(source, end, Offset::init(0, 2)), 2);
@@ -181,6 +183,11 @@ static void check_file_search()
   assert(File::find_file("missing-runtime-file", cwd, paths, cache).empty());
   assert(File::find_include(name, cwd, paths, false, cache) == path);
   assert(File::find_include("missing-runtime-file", cwd, paths, true, cache).empty());
+#ifdef _WIN32
+  assert(File::file_exists("//?/" + path, cwd, cache));
+  const sass::string invalid_utf8(1, static_cast<char>(0x80));
+  assert(File::get_long_path(invalid_utf8) == invalid_utf8);
+#endif
 }
 
 static void check_scanner_diagnostics()

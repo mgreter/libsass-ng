@@ -8,21 +8,26 @@
 #endif
 
 static char version[256];
+static int null_version;
 static int initialized;
 static uint32_t seed;
 
 TEST_EXPORT void fixture_set_version(const char* value)
 {
+  null_version = value == 0;
+  if (null_version) return;
   size_t length = strlen(value);
   if (length >= sizeof(version)) length = sizeof(version) - 1;
   memcpy(version, value, length);
   version[length] = '\0';
 }
 
+#ifndef TEST_PLUGIN_NO_VERSION
 TEST_EXPORT const char* libsass_get_version(void)
 {
-  return version;
+  return null_version ? 0 : version;
 }
+#endif
 
 TEST_EXPORT const char* libsass_set_seed_function(uint32_t value)
 {

@@ -9,7 +9,9 @@
 
 namespace {
 bool countAllocations = false;
+bool failAllocations = false;
 size_t allocations = 0;
+size_t allocationFailures = 0;
 std::atomic<size_t> destroyed(0);
 
 struct Node : Sass::RefCounted {
@@ -38,6 +40,10 @@ Sass::SharedPtr<Node> staticRoot;
 void* operator new(size_t size)
 {
   if (countAllocations) ++allocations;
+  if (failAllocations) {
+    ++allocationFailures;
+    throw std::bad_alloc();
+  }
   if (void* ptr = std::malloc(size ? size : 1)) return ptr;
   throw std::bad_alloc();
 }
@@ -78,8 +84,19 @@ int main()
   std::thread worker([] {
     static thread_local Sass::SharedPtr<Node> late;
     late = chain(10000);
+    // Initialize the queue owner after late, so late outlives it.
+    chain(1);
   });
   worker.join();
-  assert(destroyed == 111006);
+  assert(destroyed == 111007);
+  {
+    Sass::SharedPtr<Node> root = new Node;
+    for (int i = 0; i < 8192; ++i) root->children.emplace_back(new Node);
+    failAllocations = true;
+    root = nullptr;
+    failAllocations = false;
+  }
+  assert(allocationFailures > 0);
+  assert(destroyed == 119200);
   staticRoot = chain(10000);
 }

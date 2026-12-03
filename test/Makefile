@@ -50,8 +50,8 @@ test_compiler_edge_errors: build/test_compiler_edge_errors
 test_runtime_helpers: build/test_runtime_helpers
 	build/test_runtime_helpers
 
-test_plugin_loading: build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT)
-	build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT)
+test_plugin_loading: build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT) build/plugin-fixtures/no-version.$(PLUGIN_EXT)
+	build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT) build/plugin-fixtures/no-version.$(PLUGIN_EXT)
 
 test_external_callable: build/test_external_callable
 	build/test_external_callable
@@ -273,6 +273,9 @@ build/plugin-fixtures: | build
 
 build/plugin-fixtures/fixture.$(PLUGIN_EXT): plugin_fixture.c | build/plugin-fixtures
 	$(CC) $(CFLAGS) $(PLUGIN_FLAGS) -std=c99 -o $@ $<
+
+build/plugin-fixtures/no-version.$(PLUGIN_EXT): plugin_fixture.c | build/plugin-fixtures
+	$(CC) $(CFLAGS) $(PLUGIN_FLAGS) -std=c99 -DTEST_PLUGIN_NO_VERSION -o $@ $<
 
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread

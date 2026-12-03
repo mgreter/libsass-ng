@@ -134,9 +134,13 @@ The AST suites exercise value and selector operations directly; the diagnostic
 and built-in suites check internal helper behavior as well as compiler output.
 `test_runtime_helpers` checks terminal formatting, source positions, source-map
 composition, interpolated diagnostic lines, scanner failures and utility helpers.
-`test_plugin_loading` builds its own C shared-library fixture in
-`test/build/plugin-fixtures` and checks version rejection, initialization and
-missing-library diagnostics without depending on installed plugins.
+`test_plugin_loading` builds C shared-library fixtures in
+`test/build/plugin-fixtures` and checks null/incompatible version rejection,
+initialization, missing version exports, missing libraries and invalid Windows
+UTF-8 paths without depending on installed plugins. Direct invocations take
+both the ordinary fixture and the `no-version` fixture paths.
+`test_release_queue` verifies allocation-failure fallback and destruction after
+thread-local queue teardown, in addition to allocation-free normal releases.
 
 Other individually named targets include `test_ordered_map`,
 `test_character`, `test_string_utils`, `test_source_data`, `test_lurlparser`,

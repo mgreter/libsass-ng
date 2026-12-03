@@ -14,7 +14,7 @@
 
 int main(int argc, char** argv)
 {
-  assert(argc == 2);
+  assert(argc == 3);
   const sass::string path = Sass::File::rel2abs(argv[1], Sass::get_pwd(), Sass::get_pwd());
 #ifdef _WIN32
   HMODULE handle = LoadLibraryA(path.c_str());
@@ -38,6 +38,8 @@ int main(int argc, char** argv)
   assert(set_version && get_initializations && get_seed);
   Sass::Compiler compiler;
   Sass::Plugins plugins(compiler);
+  set_version(nullptr);
+  assert(!plugins.load_plugin(path));
   set_version("incompatible-test-version");
   assert(!plugins.load_plugin(path));
   assert(get_initializations() == 0);
@@ -54,10 +56,20 @@ int main(int argc, char** argv)
   assert(plugins.load_plugins(path + "/missing/") == 0);
   std::ostringstream errors;
   std::streambuf* previous = std::cerr.rdbuf(errors.rdbuf());
+  const bool missing_export = plugins.load_plugin(argv[2]);
   const bool loaded = plugins.load_plugin(path + ".does-not-exist");
+#ifdef _WIN32
+  const size_t invalid_path = plugins.load_plugins(sass::string(1, static_cast<char>(0x80)));
+#endif
   std::cerr.rdbuf(previous);
+  assert(!missing_export);
   assert(!loaded);
+  assert(errors.str().find("failed loading 'libsass_support'") != std::string::npos);
   assert(errors.str().find("failed loading plugin") != std::string::npos);
+#ifdef _WIN32
+  assert(invalid_path == 0);
+  assert(errors.str().find("plugin path contains invalid utf8") != std::string::npos);
+#endif
 #ifdef _WIN32
   FreeLibrary(handle);
 #else
