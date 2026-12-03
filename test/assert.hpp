@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <iomanip>
-#include "../src/memory/allocator.hpp"
+#include "../src/memory_allocator.hpp"
 #include "../src/source_offset.hpp"
 
 sass::string escape_string(const sass::string& str) {

@@ -99,6 +99,7 @@ namespace Sass {
       return SASS_MEMORY_NEW_DBG(CustomWarning, this);
     }
 
+    IMPLEMENT_ISA_CASTER(CustomWarning);
   };
 
   ///////////////////////////////////////////////////////////////////////

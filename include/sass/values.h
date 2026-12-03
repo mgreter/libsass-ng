@@ -105,6 +105,7 @@ extern "C" {
   ADDAPI struct SassValue* ADDCALL sass_make_list(enum SassSeparator sep, bool is_bracketed);
   ADDAPI struct SassValue* ADDCALL sass_make_map(void);
   ADDAPI struct SassValue* ADDCALL sass_make_error(const char* msg);
+  // Returning a warning from a custom function emits it and evaluates to null.
   ADDAPI struct SassValue* ADDCALL sass_make_warning(const char* msg);
 
   // Generic destructor function for all types

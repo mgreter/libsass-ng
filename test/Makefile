@@ -7,10 +7,13 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_util_string test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c
 
 test_external_callable: build/test_external_callable
 	build/test_external_callable
+
+test_external_callable_c: build/test_external_callable_c
+	build/test_external_callable_c
 
 test_math_pow: build/test_math_pow
 	build/test_math_pow
@@ -32,6 +35,8 @@ test_memory_allocator: build/test_memory_allocator
 
 test_shared_ptr: build/test_shared_ptr
 	build/test_shared_ptr
+
+test_util_string: test_string_utils
 
 test_ordered_map: build/test_ordered_map
 	build/test_ordered_map
@@ -99,14 +104,14 @@ build/test_math_trig: test_math_trig.cpp ../src/capi_sass.hpp | build
 build/test_scope_guard_semantics: test_scope_guard_semantics.cpp | build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
-build/test_calc_names: test_calc_names.cpp ../src/calc_names.hpp build
-	$(CXX) $(CXXFLAGS) -o $@ $<
+build/test_calc_names: test_calc_names.cpp ../src/calc_names.hpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_interpolation_buffer: test_interpolation_buffer.cpp ../src/interpolation.hpp build
 	$(CXX) $(CXXFLAGS) -o $@ $<
 
-build/test_shared_ptr: test_shared_ptr.cpp ../src/memory/shared_ptr.cpp | build
-	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/memory/shared_ptr.cpp -o build/test_shared_ptr test_shared_ptr.cpp
+build/test_shared_ptr: test_shared_ptr.cpp ../src/shared_ptr.cpp ../src/shared_ptr.hpp ../src/memory_allocator.cpp | build
+	$(CXX) $(CXXFLAGS) ../src/memory_allocator.cpp ../src/shared_ptr.cpp -o $@ $<
 
 build/test_ordered_map: test_ordered_map.cpp ../src/memory/shared_ptr.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp -o build/test_ordered_map test_ordered_map.cpp
@@ -114,8 +119,8 @@ build/test_ordered_map: test_ordered_map.cpp ../src/memory/shared_ptr.cpp | buil
 build/test_character: test_character.cpp ../src/character.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/character.cpp -o build/test_character test_character.cpp
 
-build/test_string_utils: test_string_utils.cpp ../src/string_utils.cpp | build
-	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/character.cpp ../src/string_utils.cpp -o build/test_string_utils test_string_utils.cpp
+build/test_string_utils: test_util_string.cpp ../src/string_utils.cpp ../src/string_utils.hpp ../src/character.hpp | build
+	$(CXX) $(CXXFLAGS) -o $@ test_util_string.cpp ../src/character.cpp ../src/string_utils.cpp
 
 build/test_source_data: test_source_data.cpp ../src/source.cpp ../src/offset.cpp ../src/position.cpp | build
 	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/randomize.cpp -o build/test_source_data test_source_data.cpp ../src/source.cpp ../src/source_span.cpp ../src/source_state.cpp ../src/offset.cpp ../src/position.cpp
@@ -130,6 +135,12 @@ build/test_units: test_units.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_external_callable: test_external_callable.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_external_callable_c.o: test_external_callable.c $(LIBSASS_TEST_LIB) | build
+	$(CC) -I ../include/ -I ../src/ -g -O1 -std=c99 -c -o $@ $<
+
+build/test_external_callable_c: build/test_external_callable_c.o $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
@@ -168,4 +179,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_external_callable test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
+.PHONY: test test_external_callable test_external_callable_c test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean

@@ -683,6 +683,7 @@ namespace Sass {
       // Note: c_args and c_val are released below
       logger.addWarning(message,
         Logger::WARN_CAPI_FN);
+      value = SASS_MEMORY_NEW(Null, pstate);
     }
     // Must be released before the arguments (checks them)
     releaseCapiResult(c_val, c_args);

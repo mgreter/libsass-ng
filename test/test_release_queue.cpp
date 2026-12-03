@@ -49,6 +49,16 @@ void operator delete(void* ptr) noexcept
 
 int main()
 {
+  #if defined(__MINGW32__)
+  {
+    // MinGW keeps a std::vector release queue per thread; warm its capacity
+    // before checking that a typical release cascade does not allocate.
+    Sass::SharedPtr<Node> root = new Node;
+    for (int i = 0; i < 8; ++i) root->children.emplace_back(new Node);
+    root = nullptr;
+    destroyed = 0;
+  }
+  #endif
   {
     Sass::SharedPtr<Node> root = new Node;
     for (int i = 0; i < 4; ++i) root->children.emplace_back(new Node);

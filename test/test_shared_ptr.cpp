@@ -1,4 +1,4 @@
-#include "../src/memory/shared_ptr.hpp"
+#include "../src/shared_ptr.hpp"
 #include "assert.hpp"
 
 #include <iostream>
@@ -6,12 +6,12 @@
 #include <sstream>
 #include <string>
 
-class TestObj : public Sass::SharedObj {
+class TestObj : public Sass::RefCounted {
  public:
   TestObj(bool *destroyed) : destroyed_(destroyed) {}
   ~TestObj() { *destroyed_ = true; }
-  Sass::sass::string to_string() const {
-    Sass::sass::sstream result;
+  sass::string toString() const {
+    sass::sstream result;
     result << "refcount=" << refcount << " destroyed=" << *destroyed_;
     return result.str();
   }
@@ -19,7 +19,7 @@ class TestObj : public Sass::SharedObj {
   bool *destroyed_;
 };
 
-using SharedTestObj = Sass::SharedImpl<TestObj>;
+using SharedTestObj = Sass::SharedPtr<TestObj>;
 
 bool TestOneSharedPtr() {
   bool destroyed = false;
@@ -130,28 +130,28 @@ bool TestDetachNull() {
   return true;
 }
 
-class EmptyTestObj : public Sass::SharedObj {
+class EmptyTestObj : public Sass::RefCounted {
   public:
-    Sass::sass::string to_string() const { return ""; }
+    sass::string toString() const { return ""; }
 };
 
 bool TestComparisonWithSharedPtr() {
-  Sass::SharedImpl<EmptyTestObj> a = new EmptyTestObj();
+  Sass::SharedPtr<EmptyTestObj> a = new EmptyTestObj();
   ASSERT(a == a);
-  Sass::SharedImpl<EmptyTestObj> b = a;
+  Sass::SharedPtr<EmptyTestObj> b = a;
   ASSERT(a == b);
-  Sass::SharedImpl<EmptyTestObj> c = new EmptyTestObj();
+  Sass::SharedPtr<EmptyTestObj> c = new EmptyTestObj();
   ASSERT(a != c);
-  Sass::SharedImpl<EmptyTestObj> nullobj;
+  Sass::SharedPtr<EmptyTestObj> nullobj;
   ASSERT(a != nullobj);
   ASSERT(nullobj == nullobj);
   return true;
 }
 
 bool TestComparisonWithNullptr() {
-  Sass::SharedImpl<EmptyTestObj> a = new EmptyTestObj();
+  Sass::SharedPtr<EmptyTestObj> a = new EmptyTestObj();
   ASSERT(a != nullptr);
-  Sass::SharedImpl<EmptyTestObj> nullobj;
+  Sass::SharedPtr<EmptyTestObj> nullobj;
   ASSERT(nullobj == nullptr);
   return true;
 }
