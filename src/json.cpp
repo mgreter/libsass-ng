@@ -1001,8 +1001,6 @@ static void emit_value(SB *out, const JsonNode *node)
     case JSON_OBJECT:
       emit_object(out, node);
       break;
-    default:
-      assert(false);
   }
 }
 
@@ -1028,8 +1026,6 @@ void emit_value_indented(SB *out, const JsonNode *node, const char *space, int i
     case JSON_OBJECT:
       emit_object_indented(out, node, space, indent_level);
       break;
-    default:
-      assert(false);
   }
 }
 
