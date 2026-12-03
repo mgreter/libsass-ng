@@ -1,8 +1,9 @@
 # Coverage-discovered investigation follow-ups
 
 Recorded 2026-12-03, after the 99.5% coverage campaign. This is an investigation
-inventory, not a list of fixed bugs or a security assessment. No production fixes
-are part of this documentation change.
+inventory, not a security assessment. The original evidence is retained below;
+the follow-up implementation section distinguishes subsequent fixes from open
+leads and intentional compatibility differences.
 
 ## Scope and evidence
 
@@ -24,7 +25,121 @@ are part of this documentation change.
   machine-local artifacts. Source line numbers refer to the reviewed tree and
   can move. Priorities describe investigation order, not vulnerability severity.
 
-## Investigate first: public behavior and recurring failures
+## Follow-up implementation (2026-12-03)
+
+Independent API, evaluator, selector, AST/diagnostic and value/path work was
+started in parallel. The following dispositions supersede the original status
+labels below without erasing their baseline reproducers.
+
+| Lead | Disposition |
+| --- | --- |
+| 1. Nested imports | Still open. The evaluator worker terminated before returning verified results; no crash or runner root cause was established. |
+| 2. Stale C API execution status | Fixed in `2071d495`: return post-write status and detect source-map close failure. |
+| 3. Compiler input syntax | Fixed in `2071d495`: compiler syntax applies to AUTO entrypoints; explicit per-import syntax wins. |
+| 4. Module forwarding/configuration | Still open; no validated evaluator fix was integrated. |
+| 5. At-root context | Still open; no validated evaluator fix was integrated. |
+| 6. Relative paths | Fixed in `42412c8b`: recognize the entire parent component, with public source-map regression coverage. |
+| 7. Selector containment | Fixed in `9bfe483a`: internal unrelated-class false positives and a separate public compound-selector false negative. |
+| 8. Uppercase pseudos | Keep the case-insensitive CSS behavior as an intentional Dart-parser difference; fix lost nested extensions, specificity and semantic dispatch in `9bfe483a`. |
+| 9. Boolean AST strings | Fixed in `faafba4c`: stringify the Boolean value, not pointer presence. |
+| 10. Replacement quote flags | Fixed in `faafba4c`: retain quoted/unquoted state through replacement. |
+| 11. Unnamed unit errors | Fixed in `faafba4c`: pass the message to the correct exception overload. |
+| 12. Numeric remainder | Fixed in `87aa01f3`: truncating remainder and signed zero, consistent with the existing CSS rem contract. |
+| 13. Recommendation namespace | Fixed in `faafba4c`: emit `math.max`, retaining Dart's max workaround. |
+| 14. Negative-chroma branch | Shadowing confirmed, but no supported public witness; leave production serialization unchanged and add normalization controls in `990555fb`. |
+| 15. Internal preconditions/lifetimes | Harden direct temporary-option construction and document source-backed diagnostic spans in `faafba4c`; source-less diagnostic rendering remains unsupported. |
+| 16. Import factory ownership | Fixed in `2071d495`: transferred buffers and partial objects are guarded across allocation failure. |
+
+### Important limits and compatibility decisions
+
+- Findings 1, 4 and 5 are **not fixed**. The evaluator worker failed with a service
+  rejection. Its incomplete patch was saved as
+  `D:\cv-followup-integration-20261203\incomplete-evaluator-agent.patch`, then only
+  those agent-owned partial edits were removed. The final tree retains the
+  original evaluator implementation; do not mistake the saved patch for a
+  reviewed or validated solution. No retry of that blocked investigation was
+  attempted.
+- The simple-selector helper itself has no production callers. Investigation
+  additionally found a supported compound-selector false negative for `.a`
+  versus `:is(.a.b)`; the fix covers both paths while preserving the original
+  public `.a` versus `:is(.b)` false control.
+- Uppercase `:HAS`, `:IS` and `:WHERE` continue to differ from Dart's parser.
+  CSS pseudo-class names are ASCII case-insensitive, so the existing LibSass
+  acceptance was not deliberately regressed. Tests now cover nested extension
+  and specificity consistently. Broader parser normalization, including
+  `:NTH-CHILD`, was not changed and remains a potential follow-up.
+- `Number::remainder` has no production callers; its contract is aligned with
+  `Calc::calc_rem`, which already uses truncating semantics. Ordinary Sass `%`
+  remains distinct. This is an internal correctness fix, not a claim that public
+  modulo was wrong.
+- `Emitter` and `Inspect` now reject direct temporary `OutputOptions` binding at
+  compile time. This intentionally rejects formerly dangling source patterns;
+  it does not change object layout. Valid lvalue owners must still outlive their
+  emitters, and forwarding wrappers can still hide a temporary.
+- The negative-chroma branch is statically unreachable: LCH is consumed by the
+  first returning branch and OKLCH by the second, regardless of the predicates'
+  results. Public construction normalizes negative chroma to positive chroma
+  with a 180-degree hue adjustment. Public normalization, out-of-range-lightness
+  and missing-lightness controls pass, but the intended serializer branch
+  behavior is not resolved by those tests. No speculative deletion was made.
+- Both low-priority cleanup proofs were rechecked, but neither removal is needed
+  for the behavioral fixes. They remain unapplied rather than being used to
+  inflate coverage.
+
+### Infrastructure repairs and verification
+
+Commit `40d637df` restores current offset/source-interpolation tests and guards
+MemoryPool ownership assertions with the existing custom-allocator configuration.
+MemoryPool was **not removed**; it is conditionally compiled. The LUrlParser
+implementation, by contrast, is entirely absent from the source inventory, so
+its obsolete test and recipes were removed rather than adding an unused third-
+party dependency. Three repaired suites now run in the native aggregate.
+
+A dedicated `test_json_release` translation unit disables assertions only for
+its included JSON implementation and uses explicit aborting output checks. It
+verifies replacement of invalid UTF-8 bytes and valid Unicode/control escaping
+under both GCC and MSVC/ASAN, without removing release-only defenses.
+
+New `test_public_api_followups.c`, `test_api_followups_faults.cpp` and
+`test_selector_followups.cpp` are wired into the aggregate in `2d143f86`.
+The C API suite tests status, syntax precedence and fresh-compiler recovery;
+failed compilers remain terminal. The GNU Windows fault suite checks CSS/map
+write failures and import allocation ownership with a static C++ runtime. It
+explicitly skips unsupported platforms rather than claiming fault injection ran.
+
+Clean integrated snapshot and logs:
+`D:\cv-followup-integration-20261203`. `integrated-source-manifest.json` records
+exact hashes of tracked files plus the three new regression sources. The snapshot
+matches the integrated production/test contents and leaves the canonical spec
+repository unchanged. No updated coverage percentage is claimed by this work.
+
+Final integrated verification:
+
+- Clean GCC C++11 instrumented library and CLI build passed.
+- Full isolated LibSass spec run: **15,341 runs, 15,341 passing, zero failures or
+  errors**, completed in 745.945 seconds. The formerly failing nested-import
+  fixture passed in this snapshot; that observation does not establish a root
+  cause or resolve the separate historical intermittent crash. Full normal-runner
+  success also does not establish complete stderr equality for every older case.
+- All 56 native aggregate targets executed successfully; one custom-allocator
+  test explicitly skipped because that allocator is disabled in this GCC build.
+- Every standalone native source compiled: 78 programs passed and the one
+  disabled-custom-allocator test skipped. There are no remaining compile blockers
+  in this 79-source sweep; `standalone-summary.json` records the result.
+- Clean MSVC Debug/ASAN rebuilt 97 production translation units and completed 38
+  native regression programs, with the GNU-only fault program explicitly skipped.
+- All four CLI stream tests and both Unicode-working-directory fixtures passed;
+  the Visual Studio solution build passed.
+- Complete LibSass suggestion stderr changed only in the intended corrections;
+  both compilers accepted all tested advertised replacements with expected CSS.
+
+`integrated-validation-results.json`, `spec-integration-result.json`,
+`native-integration-result.json`, `standalone-results.json` and `msvc\result.json`
+preserve the separate command/result records. Production and test hashes were
+checked against the final worktree after validation; only this outcome document
+changed afterward.
+
+## Original inventory: public behavior and recurring failures
 
 ### 1. Nested-import runner failure and a separate intermittent crash
 
@@ -317,14 +432,17 @@ if the existing allocation tests do not establish this contract.
   canonical compiler version, and separate reasonable implementation differences
   from actual behavior bugs before changing expectations.
 
-## Suggested sequence
+## Remaining follow-up sequence
 
-1. Isolate the repeated nested-import runner failure; retain the crash lead as a
-   separate investigation until evidence connects them.
-2. Fix and regression-test stale C API execution status and input-syntax wiring,
-   including CLI/public API controls and error recovery.
-3. Design module-configuration and at-root semantic fixes with differential tests.
-4. Reproduce path/selector effects through public entrypoints; resolve diagnostic
-   and AST-preservation defects with targeted native tests.
-5. Address remaining serializer/ownership hypotheses and test-infrastructure debt
-   independently. Remeasure coverage only from a new documented clean snapshot.
+1. Resume evaluator work only when the blocked investigation can be performed
+   through an available, permitted workflow. Keep the repeated nested-import
+   runner failure separate from the intermittent crash until evidence connects
+   them. Do not apply the incomplete saved patch as a shortcut.
+2. Design and verify module-configuration and at-root semantic fixes; retain
+   descriptive variable names and full differential diagnostics.
+3. Clarify the intended negative-chroma serializer fallback and broader uppercase
+   parser policy. Preserve the supported public normalization/extension controls.
+4. Consider stronger enforcement of source-backed diagnostic spans and borrowed
+   option lifetimes through forwarding wrappers, without inventing public bugs.
+5. Treat historical diagnostic drift and optional cleanup proposals independently.
+   Remeasure coverage only from a new documented clean snapshot.
