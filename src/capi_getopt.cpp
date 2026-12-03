@@ -116,7 +116,6 @@ struct SassArgument {
 struct SassGetOpt {
   Compiler& compiler;
   sass::string wasAssignment;
-  bool lastArgWasShort = false;
   bool needsArgumentWasShort = false;
   const SassOption* lastArg = nullptr;
   const SassOption* needsArgument = nullptr;
@@ -645,12 +644,7 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
   else if (!getopt->wasAssignment.empty()) {
     sass::sstream strm;
     strm << "option '";
-    if (getopt->lastArgWasShort) {
-      strm << "-" << getopt->lastArg->shrt;
-    }
-    else {
-      strm << "--" << getopt->lastArg->name;
-    }
+    strm << "--" << getopt->lastArg->name;
     strm << "' doesn't allow an argument";
     sass::string msg(strm.str());
     getopt_error(getopt, msg.c_str());
