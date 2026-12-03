@@ -1580,18 +1580,12 @@ namespace Sass {
     const ColorSpace& space = color->space();
     if (space == ColorSpaces::lab || space == ColorSpaces::lch)
     {
-      return !fuzzyInRange(color->getChannel0(), 0.0, 100.0, outopt.epsilon)
-        && !color->isChannel1Missing() && !color->isChannel2Missing();
+      return !fuzzyInRange(color->getChannel0(), 0.0, 100.0, outopt.epsilon);
     }
     else if (space == ColorSpaces::oklab || space == ColorSpaces::oklch)
     {
       return !fuzzyInRange(color->getChannel0(), 0.0, 1.0, outopt.epsilon)
         && !color->isChannel1Missing() && !color->isChannel2Missing();
-    }
-    else if (space == ColorSpaces::lch || space == ColorSpaces::oklch)
-    {
-      return fuzzyLessThan(color->getChannel1(), 0.0, outopt.epsilon)
-        && !color->isChannel0Missing() && !color->isChannel2Missing();
     }
     return false;
   }
@@ -1642,19 +1636,46 @@ namespace Sass {
 
     else if (isRelativeColor(spaced)) {
 
-      append_string("color-mix(in ");
-      append_string(spaced->space().name());
-      append_comma_separator();
-      // The XYZ space has no gamut restrictions, so we use it to represent
-      // the out-of-gamut color before converting into the target space.
-      ColorObj converted = spaced->toSpace(ColorSpaces::xyzd65, spaced->pstate());
-      _writeColorFunction(converted);
-      append_optional_space();
-      append_string("100%");
-      append_comma_separator();
-      // Like dart-sass, use the shorter name when compressed
-      append_string(isCompressed() ? "red" : "black");
-      append_string(")");
+      if ((space == ColorSpaces::lab || space == ColorSpaces::lch) &&
+        (spaced->isChannel1Missing() || spaced->isChannel2Missing())) {
+        append_string(space.name());
+        append_string("(from ");
+        append_string(isCompressed() ? "red" : "black");
+        append_mandatory_space();
+        if (spaced->isChannel0Missing()) {
+          append_string("none");
+        }
+        else if (space._channels[0].isLinear && !isCompressed()) {
+          double max = space._channels[0].max;
+          append_string(PrintChannel(spaced->getChannel0() * 100 / max, outopt));
+          write_string("%");
+        }
+        else {
+          write_channel(spaced->getChannel0OrNull(), nullptr);
+        }
+        append_mandatory_space();
+        write_channel(spaced->getChannel1OrNull(), nullptr);
+        append_mandatory_space();
+        write_channel(spaced->getChannel2OrNull(),
+          space._channels[2].isPolarAngle && !isCompressed() ? "deg" : nullptr);
+        _maybeWriteSlashAlpha(spaced);
+        append_string(")");
+      }
+      else {
+        append_string("color-mix(in ");
+        append_string(spaced->space().name());
+        append_comma_separator();
+        // The XYZ space has no gamut restrictions, so we use it to represent
+        // the out-of-gamut color before converting into the target space.
+        ColorObj converted = spaced->toSpace(ColorSpaces::xyzd65, spaced->pstate());
+        _writeColorFunction(converted);
+        append_optional_space();
+        append_string("100%");
+        append_comma_separator();
+        // Like dart-sass, use the shorter name when compressed
+        append_string(isCompressed() ? "red" : "black");
+        append_string(")");
+      }
     }
 
     // We know these spaces have first channel as convenient percent

@@ -3190,8 +3190,10 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
 
       }
 
+      enum class ColorUpdateMode { change, adjust, scale };
+
       Value* _updateComponents(Compiler& compiler, const SourceSpan& pstate,
-        const ValueVector& arguments, bool change, bool adjust, bool scale)
+        const ValueVector& arguments, ColorUpdateMode mode)
       {
 
         auto input = arguments[0]->assertColor(compiler, "color");
@@ -3257,48 +3259,42 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
           args[static_cast<size_t>(idx)] = kv.second;
         }
 
-        if (change) {
+        if (mode == ColorUpdateMode::change) {
           ColorObj rv = _changeColor(compiler,
             pstate, color, args, alpha_val);
           rv = rv->toSpace(input->space(), pstate, false);
           return rv.detach();
         }
-        else {
 
-          NumberVector numbers;
-          Number* alpha_nr = nullptr;
+        NumberVector numbers;
+        Number* alpha_nr = nullptr;
 
-          for (size_t i = 0; i < channelCount; i++) {
-            if (args[i] == nullptr) {
-              numbers.push_back(nullptr);
-            }
-            else {
-              numbers.push_back(args[i]->assertNumber(
-                compiler, space->_channels[i].name));
-            }
+        for (size_t i = 0; i < channelCount; i++) {
+          if (args[i] == nullptr) {
+            numbers.push_back(nullptr);
           }
-
-          if (alpha_val != nullptr) {
-            alpha_nr = alpha_val->assertNumber(compiler, "alpha");
+          else {
+            numbers.push_back(args[i]->assertNumber(
+              compiler, space->_channels[i].name));
           }
-
-          if (scale) {
-            ColorObj rv = _scaleColor(compiler,
-              pstate, color, numbers, alpha_nr);
-            rv = rv->toSpace(input->space(), pstate, false);
-            return rv.detach();
-          }
-          else if (adjust)
-          {
-            ColorObj rv = _adjustColor(compiler,
-              pstate, color, numbers, alpha_nr);
-            rv = rv->toSpace(input->space(), pstate, false);
-            return rv.detach();
-          }
-
         }
 
-        return arguments[0];
+        if (alpha_val != nullptr) {
+          alpha_nr = alpha_val->assertNumber(compiler, "alpha");
+        }
+
+        ColorObj rv;
+        if (mode == ColorUpdateMode::scale) {
+          rv = _scaleColor(compiler, pstate, color, numbers, alpha_nr);
+        }
+        else if (mode == ColorUpdateMode::adjust) {
+          rv = _adjustColor(compiler, pstate, color, numbers, alpha_nr);
+        }
+        else {
+          throw std::logic_error("Invalid color update mode");
+        }
+        rv = rv->toSpace(input->space(), pstate, false);
+        return rv.detach();
         // var argumentList = arguments[1] as SassArgumentList;
         // if (argumentList.asList.isNotEmpty) {
         //   throw SassScriptException(
@@ -3352,17 +3348,20 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
 
       static BUILT_IN_FN(change)
       {
-        return _updateComponents(compiler, pstate, arguments, true, false, false);
+        return _updateComponents(compiler, pstate, arguments,
+          ColorUpdateMode::change);
       }
 
       static BUILT_IN_FN(adjust)
       {
-        return _updateComponents(compiler, pstate, arguments, false, true, false);
+        return _updateComponents(compiler, pstate, arguments,
+          ColorUpdateMode::adjust);
       }
 
       static BUILT_IN_FN(scale)
       {
-        return _updateComponents(compiler, pstate, arguments, false, false, true);
+        return _updateComponents(compiler, pstate, arguments,
+          ColorUpdateMode::scale);
       }
 
       // static BUILT_IN_FN(change)
