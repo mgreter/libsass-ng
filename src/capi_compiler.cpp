@@ -388,6 +388,7 @@ extern "C" {
     try {
       Compiler& c = Compiler::unwrap(compiler);
       if (c.state != SASS_COMPILER_CREATED) return SASS_VFS_INVALID_ARGUMENT;
+      if (vfs && !c.work_directory_explicit) c.PWD = sass_vfs_base(vfs);
       c.vfs = vfs;
       c.fileExistsCache.clear();
       c.resolveCache[0].clear(); c.resolveCache[1].clear();
@@ -822,8 +823,9 @@ extern "C" {
   {
     if (cwd == nullptr) return;
     capiGuardVoid(__func__, [&]() {
-      auto& pwd = Compiler::unwrap(compiler).PWD;
-      pwd = File::rel2abs(sass::string(cwd) + "/", pwd, pwd);
+      auto& c = Compiler::unwrap(compiler);
+      c.PWD = File::rel2abs(sass::string(cwd) + "/", c.PWD, c.PWD);
+      c.work_directory_explicit = true;
     });
   }
 

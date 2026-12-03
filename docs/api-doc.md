@@ -249,14 +249,27 @@ please consult the following example implementations.
 `#include <sass/vfs.h>` provides an optional, non-owning filesystem attached to
 one compiler with `sass_compiler_set_vfs` before parsing. Create it using
 `sass_vfs_create(byte_limit, file_limit)` and delete it after the compiler and
-all acquired views are released. Zero limits mean unlimited. Register each
-absolute path using `sass_vfs_register`, a per-path cookie, a loader, and an
-optional release callback. Paths are lexically canonicalized; on Windows ASCII
-path letters compare case-insensitively. Registration and existence checks do
-not call the loader. No physical filesystem fallback occurs while attached:
-unregistered entry files or imports fail; without a VFS disk lookup is unchanged.
-Direct content imports remain supported and may resolve their imports in the VFS.
-Custom importers remain in their normal precedence order.
+all acquired views are released. Zero limits mean unlimited. Register each path
+using `sass_vfs_register`, a per-path cookie, a loader, and an optional release
+callback. Paths are lexically canonicalized; on Windows ASCII path letters
+compare case-insensitively. Registration and existence checks do not call the
+loader. The default constructor captures the current directory as its immutable
+base, rejects duplicate registrations and disables disk fallback.
+
+`sass_vfs_create_with_options` accepts an optional base, duplicate policy,
+warning callback and cookie, and an opt-in disk-fallback flag. Relative bases
+resolve against the current directory at construction; relative registrations
+and lookups resolve against the captured base, which is **not a sandbox**.
+The compiler uses that base by default; an explicit compiler work directory
+continues to override it. Strict duplicate policy rejects collisions; warning
+and allow policies replace the old registration, with warning requiring a
+callback. Replacing pinned content fails with `SASS_VFS_PINNED`. An explicit
+registration overrides a cached disk fallback unless pinned.
+
+When enabled, disk fallback only applies to unregistered misses, never to a
+registered provider failure. Disk bytes use the same cache, accounting and limits.
+Without a VFS disk lookup is unchanged. Direct content imports remain supported
+and may resolve imports in the VFS. Custom importers retain their normal precedence.
 
 A successful loader supplies a pointer and explicit byte length, which may contain
 NUL and need not be terminated. The VFS copies the bytes; its release callback,

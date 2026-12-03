@@ -112,4 +112,59 @@ static void compiler_reports_cache_failure(void) {
   assert(strstr(sass_error_get_formatted(sass_compiler_get_error(c)),"VFS cache limit exceeded"));
   assert(a.loads==1 && a.releases==1); sass_delete_compiler(c); sass_vfs_delete(v);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); return TEST_END(); }
+static void ADDCALL duplicate_warning(void* cookie, const char* path) {
+  int* warnings = (int*)cookie;
+  assert(strstr(path, "/base/file.scss")); ++*warnings;
+}
+static void registration_base_and_collisions(void) {
+  Source a={"a { value: 1 }",14,0,0,SASS_VFS_OK}, b={"a { value: 2 }",14,0,0,SASS_VFS_OK};
+  int warnings=0; bool exists=false; struct SassVfsView* view=NULL;
+  struct SassVfs* v=sass_vfs_create_with_options(0,0,"/base",SASS_VFS_DUPLICATE_WARN,duplicate_warning,&warnings,false);
+  struct SassCompiler* c; struct SassImport* in;
+  assert(v && strstr(sass_vfs_base(v), "/base"));
+  assert(sass_vfs_register(v,"file.scss",&a,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_exists(v,"./file.scss",&exists)==SASS_VFS_OK && exists);
+  assert(sass_vfs_acquire(v,"file.scss",&view)==SASS_VFS_OK);
+  assert(sass_vfs_register(v,"file.scss",&b,load,release)==SASS_VFS_PINNED && warnings==0);
+  sass_vfs_release(view);
+  assert(sass_vfs_register(v,"file.scss",&b,load,release)==SASS_VFS_OK && warnings==1);
+  assert(sass_vfs_acquire(v,"file.scss",&view)==SASS_VFS_OK && sass_vfs_view_data(view)[11]=='2');
+  sass_vfs_release(view);
+  c=sass_make_compiler(); in=sass_make_file_import("file.scss");
+  assert(c && in && sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
+  sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_suppress_stderr(c,true);
+  sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+  if (sass_compiler_get_status(c)) fprintf(stderr, "%s\n", sass_error_get_formatted(sass_compiler_get_error(c)));
+  assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"2"));
+  sass_delete_compiler(c); sass_vfs_delete(v);
+  assert(!sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,NULL,NULL,false));
+}
+static void disk_fallback(void) {
+  char base[4096]; char *slash, *back;
+  struct SassVfs *v, *limited; struct SassVfsView* view=NULL;
+  struct SassCompiler* c; struct SassImport* in; bool exists=false;
+  Source bad={"",0,0,0,SASS_VFS_LOAD_FAILED};
+  assert(strlen(__FILE__) + 30 < sizeof(base)); strcpy(base,__FILE__);
+  slash=strrchr(base,'/'); back=strrchr(base,'\\'); if (!slash || (back && back>slash)) slash=back;
+  assert(slash); strcpy(slash+1,"spec-runner-fixtures/loose");
+  v=sass_vfs_create_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  assert(v && sass_vfs_exists(v,"input.scss",&exists)==SASS_VFS_OK && exists);
+  assert(sass_vfs_acquire(v,"input.scss",&view)==SASS_VFS_OK);
+  assert(sass_vfs_loaded_files(v)==1 && sass_vfs_loaded_bytes(v)==sass_vfs_view_length(view));
+  assert(sass_vfs_register(v,"input.scss",&bad,load,release)==SASS_VFS_PINNED);
+  sass_vfs_release(view);
+  assert(sass_vfs_register(v,"input.scss",&bad,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"input.scss",&view)==SASS_VFS_LOAD_FAILED && !view && bad.loads==1);
+  sass_vfs_delete(v);
+  v=sass_vfs_create_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  c=sass_make_compiler(); in=sass_make_file_import("input.scss");
+  assert(v && c && in && sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
+  sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_suppress_stderr(c,true);
+  sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+  assert(sass_compiler_get_status(c)==0 && sass_vfs_loaded_files(v)>=2);
+  sass_delete_compiler(c); sass_vfs_delete(v);
+  limited=sass_vfs_create_with_options(1,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  assert(limited && sass_vfs_acquire(limited,"input.scss",&view)==SASS_VFS_LIMIT && !view);
+  assert(sass_vfs_loaded_bytes(limited)==0); sass_vfs_delete(limited);
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); return TEST_END(); }

@@ -54,6 +54,7 @@ namespace Sass {
     sass::cachemap::str<sass::string, bool> fileExistsCache;
 
     SassVfs* vfs = nullptr;
+    bool work_directory_explicit = false;
 
     // Cache the raw source files by file path
     sass::cachemap::str<sass::string, ImportObj> sources19;
