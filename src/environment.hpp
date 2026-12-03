@@ -453,6 +453,11 @@ namespace Sass {
     // Just converting reference to array offset and assigning
     void setFunction(const EnvRef& fidx, UserDefinedCallable* value, bool guarded);
 
+    // Add a callable to a currently active, non-internal scope. Nested imports
+    // can expose new declarations after EnvScope has allocated its stack slots.
+    EnvRef addFunctionToScope(EnvRefs* scope, const EnvKey& name);
+    EnvRef addMixinToScope(EnvRefs* scope, const EnvKey& name);
+
     // Set items on runtime/evaluation phase via references
     // Just converting reference to array offset and assigning
     void setMixin(const EnvRef& midx, UserDefinedCallable* value, bool guarded);

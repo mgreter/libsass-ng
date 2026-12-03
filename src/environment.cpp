@@ -390,6 +390,65 @@ namespace Sass {
   }
   // EO setFunction
 
+  // A nested import can add a function to a scope that is already active. The
+  // scope's offset is the base of its contiguous frame, not the next slot.
+  // Allocate each added slot before publishing its lexical index so allocation
+  // failure leaves both the frame and its stack consistent.
+  EnvRef EnvRoot::addFunctionToScope(EnvRefs* scope, const EnvKey& name)
+  {
+    auto found = scope->fnIdxs.find(name);
+    if (found != scope->fnIdxs.end()) return EnvRef(scope, found->second);
+
+    const size_t oldCount = scope->fnIdxs.size();
+    const size_t oldOffset = scope->fnOffset;
+    const size_t base = oldOffset == NPOS ? fnStack.size() : oldOffset;
+    if (base > fnStack.max_size() || oldCount >= fnStack.max_size() - base) {
+      throw std::length_error("Function scope is too large");
+    }
+    const size_t oldSize = base + oldCount;
+    if (fnStack.size() != oldSize) {
+      throw std::logic_error("Cannot extend a non-current function scope");
+    }
+    fnStack.resize(oldSize + 1);
+    if (oldOffset == NPOS) scope->fnOffset = base;
+    try {
+      return scope->createFunction(name);
+    }
+    catch (...) {
+      fnStack.resize(oldSize);
+      if (oldOffset == NPOS) scope->fnOffset = NPOS;
+      throw;
+    }
+  }
+
+  // Mixin declarations have the same dynamic-scope allocation requirements.
+  EnvRef EnvRoot::addMixinToScope(EnvRefs* scope, const EnvKey& name)
+  {
+    auto found = scope->mixIdxs.find(name);
+    if (found != scope->mixIdxs.end()) return EnvRef(scope, found->second);
+
+    const size_t oldCount = scope->mixIdxs.size();
+    const size_t oldOffset = scope->mixOffset;
+    const size_t base = oldOffset == NPOS ? mixStack.size() : oldOffset;
+    if (base > mixStack.max_size() || oldCount >= mixStack.max_size() - base) {
+      throw std::length_error("Mixin scope is too large");
+    }
+    const size_t oldSize = base + oldCount;
+    if (mixStack.size() != oldSize) {
+      throw std::logic_error("Cannot extend a non-current mixin scope");
+    }
+    mixStack.resize(oldSize + 1);
+    if (oldOffset == NPOS) scope->mixOffset = base;
+    try {
+      return scope->createMixin(name);
+    }
+    catch (...) {
+      mixStack.resize(oldSize);
+      if (oldOffset == NPOS) scope->mixOffset = NPOS;
+      throw;
+    }
+  }
+
   // Set items on runtime/evaluation phase via references
   // Just converting reference to array offset and assigning
   void EnvRoot::setMixin(const EnvRef& midx, UserDefinedCallable* value, bool guarded)

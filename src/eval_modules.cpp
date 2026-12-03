@@ -603,29 +603,19 @@ namespace Sass {
       }
       */
 
-      // Merge it up through all imports
+      // Merge it up through all imports. These declarations are added to an
+      // already-active parent scope, so their callable slots must be appended
+      // without changing that scope's frame base.
       for (auto& mix : cidxs->mixIdxs) {
         if (pframe->mixIdxs.count(mix.first) == 0) {
-          pframe->createMixin(mix.first);
-          if (pframe->mixOffset == NPOS) {
-            pframe->mixOffset = 0;
-          }
-          else {
-            pframe->mixOffset++;
-          }
+          compiler.varRoot.addMixinToScope(pframe, mix.first);
         }
       }
 
       // Merge it up through all imports
       for (auto& fn : cidxs->fnIdxs) {
         if (pframe->fnIdxs.count(fn.first) == 0) {
-          pframe->createFunction(fn.first);
-          if (pframe->fnOffset == NPOS) {
-            pframe->fnOffset = 0;
-          }
-          else {
-            pframe->fnOffset++;
-          }
+          compiler.varRoot.addFunctionToScope(pframe, fn.first);
         }
       }
 
