@@ -208,11 +208,9 @@ namespace Sass {
     // Otherwise write special error css
     else if (path && compiler.hasOutputFile()) {
       std::ofstream fh(path, std::ios::out | std::ios::binary);
-      // Skip writing if we already had an error
-      if (compiler.error.status && !fh) return;
-      if (!fh) throw Exception::IoError(compiler,
-        "Error opening output file",
-        File::abs2rel(path, compiler.PWD, compiler.PWD));
+      // Compilation has already failed; leave its diagnostic intact if
+      // the error stylesheet cannot be opened.
+      if (!fh) return;
       // Write stuff to the output file
       compiler.error.writeCss(fh);
       // Close file-handle
