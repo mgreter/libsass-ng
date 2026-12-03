@@ -3786,33 +3786,6 @@ namespace Sass {
   }
 
 
-  Stylesheet* Eval::_loadStylesheet(ModRule* rule)
-  {
-
-    // May not be defined yet
-    Module* mod = rule->module32();
-
-    // Nothing to be done for built-ins
-    if (mod && mod->isBuiltIn) {
-      return nullptr;
-    }
-
-    // Seems already loaded?
-    if (rule->root47()) {
-      return rule->root47();
-    }
-
-    RAII_PTR(WithConfig, wconfig, rule);
-
-    auto sheet = loadModule(
-      rule->prev51(), rule->url());
-    rule->module32(sheet);
-    rule->root47(sheet);
-
-    return sheet;
-
-  }
-
   Stylesheet* Eval::resolveIncludeImport(IncludeImport* rule)
   {
     // Seems already loaded?
@@ -3842,36 +3815,6 @@ namespace Sass {
 
 
   Stylesheet* Eval::loadModRule(ModRule* rule)
-  {
-
-    // May not be defined yet
-    Module* mod = rule->module32();
-
-    // Nothing to be done for built-ins
-    if (mod && mod->isBuiltIn) {
-      return nullptr;
-    }
-
-    // Seems already loaded?
-    if (rule->root47()) {
-      return rule->root47();
-    }
-
-    RAII_PTR(WithConfig, wconfig, rule);
-
-    StylesheetObj sheet = loadModule(
-      rule->prev51(), rule->url());
-
-    rule->module32(sheet);
-    rule->root47(sheet);
-
-    return sheet;
-
-  }
-
-
-  // Called when loading an import (copy css)
-  Stylesheet* Eval::loadModRule2(ModRule* rule)
   {
 
     // May not be defined yet

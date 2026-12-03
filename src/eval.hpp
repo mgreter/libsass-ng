@@ -529,9 +529,6 @@ namespace Sass {
 
     // Loading of parsed rules
     Stylesheet* loadModRule(ModRule* rule);
-    Stylesheet* loadModRule2(ModRule* rule);
-
-    Stylesheet* _loadStylesheet(ModRule* rule);
 
     void _addChild(CssNode* node, bool(*through)(CssNode*)) const;
     // void _addChild(CssNode* node, bool(*through)(CssNode* node)) const;
