@@ -20,6 +20,7 @@ EXTRA_DIST = \
 	INSTALL \
 	LICENSE \
 	Readme.md \
+	src/capi_content.hpp \
 	src/shim/string_view.hpp \
 	src/shim/charconv.hpp \
 	src/nonstd/string_view.hpp \

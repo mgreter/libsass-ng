@@ -3,6 +3,7 @@
 /*****************************************************************************/
 #include "capi_import.hpp"
 #include "capi_guard.hpp"
+#include "capi_content.hpp"
 
 #include "import.hpp"
 #include "sources.hpp"
@@ -97,6 +98,65 @@ extern "C" {
   }
   // EO sass_make_import
 
+  // Create a copied, length-aware content import.
+  enum SassContentStatus ADDCALL sass_make_content_import_copy(const char* content, size_t length,
+    const char* path, struct SassImport** out)
+  {
+    if (!out) return SASS_CONTENT_INVALID_ARGUMENT;
+    *out = nullptr;
+    char* copy = nullptr;
+    SassContentStatus status = copyContent(content, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    *out = sass_make_content_import(copy, path);
+    sass_free_memory(copy);
+    return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
+  }
+  // Borrowed content is copied before returning.
+  enum SassContentStatus ADDCALL sass_make_content_import_borrow(const char* content, size_t length,
+    const char* path, struct SassImport** out)
+  { return sass_make_content_import_copy(content, length, path, out); }
+  // Release transferred content only after successful creation.
+  enum SassContentStatus ADDCALL sass_make_content_import_take(SassBuffer content, const char* path, struct SassImport** out)
+  {
+    SassContentStatus status = sass_make_content_import_copy(content.bytes, content.length, path, out);
+    if (status == SASS_CONTENT_OK) releaseContent(content);
+    return status;
+  }
+  // Create an import with separately copied source and source-map buffers.
+  enum SassContentStatus ADDCALL sass_make_import_copy(const char* imp_path, const char* abs_path,
+    const char* source, size_t source_length, const char* srcmap, size_t srcmap_length,
+    SassImportSyntax format, struct SassImport** out)
+  {
+    if (!out) return SASS_CONTENT_INVALID_ARGUMENT;
+    *out = nullptr;
+    if (!capiEnumInRange(format, SASS_IMPORT_AUTO, SASS_IMPORT_CSS)) return SASS_CONTENT_INVALID_ARGUMENT;
+    char* source_copy = nullptr; char* map_copy = nullptr;
+    SassContentStatus status = copyContent(source, source_length, &source_copy);
+    if (status != SASS_CONTENT_OK) return status;
+    status = copyContent(srcmap, srcmap_length, &map_copy);
+    if (status != SASS_CONTENT_OK) { sass_free_memory(source_copy); return status; }
+    *out = sass_make_import(imp_path, abs_path, source_copy, map_copy, format);
+    return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
+  }
+  // Borrowed source and source-map buffers are copied before returning.
+  enum SassContentStatus ADDCALL sass_make_import_borrow(const char* imp_path, const char* abs_path,
+    const char* source, size_t source_length, const char* srcmap, size_t srcmap_length,
+    SassImportSyntax format, struct SassImport** out)
+  { return sass_make_import_copy(imp_path, abs_path, source, source_length, srcmap, srcmap_length, format, out); }
+  // Release transferred source and source-map only after successful creation.
+  enum SassContentStatus ADDCALL sass_make_import_take(const char* imp_path, const char* abs_path,
+    SassBuffer source, SassBuffer srcmap, SassImportSyntax format, struct SassImport** out)
+  {
+    if (source.bytes && source.bytes == srcmap.bytes) {
+      if (out) *out = nullptr;
+      return SASS_CONTENT_INVALID_ARGUMENT;
+    }
+    SassContentStatus status = sass_make_import_copy(imp_path, abs_path, source.bytes, source.length,
+      srcmap.bytes, srcmap.length, format, out);
+    if (status == SASS_CONTENT_OK) { releaseContent(source); releaseContent(srcmap); }
+    return status;
+  }
+
   // Just in case we have some stray import structs
   void ADDCALL sass_delete_import(struct SassImport* import)
   {
@@ -156,6 +216,28 @@ extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
+
+  // Replace an import error only after the new message is allocated.
+  enum SassContentStatus ADDCALL sass_import_set_error_message_copy(struct SassImport* import, const char* msg, size_t length)
+  {
+    if (!import) return SASS_CONTENT_INVALID_ARGUMENT;
+    char* copy = nullptr;
+    SassContentStatus status = copyContent(msg, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    Import& object = Import::unwrap(import);
+    sass_free_memory(object.error); object.error = copy;
+    return SASS_CONTENT_OK;
+  }
+  // Copy the borrowed message before returning.
+  enum SassContentStatus ADDCALL sass_import_set_error_message_borrow(struct SassImport* import, const char* msg, size_t length)
+  { return sass_import_set_error_message_copy(import, msg, length); }
+  // Release a transferred message only after successful replacement.
+  enum SassContentStatus ADDCALL sass_import_set_error_message_take(struct SassImport* import, SassBuffer msg)
+  {
+    SassContentStatus status = sass_import_set_error_message_copy(import, msg.bytes, msg.length);
+    if (status == SASS_CONTENT_OK) releaseContent(msg);
+    return status;
+  }
 
   // Create new list container for imports.
   struct SassImportList* ADDCALL sass_make_import_list(void)

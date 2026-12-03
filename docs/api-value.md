@@ -9,6 +9,21 @@ it should also be able to use them without any explicit compiler.
 
 [1]: https://en.wikipedia.org/wiki/Marshalling_%28computer_science%29
 
+### String and diagnostic content ownership
+
+The `sass_make_string_copy`, `_take`, `_borrow`, `sass_make_error_*`, and
+`sass_make_warning_*` creators and the corresponding
+`sass_string_set_value_*`, `sass_error_set_message_*`, and
+`sass_warning_set_message_*` setters take explicit lengths and return
+`SassContentStatus`. They eagerly make terminated copies. Copy and borrow
+retain caller ownership and require input only through the call; take releases
+the `SassBuffer` once on success and retains it on failure. A NULL release uses
+`sass_free_memory`; callback and cookie must remain valid until release and
+callbacks must not throw. NULL/zero means empty; NULL with nonzero length is
+invalid. Embedded NUL is rejected rather than silently truncated. Setters
+reject NULL or incorrectly typed values. The existing NUL-terminated APIs and
+reference ownership of the resulting value remain unchanged.
+
 ### Handling of containers
 
 There are two `SassValue` types (list and map) that act as containers for

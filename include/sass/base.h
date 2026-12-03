@@ -65,11 +65,11 @@
 /* You should define ADD_EXPORTS *only* when building the DLL. */
   #ifdef ADD_EXPORTS
     #define ADDAPI __declspec(dllexport)
-    #define ADDCALL __cdecl
   #else
     #define ADDAPI
-    #define ADDCALL
   #endif
+  /* Match the library ABI even when consumers change their default calling convention. */
+  #define ADDCALL __cdecl
 
 #else /* _WIN32 not defined. */
 
@@ -92,6 +92,14 @@ extern "C" {
     size_t length;
     SassBufferRelease release;
     void* release_cookie;
+  };
+
+  // Status for length-aware content APIs. Embedded NUL is rejected where the
+  // underlying API exposes NUL-terminated strings without a byte length.
+  enum SassContentStatus {
+    SASS_CONTENT_OK = 0, SASS_CONTENT_INVALID_ARGUMENT,
+    SASS_CONTENT_EMBEDDED_NUL, SASS_CONTENT_OUT_OF_MEMORY,
+    SASS_CONTENT_INTERNAL_ERROR
   };
 
   // Change the virtual current working directory

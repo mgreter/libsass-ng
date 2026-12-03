@@ -18,6 +18,29 @@ LibSass does not make use of any upstream source-maps. The API has been designed
 with that case in mind, but implementation is not done yet. Everything still
 works, but additional source-maps may end up as superfluous comments.
 
+### Length-aware content ownership
+
+The `sass_make_content_import_copy`, `_take`, and `_borrow` variants accept
+an explicit source length. `sass_make_import_copy`, `_take`, and `_borrow`
+accept separate source and source-map lengths. These create terminated internal
+copies eagerly: copy and borrow retain caller ownership and need the input only
+until the call returns; take releases each transferred input before returning
+success. Source and map in a take call must be distinct allocations. A NULL
+source/map with zero length retains the legacy meaning of absence, whereas a
+non-NULL zero-length source/map is present and empty. The content-import NULL
+input instead means empty content. `sass_import_set_error_message_copy`,
+`_take`, and `_borrow` similarly copy immediately; NULL/zero clears the error.
+
+These functions return `SassContentStatus`: nonzero length with NULL is invalid,
+embedded NUL returns `SASS_CONTENT_EMBEDDED_NUL` rather than truncating, and
+failures retain the caller's buffers. On successful take, the `SassBuffer`
+callback is called once per non-NULL input (or `sass_free_memory` is used when
+it is NULL). Callback/cookie must remain valid until release; callbacks must not
+throw. Paths are copied. Legacy `sass_make_import` still takes its two distinct
+LibSass-allocated buffers even if creation fails, and
+`sass_make_content_import` still copies its NUL-terminated input. Upstream
+source maps are stored but not consumed by compilation.
+
 ### Basic Usage
 
 ```C

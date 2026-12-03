@@ -12,6 +12,7 @@ some issues in regard of portability and deployment of precompiled binary distri
 
 The API has been split into a few categories which come with their own documentation:
 
+- [Content ownership inventory](api-content.md) - Copy, take and borrow contracts
 - [Sass Basics](api-basics.md) - Further details and information about the C-API
 - [Sass Compiler](api-compiler.md) - Trigger and handle the main Sass compilation
 - [Sass Imports](api-import.md) - Imports to be loaded and parsed by LibSass

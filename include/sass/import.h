@@ -31,6 +31,35 @@ extern "C" {
   ADDAPI struct SassImport* ADDCALL sass_make_import(const char* imp_path, const char* abs_base,
     char* source, char* srcmap, enum SassImportSyntax format);
 
+  // Length-aware alternatives. Paths are copied; source and source-map bytes
+  // are copied into terminated storage before return. No payload may contain
+  // NUL. NULL with zero length means absent source/source-map for make_import,
+  // and empty content for make_content_import. NULL output or NULL bytes with
+  // nonzero length is invalid. On failure *out is NULL when out is non-NULL.
+  // copy and borrow retain caller ownership and need input only through the
+  // call. take transfers on success only and releases each non-NULL input
+  // before returning; source and source-map pointers must be distinct.
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_content_import_copy(
+    const char* content, size_t length, const char* path, struct SassImport** out);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_content_import_borrow(
+    const char* content, size_t length, const char* path, struct SassImport** out);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_content_import_take(
+    struct SassBuffer content, const char* path, struct SassImport** out);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_import_copy(const char* imp_path, const char* abs_path,
+    const char* source, size_t source_length, const char* srcmap, size_t srcmap_length,
+    enum SassImportSyntax format, struct SassImport** out);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_import_borrow(const char* imp_path, const char* abs_path,
+    const char* source, size_t source_length, const char* srcmap, size_t srcmap_length,
+    enum SassImportSyntax format, struct SassImport** out);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_import_take(const char* imp_path, const char* abs_path,
+    struct SassBuffer source, struct SassBuffer srcmap, enum SassImportSyntax format, struct SassImport** out);
+
   // Just in case we have some stray import structs
   ADDAPI void ADDCALL sass_delete_import(struct SassImport* import);
 
@@ -56,6 +85,16 @@ extern "C" {
   // Setter for import error message (used by custom importers).
   // If error is not `nullptr`, the import must be considered as failed.
   ADDAPI void ADDCALL sass_import_set_error_message(struct SassImport* import, const char* msg);
+
+  // Set a length-aware error message. NULL and length zero clears the message;
+  // non-NULL empty input sets an empty message. Embedded NUL is rejected.
+  // copy/borrow retain the input through return; take releases on success only.
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_import_set_error_message_copy(struct SassImport* import, const char* msg, size_t length);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_import_set_error_message_borrow(struct SassImport* import, const char* msg, size_t length);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_import_set_error_message_take(struct SassImport* import, struct SassBuffer msg);
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////

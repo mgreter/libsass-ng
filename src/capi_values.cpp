@@ -3,6 +3,7 @@
 /*****************************************************************************/
 #include "capi_values.hpp"
 #include "capi_guard.hpp"
+#include "capi_content.hpp"
 
 #include "exceptions.hpp"
 #include "ast_colors.hpp"
@@ -47,6 +48,149 @@ extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
+
+  // The new length-aware APIs reject NUL rather than silently truncating.
+  static SassContentStatus prepareValueContent(const char* data, size_t length, char** out)
+  {
+    SassContentStatus status = copyContent(data, length, out);
+    if (status != SASS_CONTENT_OK || *out) return status;
+    return copyContent("", 0, out);
+  }
+  // Construct a string from copied content.
+  SassContentStatus ADDCALL sass_make_string_copy(const char* data, size_t length, bool is_quoted, struct SassValue** out)
+  {
+    if (!out) return SASS_CONTENT_INVALID_ARGUMENT;
+    *out = nullptr;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    *out = sass_make_string(copy, is_quoted);
+    sass_free_memory(copy);
+    return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
+  }
+  // Construct a string from borrowed content, copied before returning.
+  SassContentStatus ADDCALL sass_make_string_borrow(const char* data, size_t length, bool is_quoted, struct SassValue** out)
+  { return sass_make_string_copy(data, length, is_quoted, out); }
+  // Transfer string content only on success.
+  SassContentStatus ADDCALL sass_make_string_take(SassBuffer data, bool is_quoted, struct SassValue** out)
+  {
+    SassContentStatus status = sass_make_string_copy(data.bytes, data.length, is_quoted, out);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
+  // Construct an error from copied content.
+  SassContentStatus ADDCALL sass_make_error_copy(const char* data, size_t length, struct SassValue** out)
+  {
+    if (!out) return SASS_CONTENT_INVALID_ARGUMENT;
+    *out = nullptr;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    *out = sass_make_error(copy);
+    sass_free_memory(copy);
+    return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
+  }
+  // Construct an error from borrowed content, copied before returning.
+  SassContentStatus ADDCALL sass_make_error_borrow(const char* data, size_t length, struct SassValue** out)
+  { return sass_make_error_copy(data, length, out); }
+  // Transfer error content only on success.
+  SassContentStatus ADDCALL sass_make_error_take(SassBuffer data, struct SassValue** out)
+  {
+    SassContentStatus status = sass_make_error_copy(data.bytes, data.length, out);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
+  // Construct a warning from copied content.
+  SassContentStatus ADDCALL sass_make_warning_copy(const char* data, size_t length, struct SassValue** out)
+  {
+    if (!out) return SASS_CONTENT_INVALID_ARGUMENT;
+    *out = nullptr;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    *out = sass_make_warning(copy);
+    sass_free_memory(copy);
+    return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
+  }
+  // Construct a warning from borrowed content, copied before returning.
+  SassContentStatus ADDCALL sass_make_warning_borrow(const char* data, size_t length, struct SassValue** out)
+  { return sass_make_warning_copy(data, length, out); }
+  // Transfer warning content only on success.
+  SassContentStatus ADDCALL sass_make_warning_take(SassBuffer data, struct SassValue** out)
+  {
+    SassContentStatus status = sass_make_warning_copy(data.bytes, data.length, out);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
+  // Replace string content with an independently owned copy.
+  SassContentStatus ADDCALL sass_string_set_value_copy(struct SassValue* value, const char* data, size_t length)
+  {
+    if (!value || !getString(value)) return SASS_CONTENT_INVALID_ARGUMENT;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    status = capiGuard<SassContentStatus>(__func__, SASS_CONTENT_INTERNAL_ERROR, [&]() {
+      getString(value)->value(copy); return SASS_CONTENT_OK;
+    });
+    sass_free_memory(copy);
+    return status;
+  }
+  // Copy borrowed string content before returning.
+  SassContentStatus ADDCALL sass_string_set_value_borrow(struct SassValue* value, const char* data, size_t length)
+  { return sass_string_set_value_copy(value, data, length); }
+  // Transfer string content only after successful replacement.
+  SassContentStatus ADDCALL sass_string_set_value_take(struct SassValue* value, SassBuffer data)
+  {
+    SassContentStatus status = sass_string_set_value_copy(value, data.bytes, data.length);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
+  // Replace error content with an independently owned copy.
+  SassContentStatus ADDCALL sass_error_set_message_copy(struct SassValue* value, const char* data, size_t length)
+  {
+    if (!value || !getError(value)) return SASS_CONTENT_INVALID_ARGUMENT;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    status = capiGuard<SassContentStatus>(__func__, SASS_CONTENT_INTERNAL_ERROR, [&]() {
+      getError(value)->message(copy); return SASS_CONTENT_OK;
+    });
+    sass_free_memory(copy);
+    return status;
+  }
+  // Copy borrowed error content before returning.
+  SassContentStatus ADDCALL sass_error_set_message_borrow(struct SassValue* value, const char* data, size_t length)
+  { return sass_error_set_message_copy(value, data, length); }
+  // Transfer error content only after successful replacement.
+  SassContentStatus ADDCALL sass_error_set_message_take(struct SassValue* value, SassBuffer data)
+  {
+    SassContentStatus status = sass_error_set_message_copy(value, data.bytes, data.length);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
+  // Replace warning content with an independently owned copy.
+  SassContentStatus ADDCALL sass_warning_set_message_copy(struct SassValue* value, const char* data, size_t length)
+  {
+    if (!value || !getWarning(value)) return SASS_CONTENT_INVALID_ARGUMENT;
+    char* copy = nullptr;
+    SassContentStatus status = prepareValueContent(data, length, &copy);
+    if (status != SASS_CONTENT_OK) return status;
+    status = capiGuard<SassContentStatus>(__func__, SASS_CONTENT_INTERNAL_ERROR, [&]() {
+      getWarning(value)->message(copy); return SASS_CONTENT_OK;
+    });
+    sass_free_memory(copy);
+    return status;
+  }
+  // Copy borrowed warning content before returning.
+  SassContentStatus ADDCALL sass_warning_set_message_borrow(struct SassValue* value, const char* data, size_t length)
+  { return sass_warning_set_message_copy(value, data, length); }
+  // Transfer warning content only after successful replacement.
+  SassContentStatus ADDCALL sass_warning_set_message_take(struct SassValue* value, SassBuffer data)
+  {
+    SassContentStatus status = sass_warning_set_message_copy(value, data.bytes, data.length);
+    if (status == SASS_CONTENT_OK) releaseContent(data);
+    return status;
+  }
 
   // Return the sass tag for a generic sass value (useful for your own case switch)
   SassValueType ADDCALL sass_value_get_tag(struct SassValue* v) { return getValue(v)->getTag(); }

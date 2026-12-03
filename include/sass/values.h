@@ -108,6 +108,49 @@ extern "C" {
   // Returning a warning from a custom function emits it and evaluates to null.
   ADDAPI struct SassValue* ADDCALL sass_make_warning(const char* msg);
 
+  // Length-aware value payload APIs. Input is eagerly copied, so copy and
+  // borrow retain caller ownership through return; take transfers only on
+  // success and releases non-NULL input before returning. NULL with zero
+  // length denotes an empty value. Nonzero length with NULL and embedded NUL
+  // are rejected. Creator failure sets *out to NULL when out is non-NULL.
+  // Setters reject NULL handles and values of the wrong type.
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_string_copy(const char* data, size_t length, bool is_quoted, struct SassValue** out);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_string_borrow(const char* data, size_t length, bool is_quoted, struct SassValue** out);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_string_take(struct SassBuffer data, bool is_quoted, struct SassValue** out);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_error_copy(const char* data, size_t length, struct SassValue** out);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_error_borrow(const char* data, size_t length, struct SassValue** out);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_error_take(struct SassBuffer data, struct SassValue** out);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_warning_copy(const char* data, size_t length, struct SassValue** out);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_warning_borrow(const char* data, size_t length, struct SassValue** out);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_make_warning_take(struct SassBuffer data, struct SassValue** out);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_string_set_value_copy(struct SassValue* value, const char* data, size_t length);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_string_set_value_borrow(struct SassValue* value, const char* data, size_t length);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_string_set_value_take(struct SassValue* value, struct SassBuffer data);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_error_set_message_copy(struct SassValue* value, const char* data, size_t length);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_error_set_message_borrow(struct SassValue* value, const char* data, size_t length);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_error_set_message_take(struct SassValue* value, struct SassBuffer data);
+  // Copy content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_warning_set_message_copy(struct SassValue* value, const char* data, size_t length);
+  // Borrow content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_warning_set_message_borrow(struct SassValue* value, const char* data, size_t length);
+  // Take content as described above.
+  ADDAPI enum SassContentStatus ADDCALL sass_warning_set_message_take(struct SassValue* value, struct SassBuffer data);
+
   // Generic destructor function for all types
   // Will release memory of all associated SassValue children
   // Means we will delete recursively for lists and maps
