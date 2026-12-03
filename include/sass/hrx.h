@@ -33,16 +33,21 @@ enum SassHrxStatus {
  */
 ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset);
+/* Release the owned object. */
 ADDAPI void ADDCALL sass_hrx_delete(struct SassHrx* archive);
-ADDAPI const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status);
+/* Return a static description of the status. */
+ADDAPI const char* ADDCALL sass_hrx_get_status_message(enum SassHrxStatus status);
 
 /* Parse warnings, one per duplicate occurrence. Paths are borrowed until the
  * archive is deleted; offsets point to the duplicate path in the input.
  * Invalid indexes return NULL for path and zero for offset.
  */
-ADDAPI size_t ADDCALL sass_hrx_warning_count(const struct SassHrx* archive);
-ADDAPI const char* ADDCALL sass_hrx_warning_path(const struct SassHrx* archive, size_t index);
-ADDAPI size_t ADDCALL sass_hrx_warning_offset(const struct SassHrx* archive, size_t index);
+/* Return the number of duplicate-path warnings. */
+ADDAPI size_t ADDCALL sass_hrx_get_warning_count(const struct SassHrx* archive);
+/* Return the borrowed path of a duplicate warning. */
+ADDAPI const char* ADDCALL sass_hrx_get_warning_path(const struct SassHrx* archive, size_t index);
+/* Return the input byte offset of a duplicate warning. */
+ADDAPI size_t ADDCALL sass_hrx_get_warning_offset(const struct SassHrx* archive, size_t index);
 
 /* Append an entry to an archive created by parse. Directory paths have no
  * trailing slash and content must be NULL with length zero. File data may be
@@ -67,10 +72,14 @@ ADDAPI enum SassHrxStatus ADDCALL sass_hrx_serialize(const struct SassHrx* archi
  * byte length and a trailing NUL for convenience; it need not be NUL-free.
  * Directory names omit the trailing slash. Comments are not entries.
  */
-ADDAPI size_t ADDCALL sass_hrx_count(const struct SassHrx* archive);
-ADDAPI const char* ADDCALL sass_hrx_path(const struct SassHrx* archive, size_t index);
-ADDAPI bool ADDCALL sass_hrx_is_directory(const struct SassHrx* archive, size_t index);
-ADDAPI const char* ADDCALL sass_hrx_content(const struct SassHrx* archive, size_t index, size_t* length);
+/* Return the number of archive entries. */
+ADDAPI size_t ADDCALL sass_hrx_get_count(const struct SassHrx* archive);
+/* Return the borrowed path of an entry. */
+ADDAPI const char* ADDCALL sass_hrx_get_path(const struct SassHrx* archive, size_t index);
+/* Return whether an entry is a directory. */
+ADDAPI bool ADDCALL sass_hrx_get_is_directory(const struct SassHrx* archive, size_t index);
+/* Return borrowed file bytes and their length. */
+ADDAPI const char* ADDCALL sass_hrx_get_content(const struct SassHrx* archive, size_t index, size_t* length);
 
 #ifdef __cplusplus
 }

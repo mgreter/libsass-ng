@@ -29,7 +29,7 @@ static bool write_stdout(const char* data, size_t length)
 
 static int error(enum SassHrxStatus status, size_t offset)
 {
-  std::cerr << "HRX: " << sass_hrx_status_message(status) << " at byte " << offset << "\n";
+  std::cerr << "HRX: " << sass_hrx_get_status_message(status) << " at byte " << offset << "\n";
   return 1;
 }
 
@@ -82,9 +82,9 @@ int main(int argc, char** argv)
   if (!read_file(argv[2], bytes)) return 1;
   status = sass_hrx_parse(bytes.data(), bytes.size(), &archive, &offset);
   if (status != SASS_HRX_OK) return error(status, offset);
-  for (size_t i = 0; i < sass_hrx_warning_count(archive); ++i)
-    std::cerr << argv[2] << ": duplicate HRX path '" << sass_hrx_warning_path(archive, i)
-              << "' at byte " << sass_hrx_warning_offset(archive, i) << "; last entry wins\n";
+  for (size_t i = 0; i < sass_hrx_get_warning_count(archive); ++i)
+    std::cerr << argv[2] << ": duplicate HRX path '" << sass_hrx_get_warning_path(archive, i)
+              << "' at byte " << sass_hrx_get_warning_offset(archive, i) << "; last entry wins\n";
   if (unpack) {
     std::string message;
     bool ok = hrx_fs::unpack(archive, argv[3], message);
@@ -93,13 +93,13 @@ int main(int argc, char** argv)
     return ok ? 0 : 1;
   }
   bool found = false;
-  for (size_t i = 0; i < sass_hrx_count(archive); ++i) {
-    const char* path = sass_hrx_path(archive, i);
+  for (size_t i = 0; i < sass_hrx_get_count(archive); ++i) {
+    const char* path = sass_hrx_get_path(archive, i);
     if (list) {
-      std::cout << path << (sass_hrx_is_directory(archive, i) ? "/\n" : "\n");
-    } else if (std::strcmp(path, argv[3]) == 0 && !sass_hrx_is_directory(archive, i)) {
+      std::cout << path << (sass_hrx_get_is_directory(archive, i) ? "/\n" : "\n");
+    } else if (std::strcmp(path, argv[3]) == 0 && !sass_hrx_get_is_directory(archive, i)) {
       size_t length = 0;
-      const char* content = sass_hrx_content(archive, i, &length);
+      const char* content = sass_hrx_get_content(archive, i, &length);
       found = write_stdout(content, length);
       break;
     }

@@ -388,7 +388,7 @@ extern "C" {
     try {
       Compiler& c = Compiler::unwrap(compiler);
       if (c.state != SASS_COMPILER_CREATED) return SASS_VFS_INVALID_ARGUMENT;
-      if (vfs && !c.work_directory_explicit) c.PWD = sass_vfs_base(vfs);
+      if (vfs && !c.work_directory_explicit) c.PWD = sass_vfs_get_base(vfs);
       c.vfs = vfs;
       c.fileExistsCache.clear();
       c.resolveCache[0].clear(); c.resolveCache[1].clear();

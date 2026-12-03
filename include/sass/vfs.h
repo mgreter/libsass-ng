@@ -7,48 +7,81 @@ extern "C" {
 #endif
 struct SassVfs;
 struct SassVfsView;
+struct SassHrx;
 enum SassVfsStatus {
   SASS_VFS_OK = 0, SASS_VFS_INVALID_ARGUMENT, SASS_VFS_NOT_FOUND,
   SASS_VFS_EXISTS, SASS_VFS_LOAD_FAILED, SASS_VFS_LIMIT,
   SASS_VFS_PINNED, SASS_VFS_OUT_OF_MEMORY, SASS_VFS_INTERNAL_ERROR
 };
-typedef enum SassVfsStatus (ADDCALL *SassVfsLoader)(void* cookie, const char** bytes, size_t* length);
-typedef void (ADDCALL *SassVfsReleaser)(void* cookie, const char* bytes, size_t length);
-struct SassHrx;
+enum SassVfsDuplicatePolicy { SASS_VFS_DUPLICATE_STRICT = 0, SASS_VFS_DUPLICATE_WARN, SASS_VFS_DUPLICATE_ALLOW };
+/* Any non-NULL output, even on failure, transfers to the VFS and must have
+ * been allocated with sass_alloc_memory. Outputs start NULL and zero. */
+typedef enum SassVfsStatus (ADDCALL *SassVfsLoader)(void* cookie, char** bytes, size_t* length);
+/* Any non-NULL archive output transfers to the VFS, even on failure. */
 typedef enum SassVfsStatus (ADDCALL *SassVfsHrxLoader)(void* cookie, struct SassHrx** archive);
 typedef void (ADDCALL *SassVfsDestroyCookie)(void* cookie);
-enum SassVfsDuplicatePolicy { SASS_VFS_DUPLICATE_STRICT = 0, SASS_VFS_DUPLICATE_WARN, SASS_VFS_DUPLICATE_ALLOW };
 typedef void (ADDCALL *SassVfsWarning)(void* cookie, const char* path);
-/* base is resolved once against the current directory; NULL selects that
- * directory. This is a path-resolution base, not a filesystem sandbox.
- * Warning policy requires a callback. Zero limits mean unlimited. Disk fallback
- * is opt-in and only applies to paths without an explicit registration. */
+/* Create with 64 MiB/1024 backing defaults, strict duplicates, no fallback. */
+ADDAPI struct SassVfs* ADDCALL sass_vfs_create(void);
+/* Zero limits mean unlimited. The base is resolved against the current directory. */
+ADDAPI struct SassVfs* ADDCALL sass_vfs_create_with_limits(size_t byte_limit, size_t file_limit);
+/* Create a VFS with explicit limits and registration policy. */
 ADDAPI struct SassVfs* ADDCALL sass_vfs_create_with_options(size_t byte_limit, size_t file_limit,
-  const char* base, enum SassVfsDuplicatePolicy policy, SassVfsWarning warning, void* warning_cookie,
-  bool disk_fallback);
-ADDAPI struct SassVfs* ADDCALL sass_vfs_create(size_t byte_limit, size_t file_limit);
-ADDAPI const char* ADDCALL sass_vfs_base(const struct SassVfs* vfs);
+  const char* base, enum SassVfsDuplicatePolicy policy, SassVfsWarning warning, void* warning_cookie, bool disk_fallback);
+/* Destroy after compilers and views; callbacks and cookies must remain valid. */
 ADDAPI void ADDCALL sass_vfs_delete(struct SassVfs* vfs);
-ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path,
-  void* cookie, SassVfsLoader loader, SassVfsReleaser releaser);
-/* Successful mount transfers archive and cookie ownership to the VFS; failure
- * transfers neither. The loader returns a newly owned archive with the same
- * ordered paths and directory flags; it is called after eviction. Any non-NULL
- * output is consumed even on error. Views pin the entire archive. Initial
- * archives that cannot fit are immediately evicted; acquire reports limits. */
-ADDAPI enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* path,
-  struct SassHrx* archive, void* cookie, SassVfsHrxLoader loader, SassVfsDestroyCookie destroy);
+/* The base can change only before any registration or cached fallback entry. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_base(struct SassVfs* vfs, const char* base);
+/* Return the borrowed registration base. */
+ADDAPI const char* ADDCALL sass_vfs_get_base(const struct SassVfs* vfs);
+/* Limit changes evict unpinned backings; failure leaves the cache and limits unchanged. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_byte_limit(struct SassVfs* vfs, size_t limit);
+/* Return the configured payload limit. */
+ADDAPI size_t ADDCALL sass_vfs_get_byte_limit(const struct SassVfs* vfs);
+/* Set the backing limit, evicting unpinned backings if necessary. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_file_limit(struct SassVfs* vfs, size_t limit);
+/* Return the configured backing limit. */
+ADDAPI size_t ADDCALL sass_vfs_get_file_limit(const struct SassVfs* vfs);
+/* WARN requires an installed warning callback. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_duplicate_policy(struct SassVfs* vfs, enum SassVfsDuplicatePolicy policy);
+/* Return the registration collision policy. */
+ADDAPI enum SassVfsDuplicatePolicy ADDCALL sass_vfs_get_duplicate_policy(const struct SassVfs* vfs);
+/* Set the borrowed warning callback and cookie. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_warning(struct SassVfs* vfs, SassVfsWarning warning, void* cookie);
+/* Return the warning callback. */
+ADDAPI SassVfsWarning ADDCALL sass_vfs_get_warning(const struct SassVfs* vfs);
+/* Return the borrowed warning cookie. */
+ADDAPI void* ADDCALL sass_vfs_get_warning_cookie(const struct SassVfs* vfs);
+/* Enable or disable lookup of unregistered disk paths. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_disk_fallback(struct SassVfs* vfs, bool enabled);
+/* Return whether disk fallback is enabled. */
+ADDAPI bool ADDCALL sass_vfs_get_disk_fallback(const struct SassVfs* vfs);
+/* NULL loader reads path from disk relative to base. Cookie is borrowed. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path, void* cookie, SassVfsLoader loader);
+/* Mount under virtual_path. With NULL loader, reload from source_path on disk,
+ * independently of virtual_path; source_path is required then. On success the
+ * archive and cookie transfer; on failure neither does. destroy is optional.
+ * Reloaded ordered paths and directory flags must match the initial manifest. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* virtual_path,
+  const char* source_path, struct SassHrx* archive, void* cookie, SassVfsHrxLoader loader, SassVfsDestroyCookie destroy);
+/* Existence checks never load explicit registrations. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_exists(const struct SassVfs* vfs, const char* path, bool* exists);
+/* Acquire pins the backing until the view is released. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* path, struct SassVfsView** view);
-ADDAPI const char* ADDCALL sass_vfs_view_data(const struct SassVfsView* view);
-ADDAPI size_t ADDCALL sass_vfs_view_length(const struct SassVfsView* view);
+/* Return borrowed bytes from a pinned view. */
+ADDAPI const char* ADDCALL sass_vfs_get_view_data(const struct SassVfsView* view);
+/* Return the byte length of a pinned view. */
+ADDAPI size_t ADDCALL sass_vfs_get_view_length(const struct SassVfsView* view);
+/* Release a view and unpin its backing. */
 ADDAPI void ADDCALL sass_vfs_release(struct SassVfsView* view);
+/* Discard a whole unpinned backing; registrations remain. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_discard(struct SassVfs* vfs, const char* path);
-/* Payload byte lengths and resident backing count; one archive is one backing.
- * See api-doc.md for excluded overhead and shadowed-member accounting. */
-ADDAPI size_t ADDCALL sass_vfs_loaded_bytes(const struct SassVfs* vfs);
-ADDAPI size_t ADDCALL sass_vfs_loaded_files(const struct SassVfs* vfs);
-ADDAPI const char* ADDCALL sass_vfs_status_message(enum SassVfsStatus status);
+/* Resident payload bytes and backing count; an archive is one backing. */
+ADDAPI size_t ADDCALL sass_vfs_get_loaded_bytes(const struct SassVfs* vfs);
+/* Return the number of resident backings. */
+ADDAPI size_t ADDCALL sass_vfs_get_loaded_files(const struct SassVfs* vfs);
+/* Return a static description of the status. */
+ADDAPI const char* ADDCALL sass_vfs_get_status_message(enum SassVfsStatus status);
 #ifdef __cplusplus
 }
 #endif

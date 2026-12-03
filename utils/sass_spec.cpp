@@ -315,13 +315,13 @@ SassVfsStatus ADDCALL reload_fixture_archive(void* opaque, SassHrx** out) {
     catch (...) { return SASS_VFS_LOAD_FAILED; }
 }
 void ADDCALL destroy_fixture_archive(void* opaque) { delete static_cast<ArchiveProvider*>(opaque); }
-enum SassVfsStatus ADDCALL load_fixture(void* opaque, const char** bytes, size_t* length)
+enum SassVfsStatus ADDCALL load_fixture(void* opaque, char** bytes, size_t* length)
 {
   VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
   try {
     std::string content;
     if (!read_file(fixture->disk_path, content)) return SASS_VFS_LOAD_FAILED;
-    char* copy = static_cast<char*>(std::malloc(content.empty() ? 1 : content.size()));
+    char* copy = static_cast<char*>(sass_alloc_memory(content.empty() ? 1 : content.size()));
     if (!copy) return SASS_VFS_OUT_OF_MEMORY;
     if (!content.empty()) std::memcpy(copy, content.data(), content.size());
     *bytes = copy; *length = content.size();
@@ -329,19 +329,15 @@ enum SassVfsStatus ADDCALL load_fixture(void* opaque, const char** bytes, size_t
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
     catch (...) { return SASS_VFS_LOAD_FAILED; }
 }
-void ADDCALL release_fixture(void*, const char* bytes, size_t)
-{
-  std::free(const_cast<char*>(bytes));
-}
 struct FixtureVfs {
   SassVfs* vfs;
   std::list<VfsFixture> fixtures;
-  FixtureVfs() : vfs(sass_vfs_create(64u * 1024u * 1024u, 2048)) {}
+  FixtureVfs() : vfs(sass_vfs_create_with_limits(64u * 1024u * 1024u, 2048)) {}
   ~FixtureVfs() { sass_vfs_delete(vfs); }
   bool add(const std::string& path, const std::string& disk, std::string& error) {
     fixtures.push_back(VfsFixture{disk});
-    SassVfsStatus status = sass_vfs_register(vfs, path.c_str(), &fixtures.back(), load_fixture, release_fixture);
-    if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+    SassVfsStatus status = sass_vfs_register(vfs, path.c_str(), &fixtures.back(), load_fixture);
+    if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_get_status_message(status); return false; }
     return true;
   }
   bool initialize(const std::string& root, std::string& error) {
@@ -356,16 +352,16 @@ struct FixtureVfs {
       SassHrx* archive = NULL; size_t offset = 0;
       SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive, &offset);
       if (status != SASS_HRX_OK) {
-        std::ostringstream msg; msg << names[i] << ": " << sass_hrx_status_message(status) << " at " << offset; error = msg.str(); return false;
+        std::ostringstream msg; msg << names[i] << ": " << sass_hrx_get_status_message(status) << " at " << offset; error = msg.str(); return false;
       }
-      for (size_t j = 0; j < sass_hrx_warning_count(archive); ++j)
-        std::cerr << names[i] << ": duplicate HRX path '" << sass_hrx_warning_path(archive, j)
-                  << "' at byte " << sass_hrx_warning_offset(archive, j) << "; last entry wins\n";
+      for (size_t j = 0; j < sass_hrx_get_warning_count(archive); ++j)
+        std::cerr << names[i] << ": duplicate HRX path '" << sass_hrx_get_warning_path(archive, j)
+                  << "' at byte " << sass_hrx_get_warning_offset(archive, j) << "; last entry wins\n";
       std::unique_ptr<SassHrx, void(*)(SassHrx*)> owned(archive, sass_hrx_delete);
       std::unique_ptr<ArchiveProvider> provider(new ArchiveProvider{root + "/" + names[i], data.size(), fingerprint(data)});
       std::string base = root + "/" + names[i].substr(0, names[i].size() - 4);
-      SassVfsStatus mounted = sass_vfs_mount_hrx(vfs, base.c_str(), archive, provider.get(), reload_fixture_archive, destroy_fixture_archive);
-      if (mounted != SASS_VFS_OK) { error = base + ": " + sass_vfs_status_message(mounted); return false; }
+      SassVfsStatus mounted = sass_vfs_mount_hrx(vfs, base.c_str(), NULL, archive, provider.get(), reload_fixture_archive, destroy_fixture_archive);
+      if (mounted != SASS_VFS_OK) { error = base + ": " + sass_vfs_get_status_message(mounted); return false; }
       owned.release(); provider.release();
     }
     return true;
@@ -374,13 +370,13 @@ struct FixtureVfs {
 bool vfs_text(SassVfs* vfs, const std::string& path, std::string& text, bool& present, std::string& error)
 {
   SassVfsStatus status = sass_vfs_exists(vfs, path.c_str(), &present);
-  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_get_status_message(status); return false; }
   if (!present) return true;
   SassVfsView* view = NULL;
   status = sass_vfs_acquire(vfs, path.c_str(), &view);
-  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_get_status_message(status); return false; }
   struct Release { SassVfsView* view; ~Release() { sass_vfs_release(view); } } release{view};
-  text.assign(sass_vfs_view_data(view), sass_vfs_view_length(view));
+  text.assign(sass_vfs_get_view_data(view), sass_vfs_get_view_length(view));
   return true;
 }
 
@@ -631,13 +627,13 @@ int main(int argc, char** argv)
       if (!read_file(root + "/" + relative, data)) { std::cerr << "cannot read " << relative << "\n"; return 2; }
       size_t offset = 0;
       SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive->hrx, &offset);
-      if (status != SASS_HRX_OK) { std::cerr << relative << ": " << sass_hrx_status_message(status) << " at " << offset << "\n"; return 2; }
-      for (size_t i = 0; i < sass_hrx_warning_count(archive->hrx); ++i)
-        std::cerr << relative << ": duplicate HRX path '" << sass_hrx_warning_path(archive->hrx, i)
-                  << "' at byte " << sass_hrx_warning_offset(archive->hrx, i) << "; last entry wins\n";
-      for (size_t i = 0; i < sass_hrx_count(archive->hrx); ++i) {
-        size_t n = 0; const char* bytes = sass_hrx_content(archive->hrx, i, &n);
-        if (bytes) archive->files[sass_hrx_path(archive->hrx, i)] = std::string(bytes, n);
+      if (status != SASS_HRX_OK) { std::cerr << relative << ": " << sass_hrx_get_status_message(status) << " at " << offset << "\n"; return 2; }
+      for (size_t i = 0; i < sass_hrx_get_warning_count(archive->hrx); ++i)
+        std::cerr << relative << ": duplicate HRX path '" << sass_hrx_get_warning_path(archive->hrx, i)
+                  << "' at byte " << sass_hrx_get_warning_offset(archive->hrx, i) << "; last entry wins\n";
+      for (size_t i = 0; i < sass_hrx_get_count(archive->hrx); ++i) {
+        size_t n = 0; const char* bytes = sass_hrx_get_content(archive->hrx, i, &n);
+        if (bytes) archive->files[sass_hrx_get_path(archive->hrx, i)] = std::string(bytes, n);
       }
     }
     for (std::map<std::string, std::string>::const_iterator it = archive->files.begin(); it != archive->files.end(); ++it) {

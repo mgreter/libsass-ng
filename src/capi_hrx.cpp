@@ -64,6 +64,7 @@ struct HrxWarning { std::string path; size_t offset; };
 struct SassHrx { std::vector<Entry> entries; std::vector<HrxWarning> warnings; };
 
 extern "C" {
+/* Append a validated entry. */
 enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive, const char* path,
   bool directory, const char* content, size_t length)
 {
@@ -89,6 +90,7 @@ enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive, const char* pat
     catch (...) { return SASS_HRX_INTERNAL_ERROR; }
 }
 
+/* Serialize an archive into an owned buffer. */
 enum SassHrxStatus ADDCALL sass_hrx_serialize(const struct SassHrx* archive,
   char** data, size_t* length)
 {
@@ -136,6 +138,7 @@ enum SassHrxStatus ADDCALL sass_hrx_serialize(const struct SassHrx* archive,
     catch (...) { return SASS_HRX_INTERNAL_ERROR; }
 }
 
+/* Parse HRX text into an owned archive. */
 enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset)
 {
@@ -240,14 +243,19 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   }
 }
 
+/* Release the owned object. */
 void ADDCALL sass_hrx_delete(struct SassHrx* archive) { delete archive; }
-size_t ADDCALL sass_hrx_warning_count(const struct SassHrx* archive)
+/* Return the number of duplicate-path warnings. */
+size_t ADDCALL sass_hrx_get_warning_count(const struct SassHrx* archive)
 { return archive ? archive->warnings.size() : 0; }
-const char* ADDCALL sass_hrx_warning_path(const struct SassHrx* archive, size_t index)
+/* Return the borrowed path of a duplicate warning. */
+const char* ADDCALL sass_hrx_get_warning_path(const struct SassHrx* archive, size_t index)
 { return archive && index < archive->warnings.size() ? archive->warnings[index].path.c_str() : NULL; }
-size_t ADDCALL sass_hrx_warning_offset(const struct SassHrx* archive, size_t index)
+/* Return the input byte offset of a duplicate warning. */
+size_t ADDCALL sass_hrx_get_warning_offset(const struct SassHrx* archive, size_t index)
 { return archive && index < archive->warnings.size() ? archive->warnings[index].offset : 0; }
-const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status)
+/* Return a static description of the status. */
+const char* ADDCALL sass_hrx_get_status_message(enum SassHrxStatus status)
 {
   switch (status) {
     case SASS_HRX_OK: return "success";
@@ -259,12 +267,16 @@ const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status)
     default: return "unknown HRX status";
   }
 }
-size_t ADDCALL sass_hrx_count(const struct SassHrx* archive) { return archive ? archive->entries.size() : 0; }
-const char* ADDCALL sass_hrx_path(const struct SassHrx* archive, size_t index)
+/* Return the number of archive entries. */
+size_t ADDCALL sass_hrx_get_count(const struct SassHrx* archive) { return archive ? archive->entries.size() : 0; }
+/* Return the borrowed path of an entry. */
+const char* ADDCALL sass_hrx_get_path(const struct SassHrx* archive, size_t index)
 { return archive && index < archive->entries.size() ? archive->entries[index].path.c_str() : NULL; }
-bool ADDCALL sass_hrx_is_directory(const struct SassHrx* archive, size_t index)
+/* Return whether an entry is a directory. */
+bool ADDCALL sass_hrx_get_is_directory(const struct SassHrx* archive, size_t index)
 { return archive && index < archive->entries.size() && archive->entries[index].directory; }
-const char* ADDCALL sass_hrx_content(const struct SassHrx* archive, size_t index, size_t* length)
+/* Return borrowed file bytes and their length. */
+const char* ADDCALL sass_hrx_get_content(const struct SassHrx* archive, size_t index, size_t* length)
 {
   if (length) *length = 0;
   if (!archive || index >= archive->entries.size() || archive->entries[index].directory) return NULL;

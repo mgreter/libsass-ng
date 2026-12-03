@@ -104,8 +104,8 @@ inline bool unpack(const struct SassHrx* archive, const std::string& root, std::
   if (created) created->push_back(CreatedPath{root, true});
   std::set<std::string> directories;
   directories.insert(root);
-  for (size_t i = 0; i < sass_hrx_count(archive); ++i) {
-    const std::string name(sass_hrx_path(archive, i));
+  for (size_t i = 0; i < sass_hrx_get_count(archive); ++i) {
+    const std::string name(sass_hrx_get_path(archive, i));
     std::string path = root;
     size_t pos = 0;
     while (pos < name.size()) {
@@ -114,7 +114,7 @@ inline bool unpack(const struct SassHrx* archive, const std::string& root, std::
       std::string part = name.substr(pos, slash - pos);
       if (!safe_component(part) || !real_directory(path)) { error = "unsafe extraction path: " + name; return false; }
       path += "/" + part;
-      if (slash < name.size() || sass_hrx_is_directory(archive, i)) {
+      if (slash < name.size() || sass_hrx_get_is_directory(archive, i)) {
         if (create_dir(path) == 0) {
           directories.insert(path);
           if (created) created->push_back(CreatedPath{path, true});
@@ -126,7 +126,7 @@ inline bool unpack(const struct SassHrx* archive, const std::string& root, std::
         if (fd < 0) { error = "cannot create new file: " + path; return false; }
         if (created) created->push_back(CreatedPath{path, false});
         size_t length = 0, written = 0;
-        const char* bytes = sass_hrx_content(archive, i, &length);
+        const char* bytes = sass_hrx_get_content(archive, i, &length);
         bool ok = true;
         while (written < length) {
           unsigned int chunk = static_cast<unsigned int>((length - written) > 65536 ? 65536 : (length - written));

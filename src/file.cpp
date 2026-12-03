@@ -172,7 +172,7 @@ namespace Sass {
         const sass::string absolute = rel2abs(path, ".", CWD);
         SassVfsStatus status = sass_vfs_exists(vfs, absolute.c_str(), &exists);
         if (status == SASS_VFS_OUT_OF_MEMORY) throw std::bad_alloc();
-        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_status_message(status));
+        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_get_status_message(status));
         return exists;
       }
       bool cachePathReady = path.find('\\') == sass::string::npos && is_absolute_path(path);
@@ -718,13 +718,13 @@ namespace Sass {
         SassVfsView* view = nullptr;
         SassVfsStatus status = sass_vfs_acquire(vfs, absolute.c_str(), &view);
         if (status == SASS_VFS_OUT_OF_MEMORY) throw std::bad_alloc();
-        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_status_message(status));
+        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_get_status_message(status));
         struct ReleaseView { SassVfsView* view; ~ReleaseView() { sass_vfs_release(view); } } release{view};
-        const size_t length = sass_vfs_view_length(view);
+        const size_t length = sass_vfs_get_view_length(view);
         if (length == static_cast<size_t>(-1)) throw std::bad_alloc();
         char* copy = static_cast<char*>(sass_alloc_memory(length + 1));
         if (!copy) throw std::bad_alloc();
-        std::memcpy(copy, sass_vfs_view_data(view), length);
+        std::memcpy(copy, sass_vfs_get_view_data(view), length);
         copy[length] = 0;
         return decode_file_utf16(copy, length);
       }

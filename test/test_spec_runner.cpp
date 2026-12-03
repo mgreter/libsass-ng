@@ -2,20 +2,23 @@
 #include "../utils/sass_spec.cpp"
 #undef main
 
-static SassVfsStatus ADDCALL load_test_string(void* cookie, const char** bytes, size_t* length)
+static SassVfsStatus ADDCALL load_test_string(void* cookie, char** bytes, size_t* length)
 {
   const std::string* value = static_cast<const std::string*>(cookie);
-  *bytes = value->data(); *length = value->size(); return SASS_VFS_OK;
+  *bytes = static_cast<char*>(sass_alloc_memory(value->empty() ? 1 : value->size()));
+  if (!*bytes) return SASS_VFS_OUT_OF_MEMORY;
+  std::memcpy(*bytes, value->data(), value->size());
+  *length = value->size(); return SASS_VFS_OK;
 }
 static void escaped_css_mismatch_is_not_hidden()
 {
   const std::string root = absolute_path(".");
   std::string input = "a {x: \"a\\\\b\"}\n";
   std::string expected = "a {\n  x: \"a//b\";\n}\n";
-  SassVfs* vfs = sass_vfs_create(0, 0);
+  SassVfs* vfs = sass_vfs_create_with_limits(0, 0);
   assert(vfs);
-  assert(sass_vfs_register(vfs, (root + "/negative/input.scss").c_str(), &input, load_test_string, NULL) == SASS_VFS_OK);
-  assert(sass_vfs_register(vfs, (root + "/negative/output.css").c_str(), &expected, load_test_string, NULL) == SASS_VFS_OK);
+  assert(sass_vfs_register(vfs, (root + "/negative/input.scss").c_str(), &input, load_test_string) == SASS_VFS_OK);
+  assert(sass_vfs_register(vfs, (root + "/negative/output.css").c_str(), &expected, load_test_string) == SASS_VFS_OK);
   Archive archive; archive.hrx = NULL; archive.path = "negative"; archive.physical_dir = ".";
   Case test; test.archive = &archive; test.input = "input.scss";
   Result result = run_case(test, root, vfs);
