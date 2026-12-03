@@ -124,6 +124,8 @@ make test_visitor_reachability test_public_api_failures
 make test_eval_public_reachability test_parser_public_reachability
 make test_selector_public_reachability test_internal_public_reachability
 make test_api_public_reachability test_runtime_public_reachability
+make test_eval_995 test_parser_995 test_ast_995 test_api_995
+make test_runtime_995 test_hash_seed_zero test_hash_entropy_failure
 ```
 
 `make test` runs the shared-pointer, memory-allocator, compiled utility,
@@ -147,6 +149,20 @@ missing associations. `test_public_api_callback_exceptions` checks C++ exception
 raised by public callbacks, including subsequent compiler recovery.
 The public-reachability suites add module configuration, C99 parser diagnostics,
 selector extension/unification, and internal AST/environment/visitor cases.
+`test_parser_995` adds C99 public compiler cases for Sass/SCSS scanner boundaries,
+comments, declarations, media queries and namespaced calls.
+`test_eval_995` checks interpolant evaluation and forwarded-module lookup and
+configuration, including exact CSS, primary errors and complete warnings.
+`test_ast_995` adds child insertion/reuse, root selector weaving and NaN formatting.
+`test_api_995` checks diagnostic-allocation failures, importer ownership, gamut
+mapping and split-allocation cleanup. GNU Windows builds link its runtime
+statically and wrap writes to inject real output failures and exercise secondary
+formatting allocation failures; other builds explicitly skip those injections.
+The target also runs `--pwd-only` separately to verify working-directory
+allocation cleanup and exact recovery without changing the host CWD. Allocation
+growth depends on the caller's path length; coverage runs additionally use an
+owned working directory at a standard-string capacity boundary. Unsupported
+runtime interception and allocation-free paths explicitly report skips.
 `test_api_public_reachability` sweeps real public compiler allocation failures,
 checks importer ownership and recovery, and uses GNU `realloc` wrapping to verify
 error-JSON fallback/recovery. That last case explicitly skips without linker
@@ -157,6 +173,17 @@ composition, interpolated diagnostic lines, scanner failures and utility helpers
 errors, relative paths and Windows console/sparse-file/plugin-filename cases.
 Windows tests use inactive, process-local console handles and owned temporary
 files; unavailable console or filesystem facilities report explicit skips.
+`test_runtime_995` checks deprecation identifiers, malformed UTF-8 and missing
+JSON strings, and source-map missing-remapping/illegal-line errors with subsequent
+exact-output recovery. With GNU Windows import wrapping it also checks short
+reads and unavailable working directories, verifying exact errors, freed buffers,
+closed file handles and successful subsequent reads. Other builds explicitly skip
+those injected Windows failures.
+`test_hash_seed_zero` runs separately so hash initialization cannot happen before
+its zero environment seed is set; it verifies the documented default and reset.
+`test_hash_entropy_failure` uses GNU libstdc++ symbol wrapping to throw from the
+entropy provider and verifies nonzero fallback, cached reuse and explicit seed
+reset. Unsupported standard libraries/linkers explicitly skip that injection.
 `test_plugin_loading` builds C shared-library fixtures in
 `test/build/plugin-fixtures` and checks null/incompatible version rejection,
 initialization, missing version exports, missing libraries and invalid Windows
