@@ -38,21 +38,25 @@ int main()
   list.append(one);
   list.append(two);
   list.append(three);
-  check_bounds(list);
   Map map(span);
   map.insertOrSet(one, three);
   map.insertOrSet(two, one);
   map.insertOrSet(three, two);
-  check_bounds(map);
-  Iterator empty = Iterator(nullptr, false);
-  empty += (std::numeric_limits<size_t>::max)();
-  assert(empty == Iterator(nullptr, true));
-  Iterator single = one->start();
-  single += 0;
-  assert(single == one->start());
-  single += (std::numeric_limits<size_t>::max)();
-  assert(single == one->stop());
-  single += 0;
-  assert(single == one->stop());
+  TEST_BEGIN();
+  TEST_CASE("list iterator bounds saturate", [&] { check_bounds(list); });
+  TEST_CASE("map iterator bounds saturate", [&] { check_bounds(map); });
+  TEST_CASE("empty and singleton iterators saturate", [&] {
+    Iterator empty = Iterator(nullptr, false);
+    empty += (std::numeric_limits<size_t>::max)();
+    assert(empty == Iterator(nullptr, true));
+    Iterator single = one->start();
+    single += 0;
+    assert(single == one->start());
+    single += (std::numeric_limits<size_t>::max)();
+    assert(single == one->stop());
+    single += 0;
+    assert(single == one->stop());
+  });
   std::puts("Iterator bounds and saturating advancement passed");
+  return TEST_END();
 }

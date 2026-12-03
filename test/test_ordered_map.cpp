@@ -69,8 +69,11 @@ bool TestOrderedMap() {
   return true;
 }
 
-int main(int argc, char **argv) {
-  INIT_TEST_RESULTS;
-  TEST(TestOrderedMap);
-  REPORT_TEST_RESULTS;
+int main()
+{
+  TEST_BEGIN();
+  TEST_CASE("ordered map insertion, lookup, and erasure", [] {
+    TEST_REQUIRE(TestOrderedMap(), "ordered map checks failed");
+  });
+  return TEST_END();
 }

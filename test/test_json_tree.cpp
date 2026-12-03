@@ -266,9 +266,11 @@ static void check_integrity_diagnostics()
 
 int main()
 {
-  check_decoding();
-  check_unicode_and_escaping();
-  check_tree_mutation();
-  check_pretty_printing_and_numbers();
-  check_integrity_diagnostics();
+  TEST_BEGIN();
+  TEST_RUN(check_decoding());
+  TEST_RUN(check_unicode_and_escaping());
+  TEST_RUN(check_tree_mutation());
+  TEST_RUN(check_pretty_printing_and_numbers());
+  TEST_RUN(check_integrity_diagnostics());
+  return TEST_END();
 }

@@ -216,12 +216,23 @@ static void check_missing_source_remapping()
 
 int main()
 {
-  check_warning_identifiers();
-  check_validation_failures();
-  check_missing_source_remapping();
+  TEST_BEGIN();
+  TEST_CASE("runtime warnings retain their deprecation identifiers", [] {
+    check_warning_identifiers();
+  });
+  TEST_CASE("runtime validators reject malformed JSON and UTF-8", [] {
+    check_validation_failures();
+  });
+  TEST_CASE("source maps reject incomplete remapping and accept repaired input", [] {
+    check_missing_source_remapping();
+  });
 #if defined(_WIN32) && defined(TEST_RUNTIME_WIN_FAILURES)
-  check_file_failures();
+  TEST_CASE("Windows file operations recover from injected failures", [] {
+    check_file_failures();
+  });
 #else
   std::cerr << "SKIP Windows file-operation failures: GNU import wrapping unavailable\n";
+  TEST_CASE_SKIP("Windows file-operation failure injection is unavailable", [] {});
 #endif
+  return TEST_END();
 }

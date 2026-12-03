@@ -184,11 +184,13 @@ static void check_map_merge_errors()
 
 int main()
 {
-  check_raw_color(Functions::rgbFn2, "rgb", ColorSpaces::rgb);
-  check_raw_color(Functions::hslFn2, "hsl", ColorSpaces::hsl);
-  check_raw_color(Functions::hwbFn2, "hwb", ColorSpaces::hwb);
-  check_hwb();
-  check_registered_colors();
-  check_cross_space_and_abs();
-  check_map_merge_errors();
+  TEST_BEGIN();
+  TEST_RUN(check_raw_color(Functions::rgbFn2, "rgb", ColorSpaces::rgb));
+  TEST_RUN(check_raw_color(Functions::hslFn2, "hsl", ColorSpaces::hsl));
+  TEST_RUN(check_raw_color(Functions::hwbFn2, "hwb", ColorSpaces::hwb));
+  TEST_RUN(check_hwb());
+  TEST_RUN(check_registered_colors());
+  TEST_RUN(check_cross_space_and_abs());
+  TEST_RUN(check_map_merge_errors());
+  return TEST_END();
 }

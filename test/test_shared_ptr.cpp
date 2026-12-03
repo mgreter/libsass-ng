@@ -156,18 +156,19 @@ bool TestComparisonWithNullptr() {
   return true;
 }
 
-int main(int argc, char **argv) {
-  INIT_TEST_RESULTS;
-  TEST(TestOneSharedPtr);
-  TEST(TestTwoSharedPtrs);
-  TEST(TestSelfAssignment);
-  TEST(TestPointerAssignment);
-  TEST(TestOneSharedPtrDetach);
-  TEST(TestTwoSharedPtrsDetach);
-  TEST(TestSelfAssignDetach);
-  TEST(TestDetachedPtrIsNotDestroyedUntilAssignment);
-  TEST(TestDetachNull);
-  TEST(TestComparisonWithSharedPtr);
-  TEST(TestComparisonWithNullptr);
-  REPORT_TEST_RESULTS;
+int main()
+{
+  TEST_BEGIN();
+  TEST_CASE("single shared-pointer ownership", [] { TEST_REQUIRE(TestOneSharedPtr(), "ownership check failed"); });
+  TEST_CASE("shared-pointer reference counting", [] { TEST_REQUIRE(TestTwoSharedPtrs(), "reference count check failed"); });
+  TEST_CASE("shared-pointer self assignment", [] { TEST_REQUIRE(TestSelfAssignment(), "self assignment check failed"); });
+  TEST_CASE("raw pointer assignment", [] { TEST_REQUIRE(TestPointerAssignment(), "pointer assignment check failed"); });
+  TEST_CASE("single pointer detach", [] { TEST_REQUIRE(TestOneSharedPtrDetach(), "detach check failed"); });
+  TEST_CASE("multiple pointer detach", [] { TEST_REQUIRE(TestTwoSharedPtrsDetach(), "detach check failed"); });
+  TEST_CASE("self assignment after detach", [] { TEST_REQUIRE(TestSelfAssignDetach(), "detach self-assignment check failed"); });
+  TEST_CASE("detached object lifetime", [] { TEST_REQUIRE(TestDetachedPtrIsNotDestroyedUntilAssignment(), "detached lifetime check failed"); });
+  TEST_CASE("detaching null pointer", [] { TEST_REQUIRE(TestDetachNull(), "null detach check failed"); });
+  TEST_CASE("shared pointer comparisons", [] { TEST_REQUIRE(TestComparisonWithSharedPtr(), "shared pointer comparison failed"); });
+  TEST_CASE("shared pointer nullptr comparisons", [] { TEST_REQUIRE(TestComparisonWithNullptr(), "nullptr comparison failed"); });
+  return TEST_END();
 }

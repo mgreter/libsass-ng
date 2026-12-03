@@ -235,18 +235,21 @@ static void check_error_json_realloc_failure(void)
 
 int main(void)
 {
-  check_option_assignment();
-  check_import("module-comment-fixtures/_upstream.scss", 1);
-  check_import("module-comment-fixtures/__missing_api_reachability_991d.scss", 0);
-  check_phase_allocation_failures(0, sass_compiler_parse);
-  check_phase_allocation_failures(1, sass_compiler_compile);
-  check_importer_registration_failure(false);
-  check_importer_registration_failure(true);
+  TEST_BEGIN();
+  TEST_RUN(check_option_assignment());
+  TEST_RUN(check_import("module-comment-fixtures/_upstream.scss", 1));
+  TEST_RUN(check_import("module-comment-fixtures/__missing_api_reachability_991d.scss", 0));
+  TEST_RUN(check_phase_allocation_failures(0, sass_compiler_parse));
+  TEST_RUN(check_phase_allocation_failures(1, sass_compiler_compile));
+  TEST_RUN(check_importer_registration_failure(false));
+  TEST_RUN(check_importer_registration_failure(true));
 #ifdef TEST_API_WRAP_REALLOC
-  check_error_json_realloc_failure();
+  TEST_RUN(check_error_json_realloc_failure());
 #else
-  fprintf(stderr, "SKIP: error JSON realloc failure requires linker wrapping\n");
+  TEST_CASE_SKIP("error JSON realloc failure requires linker wrapping", [&] {
+    fprintf(stderr, "SKIP: error JSON realloc failure requires linker wrapping\n");
+  });
 #endif
   sass_print_stdout("api stdout sentinel\n");
-  return 0;
+  return TEST_END();
 }

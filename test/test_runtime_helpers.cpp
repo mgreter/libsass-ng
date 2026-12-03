@@ -246,11 +246,13 @@ static void check_string_and_random_helpers()
 
 int main()
 {
-  check_terminal_output();
-  check_source_map_offsets();
-  check_source_positions();
-  check_interpolated_sources();
-  check_file_search();
-  check_scanner_diagnostics();
-  check_string_and_random_helpers();
+  TEST_BEGIN();
+  TEST_RUN(check_terminal_output());
+  TEST_RUN(check_source_map_offsets());
+  TEST_RUN(check_source_positions());
+  TEST_RUN(check_interpolated_sources());
+  TEST_RUN(check_file_search());
+  TEST_RUN(check_scanner_diagnostics());
+  TEST_RUN(check_string_and_random_helpers());
+  return TEST_END();
 }

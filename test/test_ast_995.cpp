@@ -276,12 +276,14 @@ void serialization()
 
 int main()
 {
-  forwardedDiamond();
-  compileForwardedDiamond();
-  nestedPseudoExtension();
-  frameNestingLimit();
-  childInsertion();
-  importedRoot();
-  rootWeaving();
-  serialization();
+  TEST_BEGIN();
+  TEST_RUN(forwardedDiamond());
+  TEST_RUN(compileForwardedDiamond());
+  TEST_RUN(nestedPseudoExtension());
+  TEST_RUN(frameNestingLimit());
+  TEST_RUN(childInsertion());
+  TEST_RUN(importedRoot());
+  TEST_RUN(rootWeaving());
+  TEST_RUN(serialization());
+  return TEST_END();
 }

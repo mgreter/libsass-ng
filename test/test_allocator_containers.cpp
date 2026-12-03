@@ -25,6 +25,7 @@ void operator delete(void* ptr) noexcept
 
 int main()
 {
+  TEST_BEGIN();
   using namespace Sass;
   const SourceSpan span;
   const BackTraces traces;
@@ -34,8 +35,8 @@ int main()
     selectors.emplace_back(new ComplexSelector(span));
   }
 
-  countAllocations = true;
-  {
+  TEST_CASE("extension box indexes copy and move without allocation", [&] {
+    countAllocations = true;
     ExtensionStore::BoxIndex index;
     for (size_t i = 0; i < selectors.size(); ++i) {
       index.byHash[i].push_back(selectors[i].ptr());
@@ -50,15 +51,17 @@ int main()
       assert(moved.byHash.at(i).front() == selectors[i].ptr());
       assert(moved.occurrences.at(selectors[i].ptr()) == 1);
     }
-
+    countAllocations = false;
+#ifdef SASS_CUSTOM_ALLOCATOR
+    assert(allocations == 0);
+#endif
+  });
+  TEST_CASE("selector permutation variants preserve ordering", [&] {
     const auto paths = permutate(groups, traces, span);
     const auto alternate = permutateAlt(groups, traces, span);
     assert(paths.size() == 8 && alternate.size() == 8);
     assert(paths[1][0] == 2 && paths[1][2] == 5);
     assert(alternate[1][0] == 1 && alternate[1][2] == 6);
-  }
-  countAllocations = false;
-  #ifdef SASS_CUSTOM_ALLOCATOR
-  assert(allocations == 0);
-  #endif
+  });
+  return TEST_END();
 }

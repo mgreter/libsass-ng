@@ -175,14 +175,21 @@ static void construct_tree()
 
 int main()
 {
+  TEST_BEGIN();
 #ifdef TEST_JSON_LIBRARY
   track_library_allocations = true;
 #endif
-  check_failures(decode);
-  check_failures(encode_string);
-  check_failures(construct_tree);
+  TEST_CASE("JSON allocation failures recover for decoding", [] {
+    check_failures(decode);
+  });
+  TEST_CASE("JSON allocation failures recover for string encoding", [] {
+    check_failures(encode_string);
+  });
+  TEST_CASE("JSON allocation failures recover for tree construction", [] {
+    check_failures(construct_tree);
+  });
 #ifndef TEST_JSON_LIBRARY
-  {
+  TEST_CASE("string buffer allocation failure preserves content", [] {
     SB buffer;
     sb_init(&buffer);
     sb_puts(&buffer, "prefix");
@@ -195,19 +202,24 @@ int main()
     sb_puts(&buffer, "-after-growing-the-buffer");
     assert(std::strcmp(sb_finish(&buffer), "prefix-after-growing-the-buffer") == 0);
     sb_free(&buffer);
-  }
+  });
 #endif
-  assert(!json_decode("{\"key\":[true,]}"));
-  {
-    JsonNodeOwner node(json_decode("\"\\u00e9\\uD83D\\uDE00\\/\\\"\\\\\""));
-    assert(node);
-    char* result = json_stringify(node.get(), nullptr);
-    assert(std::strcmp(result, "\"\xC3\xA9\xF0\x9F\x98\x80/\\\"\\\\\"") == 0);
-    test_free(result);
-  }
-  assert(!json_decode("\"\\uD83D\\u0041\""));
-  for (void* allocation : allocations) assert(!allocation);
+  TEST_CASE("JSON rejects malformed syntax", [] {
+    assert(!json_decode("{\"key\":[true,]}"));
+  });
+  TEST_CASE("JSON Unicode escaping and allocation cleanup", [] {
+    {
+      JsonNodeOwner node(json_decode("\"\\u00e9\\uD83D\\uDE00\\/\\\"\\\\\""));
+      assert(node);
+      char* result = json_stringify(node.get(), nullptr);
+      assert(std::strcmp(result, "\"\xC3\xA9\xF0\x9F\x98\x80/\\\"\\\\\"") == 0);
+      test_free(result);
+    }
+    assert(!json_decode("\"\\uD83D\\u0041\""));
+    for (void* allocation : allocations) assert(!allocation);
+  });
 #ifdef TEST_JSON_LIBRARY
   track_library_allocations = false;
 #endif
+  return TEST_END();
 }

@@ -55,17 +55,16 @@ void operator delete(void* ptr) noexcept
 
 int main()
 {
-  #if defined(__MINGW32__)
-  {
-    // MinGW keeps a std::vector release queue per thread; warm its capacity
-    // before checking that a typical release cascade does not allocate.
-    Sass::SharedPtr<Node> root = new Node;
-    for (int i = 0; i < 8; ++i) root->children.emplace_back(new Node);
-    root = nullptr;
-    destroyed = 0;
-  }
-  #endif
-  {
+  TEST_BEGIN();
+  TEST_CASE("release cascades drain without queue allocation", [] {
+#if defined(__MINGW32__)
+    {
+      Sass::SharedPtr<Node> root = new Node;
+      for (int i = 0; i < 8; ++i) root->children.emplace_back(new Node);
+      root = nullptr;
+      destroyed = 0;
+    }
+#endif
     Sass::SharedPtr<Node> root = new Node;
     for (int i = 0; i < 4; ++i) root->children.emplace_back(new Node);
     countAllocations = true;
@@ -73,30 +72,35 @@ int main()
     countAllocations = false;
     assert(allocations == 0);
     assert(destroyed == 5);
-  }
-  {
-    Sass::SharedPtr<Node> root = new Node;
-    for (int i = 0; i < 1000; ++i) root->children.emplace_back(new Node);
-  }
-  assert(destroyed == 1006);
-  chain(100000);
-  assert(destroyed == 101006);
-  std::thread worker([] {
-    static thread_local Sass::SharedPtr<Node> late;
-    late = chain(10000);
-    // Initialize the queue owner after late, so late outlives it.
-    chain(1);
   });
-  worker.join();
-  assert(destroyed == 111007);
-  {
-    Sass::SharedPtr<Node> root = new Node;
-    for (int i = 0; i < 8192; ++i) root->children.emplace_back(new Node);
-    failAllocations = true;
-    root = nullptr;
-    failAllocations = false;
-  }
-  assert(allocationFailures > 0);
-  assert(destroyed == 119200);
-  staticRoot = chain(10000);
+  TEST_CASE("large and deep ownership graphs release across threads", [] {
+    {
+      Sass::SharedPtr<Node> root = new Node;
+      for (int i = 0; i < 1000; ++i) root->children.emplace_back(new Node);
+    }
+    assert(destroyed == 1006);
+    chain(100000);
+    assert(destroyed == 101006);
+    std::thread worker([] {
+      static thread_local Sass::SharedPtr<Node> late;
+      late = chain(10000);
+      chain(1);
+    });
+    worker.join();
+    assert(destroyed == 111007);
+  });
+  TEST_CASE("release queue survives allocation failure and defers static teardown", [] {
+    {
+      Sass::SharedPtr<Node> root = new Node;
+      for (int i = 0; i < 8192; ++i) root->children.emplace_back(new Node);
+      failAllocations = true;
+      root = nullptr;
+      failAllocations = false;
+    }
+    assert(allocationFailures > 0);
+    assert(destroyed == 119200);
+    staticRoot = chain(10000);
+    assert(staticRoot);
+  });
+  return TEST_END();
 }

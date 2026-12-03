@@ -10,10 +10,7 @@ using namespace Sass;
 
 void require(bool condition, const char* message)
 {
-  if (!condition) {
-    std::cerr << message << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(condition, message);
 }
 
 CompoundSelectorObj compound(const char* first, const char* second = nullptr)
@@ -75,10 +72,11 @@ void stylesheet(const char* source, const char* expected)
   sass_compiler_compile(compiler);
   sass_compiler_render(compiler);
   const char* output = sass_compiler_get_output_string(compiler);
-  if (sass_compiler_get_status(compiler) != 0 || !output || !std::strstr(output, expected)) {
+  const bool matched = sass_compiler_get_status(compiler) == 0 && output &&
+    std::strstr(output, expected);
+  if (!matched)
     std::cerr << source << "\n" << (output ? output : "no output") << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(matched, "stylesheet output did not contain the expected text");
   sass_delete_compiler(compiler);
 }
 
@@ -94,10 +92,11 @@ void stylesheetExact(const char* source, const char* expected, bool error = fals
   sass_compiler_render(compiler);
   int status = sass_compiler_get_status(compiler);
   const char* actual = status ? sass_error_get_string(sass_compiler_get_error(compiler)) : sass_compiler_get_output_string(compiler);
-  if ((status != 0) != error || !actual || std::strcmp(actual, expected) != 0) {
+  const bool matched = (status != 0) == error && actual &&
+    std::strcmp(actual, expected) == 0;
+  if (!matched)
     std::cerr << source << "\nExpected: " << expected << "\nActual: " << (actual ? actual : "<null>") << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(matched, "stylesheet result did not match the expected output or error");
   sass_delete_compiler(compiler);
 }
 
@@ -149,7 +148,9 @@ void pseudoCaseSelectors()
 
 int main()
 {
-  simpleSuperselectors();
-  publicSelectors();
-  pseudoCaseSelectors();
+  TEST_BEGIN();
+  TEST_RUN(simpleSuperselectors());
+  TEST_RUN(publicSelectors());
+  TEST_RUN(pseudoCaseSelectors());
+  return TEST_END();
 }

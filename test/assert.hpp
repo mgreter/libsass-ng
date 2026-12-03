@@ -29,12 +29,14 @@ sass::string escape_string(const sass::string& str) {
 }
 
 #define ASSERT(cond) \
+  ::libsass_test::test_assertion_record(); \
   if (!(cond)) { \
     std::cerr << "Assertion failed: " #cond " at " __FILE__ << ":" << __LINE__ << std::endl; \
     return false; \
   } \
 
 #define ASSERT_TRUE(cond) \
+  ::libsass_test::test_assertion_record(); \
   if (!(cond)) { \
     std::cerr << \
       "Expected condition to be true at " << __FILE__ << ":" << __LINE__ << \
@@ -46,6 +48,7 @@ sass::string escape_string(const sass::string& str) {
   ASSERT_TRUE(!(cond)) \
 
 #define ASSERT_NR_EQ(a, b) \
+  ::libsass_test::test_assertion_record(); \
   if (a != b) { \
     std::cerr << std::setprecision(12) << \
       "Expected LHS == RHS at " << __FILE__ << ":" << __LINE__ << \
@@ -56,6 +59,7 @@ sass::string escape_string(const sass::string& str) {
   } \
 
 #define ASSERT_STR_EQ(a, b) \
+  ::libsass_test::test_assertion_record(); \
   if (sass::string(b) != a) { \
     std::cerr << \
       "Expected LHS == RHS at " << __FILE__ << ":" << __LINE__ << \

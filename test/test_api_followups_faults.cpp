@@ -128,18 +128,22 @@ static void test_write_failures()
 
 int main()
 {
-  /* Warm up diagnostic and deferred-destruction state before leak comparisons. */
-  SassImport* warm = sass_make_import("warm.scss", "warm.scss",
-    sass_copy_c_string("a {}"), NULL, SASS_IMPORT_SCSS);
-  assert(warm);
-  sass_delete_import(warm);
-  import_attempt(0);
-  size_t prior_failures = failures;
-  bool success = false;
-  for (long i = 0; i != 64 && !success; ++i) success = import_attempt(i);
-  assert(success && failures - prior_failures >= 5);
-  assert(import_attempt(-1));
-  test_write_failures();
+  TEST_BEGIN();
+  TEST_CASE("import allocation failures clean up transferred strings", [&] {
+    /* Warm up diagnostic and deferred-destruction state before leak comparisons. */
+    SassImport* warm = sass_make_import("warm.scss", "warm.scss",
+      sass_copy_c_string("a {}"), NULL, SASS_IMPORT_SCSS);
+    assert(warm);
+    sass_delete_import(warm);
+    import_attempt(0);
+    size_t prior_failures = failures;
+    bool success = false;
+    for (long i = 0; i != 64 && !success; ++i) success = import_attempt(i);
+    assert(success && failures - prior_failures >= 5);
+    assert(import_attempt(-1));
+  });
+  TEST_RUN(test_write_failures());
+  return TEST_END();
 }
 #else
 #include <cstdio>

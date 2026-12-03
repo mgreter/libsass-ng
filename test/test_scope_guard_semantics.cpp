@@ -15,22 +15,26 @@ void check_guard()
 
 int main()
 {
-  check_guard<LocalOption<int>>();
-  check_guard<LocalStack<int>>();
-  check_guard<Sass::CallStackFrame>();
-  check_guard<Sass::FnStackFrame>();
-  check_guard<Sass::EnvFrame>();
-  check_guard<Sass::EnvScope>();
-  check_guard<Sass::ImportStackFrame>();
+  TEST_BEGIN();
+  TEST_CASE("scope guards are immovable and restore nested values", [] {
+    check_guard<LocalOption<int>>();
+    check_guard<LocalStack<int>>();
+    check_guard<Sass::CallStackFrame>();
+    check_guard<Sass::FnStackFrame>();
+    check_guard<Sass::EnvFrame>();
+    check_guard<Sass::EnvScope>();
+    check_guard<Sass::ImportStackFrame>();
 
-  int value = 1;
-  {
-    LocalOption<int> outer(value, 2);
+    int value = 1;
     {
-      LocalOption<int> inner(value, 3);
-      if (value != 3) return 1;
+      LocalOption<int> outer(value, 2);
+      {
+        LocalOption<int> inner(value, 3);
+        assert(value == 3);
+      }
+      assert(value == 2);
     }
-    if (value != 2) return 1;
-  }
-  return value == 1 ? 0 : 1;
+    assert(value == 1);
+  });
+  return TEST_END();
 }

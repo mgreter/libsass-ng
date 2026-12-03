@@ -133,7 +133,9 @@ FORCE:
 $(BINARIES) $(C_OBJECTS) $(PLUGIN_FIXTURES): $(TEST_BUILD_DIR)/.config Makefile
 # <cassert> can mark the shim as a system include, outside -MMD output.
 CPP_ASSERT_TESTS := $(filter-out test_json_release,$(CPP_TESTS)) test_json_library test_harness_cpp
-$(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(CPP_ASSERT_TESTS))): assertions/assert.h
+TEST_CPPFLAGS := -include $(abspath test.hpp)
+$(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(CPP_ASSERT_TESTS))): assertions/assert.h test.hpp
+$(TEST_BUILD_DIR)/test_json_release$(EXEEXT): test.hpp
 
 $(TEST_BUILD_DIR)/%.o: %.c test.h | $(TEST_BUILD_DIR)
 >$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $(abspath $<)
@@ -144,7 +146,7 @@ $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(C_TESTS))): %$(EXEEXT): %
 >$(CXX) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 
 $(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp $(LIBSASS_TEST_LIB) | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 
 $(TEST_BUILD_DIR)/test_release_queue$(EXEEXT): private override LDFLAGS += $(THREAD_STACK_FLAGS)
 $(TEST_BUILD_DIR)/test_runtime_995$(EXEEXT): private override LDFLAGS += $(RUNTIME_WIN_FLAGS)
@@ -155,10 +157,10 @@ $(TEST_BUILD_DIR)/test_hash_entropy_failure$(EXEEXT): private override LDFLAGS +
 
 # The release-only JSON implementation must retain its disabled assertions.
 $(TEST_BUILD_DIR)/test_json$(EXEEXT) $(TEST_BUILD_DIR)/test_json_release$(EXEEXT): $(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp | $(TEST_BUILD_DIR)
->$(CXX) $(if $(filter %/test_json$(EXEEXT),$@),$(TEST_ASSERT_FLAGS)) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(TEST_LIBS) $(LDLIBS)
+>$(CXX) $(if $(filter %/test_json$(EXEEXT),$@),$(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS)) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(TEST_LIBS) $(LDLIBS)
 ifeq ($(TEST_WRAP),yes)
-$(TEST_BUILD_DIR)/test_json_library$(EXEEXT): test_json.cpp $(LIBSASS_TEST_LIB) | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) $(JSON_WRAP_FLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/test_json_library$(EXEEXT): test_json.cpp $(LIBSASS_TEST_LIB) test.hpp | $(TEST_BUILD_DIR)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) $(JSON_WRAP_FLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 else
 test_json_library:
 >@echo "[SUITE SKIP] test_json_library: GNU linker allocation wrapping unavailable (TEST_WRAP=$(TEST_WRAP))"
@@ -194,14 +196,16 @@ test_string_utils: test_util_string
 
 $(TEST_BUILD_DIR)/test_harness$(EXEEXT): harness_selftest.c test.h | $(TEST_BUILD_DIR)
 >$(CC) $(CPPFLAGS) $(CFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(LDLIBS)
-$(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT): harness_selftest.cpp assertions/assert.h | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(LDLIBS)
+$(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT): harness_selftest.cpp assertions/assert.h test.hpp | $(TEST_BUILD_DIR)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(TEST_LIBS) $(LDLIBS)
 test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT)
 >@echo "[SUITE RUN] test_harness"
 >@$(TEST_RUN_ENV) "$(abspath $<)" > $(TEST_BUILD_DIR)/harness-pass.log 2>&1; status=$$?; cat $(TEST_BUILD_DIR)/harness-pass.log; exit $$status
 >@$(TEST_RUN_ENV) "$(abspath $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT))" > $(TEST_BUILD_DIR)/harness-cpp-pass.log 2>&1; status=$$?; cat $(TEST_BUILD_DIR)/harness-cpp-pass.log; exit $$status
 >@ulimit -c 0; if $(TEST_RUN_ENV) "$(abspath $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT))" fail > $(TEST_BUILD_DIR)/harness-cpp-fail.log 2>&1; then exit 1; fi
 >@grep -q 'assertion failed:' $(TEST_BUILD_DIR)/harness-cpp-fail.log
+>@grep -q ':: failure diagnostics name their case' $(TEST_BUILD_DIR)/harness-cpp-fail.log
+>@grep -q '3 cases, 5 assertions' $(TEST_BUILD_DIR)/harness-cpp-pass.log
 >@for mode in fail empty no-assertions; do \
 >  if $(TEST_RUN_ENV) "$(abspath $<)" $$mode > $(TEST_BUILD_DIR)/harness-$$mode.log 2>&1; then \
 >    echo "Harness incorrectly accepted $$mode"; exit 1; fi; \
@@ -211,7 +215,7 @@ test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_har
 >@grep -q 'intentional failure' $(TEST_BUILD_DIR)/harness-fail.log
 >@grep -q 'harness failure control' $(TEST_BUILD_DIR)/harness-fail.log
 >@grep -q 'harness_selftest.c:' $(TEST_BUILD_DIR)/harness-fail.log
->@echo "[PASS] harness rejects failing assertions and empty execution under NDEBUG"
+>@echo "[PASS] harness rejects failing named cases and empty execution under NDEBUG"
 >@echo "[SUITE PASS] test_harness"
 
 clean:

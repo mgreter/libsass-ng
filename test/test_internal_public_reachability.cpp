@@ -270,12 +270,14 @@ void inspectReachableValues()
 
 int main()
 {
-  astHelpers();
-  exceptionFormatting();
-  forwardedEnvironmentLookup();
-  expressionCalcFallback();
-  emitterAndOutputPaths();
-  importedCssReachability();
-  privateForwardedMemberDiagnostic();
-  inspectReachableValues();
+  TEST_BEGIN();
+  TEST_RUN(astHelpers());
+  TEST_RUN(exceptionFormatting());
+  TEST_RUN(forwardedEnvironmentLookup());
+  TEST_RUN(expressionCalcFallback());
+  TEST_RUN(emitterAndOutputPaths());
+  TEST_RUN(importedCssReachability());
+  TEST_RUN(privateForwardedMemberDiagnostic());
+  TEST_RUN(inspectReachableValues());
+  return TEST_END();
 }

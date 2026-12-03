@@ -14,6 +14,8 @@
 
 int main(int argc, char** argv)
 {
+  TEST_BEGIN();
+  TEST_CASE("plugin loading validates compatibility and reports failures", [&] {
   assert(argc == 3);
   const sass::string path = Sass::File::rel2abs(argv[1], Sass::get_pwd(), Sass::get_pwd());
 #ifdef _WIN32
@@ -75,4 +77,6 @@ int main(int argc, char** argv)
 #else
   dlclose(handle);
 #endif
+  });
+  return TEST_END();
 }

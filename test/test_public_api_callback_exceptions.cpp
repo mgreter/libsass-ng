@@ -130,7 +130,12 @@ void check_importer_failures()
 
 int main()
 {
-  check_getopt_failures();
-  check_importer_failures();
-  return 0;
+  TEST_BEGIN();
+  TEST_CASE("option and argument callbacks contain exceptions", [] {
+    check_getopt_failures();
+  });
+  TEST_CASE("importer callbacks contain all exception categories", [] {
+    check_importer_failures();
+  });
+  return TEST_END();
 }

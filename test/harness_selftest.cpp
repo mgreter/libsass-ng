@@ -2,7 +2,8 @@
  * Repository-authored; see ../LICENSE.
  */
 #include <cassert>
-#include <cstdio>
+#include <thread>
+#include "test.hpp"
 
 #ifndef NDEBUG
 #error This control must preserve NDEBUG while keeping test assertions active.
@@ -11,9 +12,20 @@
 int main(int argc, char**)
 {
   int evaluations = 0;
-  assert(++evaluations == 1);
-  if (argc > 1) assert(false && "C++ harness failure control");
-  if (evaluations != 1) return 2;
-  std::puts("C++ test assertions remain active without changing NDEBUG");
-  return 0;
+  TEST_BEGIN();
+  TEST_CASE("assertions evaluate once under NDEBUG", [&] {
+    assert(++evaluations == 1);
+  });
+  TEST_CASE("assertion counters include worker threads", [&] {
+    std::thread first([&] { assert(evaluations == 1); });
+    std::thread second([&] { assert(evaluations == 1); });
+    first.join();
+    second.join();
+    assert(evaluations == 1);
+  });
+  TEST_CASE("failure diagnostics name their case", [&] {
+    if (argc > 1) assert(false && "C++ harness failure control");
+    assert(evaluations == 1);
+  });
+  return TEST_END();
 }

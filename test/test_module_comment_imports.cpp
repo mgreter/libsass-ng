@@ -30,10 +30,12 @@ static void check(const char* source, const char* expected)
 
 int main()
 {
-  check("/* before */ @use \"upstream\"; @use \"midstream\";",
-    "/* before */\na {\n  b: c;\n}\n");
-  check("/* first */\n/* second */\n@forward \"upstream\"; @use \"midstream\";",
-    "/* first */\n/* second */\na {\n  b: c;\n}\n");
-  check("/* first */ @use \"upstream\"; /* second */ @use \"midstream\"; @import url(\"late.css\");",
-    "/* first */\n@import url(\"late.css\");\na {\n  b: c;\n}\n\n/* second */\n");
+  TEST_BEGIN();
+  TEST_RUN(check("/* before */ @use \"upstream\"; @use \"midstream\";",
+    "/* before */\na {\n  b: c;\n}\n"));
+  TEST_RUN(check("/* first */\n/* second */\n@forward \"upstream\"; @use \"midstream\";",
+    "/* first */\n/* second */\na {\n  b: c;\n}\n"));
+  TEST_RUN(check("/* first */ @use \"upstream\"; /* second */ @use \"midstream\"; @import url(\"late.css\");",
+    "/* first */\n@import url(\"late.css\");\na {\n  b: c;\n}\n\n/* second */\n"));
+  return TEST_END();
 }

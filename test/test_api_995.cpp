@@ -520,26 +520,28 @@ static void check_unit_warning_allocation_failures()
 
 int main(int argc, char** argv)
 {
+  TEST_BEGIN();
   // Run from an existing directory whose path fills the string capacity to
   // exercise allocation while appending the normalized trailing slash.
   if (argc == 2 && std::strcmp(argv[1], "--pwd-only") == 0) {
-    check_pwd_allocation_failures();
+    TEST_RUN(check_pwd_allocation_failures());
     std::puts("Current-directory allocation cleanup passed");
-    return 0;
+    return TEST_END();
   }
-  check_unit_warning_allocation_failures();
-  check_ambiguous_option_allocation_failures(true);
-  check_ambiguous_option_allocation_failures(false);
-  check_lookup_allocation_failures();
-  check_split_allocation_failures();
-  check_color_helpers();
-  check_import_list_allocation_failure();
-  check_getopt_secondary_allocation_failure();
-  check_unwritable_error_stylesheet();
-  check_output_write_failure();
-  check_diagnostic_allocation_failures(
-    "@error 'API failure with enough text to require diagnostic string allocation';", true);
-  check_diagnostic_allocation_failures(
-    "@warn 'API warning with enough text to require diagnostic string allocation'; a { value: 42; }", false);
+  TEST_RUN(check_unit_warning_allocation_failures());
+  TEST_RUN(check_ambiguous_option_allocation_failures(true));
+  TEST_RUN(check_ambiguous_option_allocation_failures(false));
+  TEST_RUN(check_lookup_allocation_failures());
+  TEST_RUN(check_split_allocation_failures());
+  TEST_RUN(check_color_helpers());
+  TEST_RUN(check_import_list_allocation_failure());
+  TEST_RUN(check_getopt_secondary_allocation_failure());
+  TEST_RUN(check_unwritable_error_stylesheet());
+  TEST_RUN(check_output_write_failure());
+  TEST_RUN(check_diagnostic_allocation_failures(
+    "@error 'API failure with enough text to require diagnostic string allocation';", true));
+  TEST_RUN(check_diagnostic_allocation_failures(
+    "@warn 'API warning with enough text to require diagnostic string allocation'; a { value: 42; }", false));
   std::puts("API 99.5 diagnostic and ownership tests passed");
+  return TEST_END();
 }

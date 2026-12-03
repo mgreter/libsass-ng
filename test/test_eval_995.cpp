@@ -243,12 +243,13 @@ static void test_forward_already_loaded_with_config()
 
 int main()
 {
-  test_standalone_statement_errors();
-  test_mixin_callable_contract();
-  test_adjacent_calculation_contract();
-  test_interpolated_values();
-  test_forwarded_prefix_mismatch();
-  test_forwarded_prefix_without_declaration();
-  test_forward_already_loaded_with_config();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(test_standalone_statement_errors());
+  TEST_RUN(test_mixin_callable_contract());
+  TEST_RUN(test_adjacent_calculation_contract());
+  TEST_RUN(test_interpolated_values());
+  TEST_RUN(test_forwarded_prefix_mismatch());
+  TEST_RUN(test_forwarded_prefix_without_declaration());
+  TEST_RUN(test_forward_already_loaded_with_config());
+  return TEST_END();
 }

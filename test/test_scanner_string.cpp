@@ -27,6 +27,16 @@ void checkParserTraits()
   static_assert(!std::is_move_assignable<T>::value, "parser context cannot be rebound");
 }
 
+template void checkParserTraits<Sass::BaseParser>();
+template void checkParserTraits<Sass::AtRootQueryParser>();
+template void checkParserTraits<Sass::KeyframeSelectorParser>();
+template void checkParserTraits<Sass::MediaQueryParser>();
+template void checkParserTraits<Sass::SelectorParser>();
+template void checkParserTraits<Sass::ScssParser>();
+template void checkParserTraits<Sass::SassParser>();
+template void checkParserTraits<Sass::CssParser>();
+template void checkParserTraits<Sass::ExpressionParser>();
+
 namespace {
 
 using namespace Sass;
@@ -153,18 +163,11 @@ void testBoundedPatterns()
 
 int main()
 {
-  checkParserTraits<Sass::BaseParser>();
-  checkParserTraits<Sass::AtRootQueryParser>();
-  checkParserTraits<Sass::KeyframeSelectorParser>();
-  checkParserTraits<Sass::MediaQueryParser>();
-  checkParserTraits<Sass::SelectorParser>();
-  checkParserTraits<Sass::ScssParser>();
-  checkParserTraits<Sass::SassParser>();
-  checkParserTraits<Sass::CssParser>();
-  checkParserTraits<Sass::ExpressionParser>();
-  testPeekOffsets();
-  testScannerSnapshots();
-  testPeekOutputOffsets();
-  testUtf8BytesAndOffsets();
-  testBoundedPatterns();
+  TEST_BEGIN();
+  TEST_RUN(testPeekOffsets());
+  TEST_RUN(testScannerSnapshots());
+  TEST_RUN(testPeekOutputOffsets());
+  TEST_RUN(testUtf8BytesAndOffsets());
+  TEST_RUN(testBoundedPatterns());
+  return TEST_END();
 }

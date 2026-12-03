@@ -284,12 +284,14 @@ void testForeignSourcePaths()
 
 int main()
 {
-  testBorrowedText();
-  testOwnedKeys();
-  testIntegerParsing();
-  testPathViews();
-  testAstViews();
-  testNumberFormatting();
-  testSourcePathSnapshots();
-  testForeignSourcePaths();
+  TEST_BEGIN();
+  TEST_RUN(testBorrowedText());
+  TEST_RUN(testOwnedKeys());
+  TEST_RUN(testIntegerParsing());
+  TEST_RUN(testPathViews());
+  TEST_RUN(testAstViews());
+  TEST_RUN(testNumberFormatting());
+  TEST_RUN(testSourcePathSnapshots());
+  TEST_RUN(testForeignSourcePaths());
+  return TEST_END();
 }

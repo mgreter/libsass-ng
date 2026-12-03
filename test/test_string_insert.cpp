@@ -5,6 +5,7 @@
 
 int main()
 {
+  TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
   SassImport* input = sass_make_content_import(
     "@use \"sass:string\"; .test {"
@@ -20,15 +21,22 @@ int main()
   sass_compiler_parse(compiler);
   sass_compiler_compile(compiler);
   sass_compiler_render(compiler);
-  assert(sass_compiler_get_status(compiler) == 0);
   const char* output = sass_compiler_get_output_string(compiler);
-  assert(output);
-  assert(std::strstr(output, "a: \"Xabc\";"));
-  assert(std::strstr(output, "b: \"aXbc\";"));
-  assert(std::strstr(output, "c: \"abcX\";"));
-  assert(std::strstr(output, "d: \"abXc\";"));
-  assert(std::strstr(output, "e: \"Xabc\";"));
-  assert(std::strstr(output, "f: \"abcX\";"));
-  assert(std::strstr(output, "g: \"a\xC3\xA9Xz\";"));
+  TEST_CASE("string insertion uses one-based positive positions", [&] {
+    assert(sass_compiler_get_status(compiler) == 0);
+    assert(output);
+    assert(std::strstr(output, "a: \"Xabc\";"));
+    assert(std::strstr(output, "b: \"aXbc\";"));
+  });
+  TEST_CASE("string insertion supports negative and out-of-range positions", [&] {
+    assert(std::strstr(output, "c: \"abcX\";"));
+    assert(std::strstr(output, "d: \"abXc\";"));
+    assert(std::strstr(output, "e: \"Xabc\";"));
+    assert(std::strstr(output, "f: \"abcX\";"));
+  });
+  TEST_CASE("string insertion respects Unicode code points", [&] {
+    assert(std::strstr(output, "g: \"a\xC3\xA9Xz\";"));
+  });
   sass_delete_compiler(compiler);
+  return TEST_END();
 }

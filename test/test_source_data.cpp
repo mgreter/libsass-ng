@@ -76,10 +76,17 @@ bool testInterpolatedUnicode() {
 
 }  // namespace
 
-int main(int argc, char **argv) {
-  INIT_TEST_RESULTS;
-  TEST(testSourceLines);
-  TEST(testInterpolatedLines);
-  TEST(testInterpolatedUnicode);
-  REPORT_TEST_RESULTS;
+int main()
+{
+  TEST_BEGIN();
+  TEST_CASE("source line counting", [] {
+    TEST_REQUIRE(testSourceLines(), "source line checks failed");
+  });
+  TEST_CASE("interpolated source lines", [] {
+    TEST_REQUIRE(testInterpolatedLines(), "interpolated line checks failed");
+  });
+  TEST_CASE("interpolated Unicode source lines", [] {
+    TEST_REQUIRE(testInterpolatedUnicode(), "Unicode line checks failed");
+  });
+  return TEST_END();
 }

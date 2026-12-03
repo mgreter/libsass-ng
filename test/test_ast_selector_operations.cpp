@@ -14,10 +14,7 @@ using namespace Sass;
 
 void require(bool condition, const char* message)
 {
-  if (!condition) {
-    std::cerr << message << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(condition, message);
 }
 
 InterpolationObj text(const SourceSpan& span, const char* value)
@@ -275,7 +272,9 @@ void iterators()
 
 int main()
 {
-  selectorOperations();
-  interpolationAndExpressions();
-  iterators();
+  TEST_BEGIN();
+  TEST_RUN(selectorOperations());
+  TEST_RUN(interpolationAndExpressions());
+  TEST_RUN(iterators());
+  return TEST_END();
 }

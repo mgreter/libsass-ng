@@ -745,12 +745,14 @@ namespace {
 
 int main()
 {
-  testExceptionFormatting();
-  testEnvironmentReferences();
-  testReplaceExpressionVisitor();
-  testBorrowedOptionsAndSourceBackedDiagnostics();
-  testInspectionAndLogging();
-  testCssVisitorsAndOutput();
-  testCalculationInspectionAndStatementConstructors();
-  testRealCompilationDiagnostics();
+  TEST_BEGIN();
+  TEST_RUN(testExceptionFormatting());
+  TEST_RUN(testEnvironmentReferences());
+  TEST_RUN(testReplaceExpressionVisitor());
+  TEST_RUN(testBorrowedOptionsAndSourceBackedDiagnostics());
+  TEST_RUN(testInspectionAndLogging());
+  TEST_RUN(testCssVisitorsAndOutput());
+  TEST_RUN(testCalculationInspectionAndStatementConstructors());
+  TEST_RUN(testRealCompilationDiagnostics());
+  return TEST_END();
 }

@@ -5,6 +5,7 @@
 
 int main()
 {
+  TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
   SassImport* input = sass_make_content_import(
     "@use \"sass:color\"; .test { a: #0af; b: #1234; c: #12abEF; d: #12abef80; e: #0000; f: #ffffffff;"
@@ -16,17 +17,24 @@ int main()
   sass_compiler_parse(compiler);
   sass_compiler_compile(compiler);
   sass_compiler_render(compiler);
-  assert(sass_compiler_get_status(compiler) == 0);
   const char* output = sass_compiler_get_output_string(compiler);
-  assert(output);
-  assert(std::strstr(output, "a: #0af;"));
-  assert(std::strstr(output, "b: rgba(17, 34, 51, 0.2666666667);"));
-  assert(std::strstr(output, "c: #12abEF;"));
-  assert(std::strstr(output, "d: rgba(18, 171, 239, 0.5019607843);"));
-  assert(std::strstr(output, "e: rgba(0, 0, 0, 0);"));
-  assert(std::strstr(output, "f: white;"));
-  assert(std::strstr(output, "g: #ff3456;"));
-  assert(std::strstr(output, "h: #1c3456;"));
-  assert(std::strstr(output, "i: rgb(53.5294117647%, 20.3921568627%, 33.7254901961%);"));
+  TEST_CASE("hex color parsing preserves short and case-sensitive forms", [&] {
+    assert(sass_compiler_get_status(compiler) == 0);
+    assert(output);
+    assert(std::strstr(output, "a: #0af;"));
+    assert(std::strstr(output, "c: #12abEF;"));
+  });
+  TEST_CASE("hex alpha channels serialize as rgba", [&] {
+    assert(std::strstr(output, "b: rgba(17, 34, 51, 0.2666666667);"));
+    assert(std::strstr(output, "d: rgba(18, 171, 239, 0.5019607843);"));
+    assert(std::strstr(output, "e: rgba(0, 0, 0, 0);"));
+    assert(std::strstr(output, "f: white;"));
+  });
+  TEST_CASE("color channel changes serialize expected hex and rgb values", [&] {
+    assert(std::strstr(output, "g: #ff3456;"));
+    assert(std::strstr(output, "h: #1c3456;"));
+    assert(std::strstr(output, "i: rgb(53.5294117647%, 20.3921568627%, 33.7254901961%);"));
+  });
   sass_delete_compiler(compiler);
+  return TEST_END();
 }

@@ -5,6 +5,7 @@
 
 int main()
 {
+  TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
   SassImport* input = sass_make_content_import(
     "@use \"sass:list\";"
@@ -17,11 +18,16 @@ int main()
   sass_compiler_parse(compiler);
   sass_compiler_compile(compiler);
   sass_compiler_render(compiler);
-  assert(sass_compiler_get_status(compiler) == 0);
   const char* output = sass_compiler_get_output_string(compiler);
-  assert(output);
-  assert(std::strstr(output, "x: 2;"));
-  assert(std::strstr(output, "y: 0;"));
-  assert(std::strstr(output, "value: 4, 5;"));
+  TEST_CASE("variadic functions collect remaining arguments", [&] {
+    assert(sass_compiler_get_status(compiler) == 0);
+    assert(output);
+    assert(std::strstr(output, "x: 2;"));
+    assert(std::strstr(output, "y: 0;"));
+  });
+  TEST_CASE("variadic mixins expose remaining arguments as a list", [&] {
+    assert(std::strstr(output, "value: 4, 5;"));
+  });
   sass_delete_compiler(compiler);
+  return TEST_END();
 }

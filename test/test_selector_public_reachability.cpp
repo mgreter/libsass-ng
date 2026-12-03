@@ -14,10 +14,7 @@ using namespace Sass;
 
 void require(bool condition, const char* message)
 {
-  if (!condition) {
-    std::cerr << message << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(condition, message);
 }
 
 void stylesheet(const char* source, const char* expected, bool success = true)
@@ -31,11 +28,12 @@ void stylesheet(const char* source, const char* expected, bool success = true)
   sass_compiler_render(compiler);
   const char* actual = success ? sass_compiler_get_output_string(compiler)
                                : sass_error_get_string(sass_compiler_get_error(compiler));
-  if ((sass_compiler_get_status(compiler) == 0) != success ||
-      !actual || (success ? !std::strstr(actual, expected) : std::strcmp(actual, expected) != 0)) {
+  const bool matched = (sass_compiler_get_status(compiler) == 0) == success &&
+    actual && (success ? std::strstr(actual, expected) != nullptr :
+      std::strcmp(actual, expected) == 0);
+  if (!matched)
     std::cerr << source << '\n' << (actual ? actual : "no result") << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(matched, "selector compiler result did not match expected output");
   sass_delete_compiler(compiler);
 }
 
@@ -188,23 +186,29 @@ void simultaneousExtensionLimit()
 
 int main()
 {
-  leadingCombinators();
-  attributeUnification();
-  parentResolution();
-  incompatibleModuleMedia();
-  simultaneousExtensionLimit();
-  stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector('.a', ':is(.a .b)'); }", "a: false;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector(':not(.a)', '#b'); }", "a: false;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector('.a > + .b', '.a > .b'); }", "a: false;");
-  stylesheet("@use 'sass:selector'; .x { a: inspect(selector.unify('#a > div .x', '#a > span .x')); }",
-    "a: #a > div #a > span .x, #a > span #a > div .x;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.unify('#a ~ .x', '#b + .x'); }", "a: #a ~ #b + .x;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.unify('#b + .x', '#a ~ .x'); }", "a: #a ~ #b + .x;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.extend('.a', '.a.b', '.c'); }", "a: .a;");
-  stylesheet("@use 'sass:selector'; .x { a: selector.replace('.a', '.a.b', '.c'); }", "a: .a;");
-  // Check original-argument preservation without freezing whether the extension is folded into this pseudo.
-  stylesheet("@use 'sass:selector'; .x { a: selector.extend(':HAS(.a)', '.a', ':is(.b)'); }", "a: :HAS(.a");
-  stylesheet("@use 'sass:selector'; .x { a: selector.append('.a', '> .b'); }", "Can't append > .b to .a.", false);
-  stylesheet("@media screen { .a {x: y} .b {@extend .a} } @media print { .a {x: z} .b {@extend .a} }",
-    "You may not @extend selectors across media queries.", false);
+  TEST_BEGIN();
+  TEST_RUN(leadingCombinators());
+  TEST_RUN(attributeUnification());
+  TEST_RUN(parentResolution());
+  TEST_RUN(incompatibleModuleMedia());
+  TEST_RUN(simultaneousExtensionLimit());
+  TEST_CASE("selector superselector and unification edge cases", [&] {
+    stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector('.a', ':is(.a .b)'); }", "a: false;");
+    stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector(':not(.a)', '#b'); }", "a: false;");
+    stylesheet("@use 'sass:selector'; .x { a: selector.is-superselector('.a > + .b', '.a > .b'); }", "a: false;");
+    stylesheet("@use 'sass:selector'; .x { a: inspect(selector.unify('#a > div .x', '#a > span .x')); }",
+      "a: #a > div #a > span .x, #a > span #a > div .x;");
+    stylesheet("@use 'sass:selector'; .x { a: selector.unify('#a ~ .x', '#b + .x'); }", "a: #a ~ #b + .x;");
+    stylesheet("@use 'sass:selector'; .x { a: selector.unify('#b + .x', '#a ~ .x'); }", "a: #a ~ #b + .x;");
+  });
+  TEST_CASE("selector extension preserves pseudo arguments and media boundaries", [&] {
+    stylesheet("@use 'sass:selector'; .x { a: selector.extend('.a', '.a.b', '.c'); }", "a: .a;");
+    stylesheet("@use 'sass:selector'; .x { a: selector.replace('.a', '.a.b', '.c'); }", "a: .a;");
+    // Check original-argument preservation without freezing whether the extension is folded into this pseudo.
+    stylesheet("@use 'sass:selector'; .x { a: selector.extend(':HAS(.a)', '.a', ':is(.b)'); }", "a: :HAS(.a");
+    stylesheet("@use 'sass:selector'; .x { a: selector.append('.a', '> .b'); }", "Can't append > .b to .a.", false);
+    stylesheet("@media screen { .a {x: y} .b {@extend .a} } @media print { .a {x: z} .b {@extend .a} }",
+      "You may not @extend selectors across media queries.", false);
+  });
+  return TEST_END();
 }

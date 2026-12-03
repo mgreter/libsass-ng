@@ -129,19 +129,20 @@ bool TestCaseConversionConsistency() {
 
 }  // namespace
 
-int main(int argc, char **argv) {
-  INIT_TEST_RESULTS;
-  TEST(testEqualsLiteral);
-  TEST(TestUnvendor);
-  TEST(TestSplitStringEmpty);
-  TEST(TestSplitString1);
-  TEST(TestSplitString2);
-  TEST(Test_ascii_str_to_lower);
-  TEST(Test_ascii_str_to_upper);
-  TEST(Test_ascii_isalpha);
-  TEST(Test_ascii_isxdigit);
-  TEST(Test_ascii_isspace);
-  TEST(TestEqualsIgnoreCase);
-  TEST(TestCaseConversionConsistency);
-  REPORT_TEST_RESULTS;
+int main()
+{
+  TEST_BEGIN();
+  TEST_CASE("case-insensitive string prefixes", [] { TEST_REQUIRE(testEqualsLiteral(), "prefix checks failed"); });
+  TEST_CASE("vendor prefix normalization", [] { TEST_REQUIRE(TestUnvendor(), "vendor normalization checks failed"); });
+  TEST_CASE("empty string splitting", [] { TEST_REQUIRE(TestSplitStringEmpty(), "empty split check failed"); });
+  TEST_CASE("comma-separated string splitting", [] { TEST_REQUIRE(TestSplitString1(), "split checks failed"); });
+  TEST_CASE("trailing delimiter splitting", [] { TEST_REQUIRE(TestSplitString2(), "trailing split check failed"); });
+  TEST_CASE("ASCII lowercase conversion", [] { TEST_REQUIRE(Test_ascii_str_to_lower(), "lowercase check failed"); });
+  TEST_CASE("ASCII uppercase conversion", [] { TEST_REQUIRE(Test_ascii_str_to_upper(), "uppercase check failed"); });
+  TEST_CASE("ASCII alphabetic classification", [] { TEST_REQUIRE(Test_ascii_isalpha(), "alphabetic classification failed"); });
+  TEST_CASE("ASCII hexadecimal classification", [] { TEST_REQUIRE(Test_ascii_isxdigit(), "hexadecimal classification failed"); });
+  TEST_CASE("ASCII whitespace classification", [] { TEST_REQUIRE(Test_ascii_isspace(), "whitespace classification failed"); });
+  TEST_CASE("case-insensitive string equality", [] { TEST_REQUIRE(TestEqualsIgnoreCase(), "case-insensitive equality failed"); });
+  TEST_CASE("ASCII case conversion consistency", [] { TEST_REQUIRE(TestCaseConversionConsistency(), "case conversion consistency failed"); });
+  return TEST_END();
 }

@@ -25,6 +25,21 @@ void check_interface()
   static_assert(!std::has_virtual_destructor<T>::value, "interface destructor must remain nonvirtual");
 }
 
+template void check_interface<Sass::Equatable<int>>();
+template void check_interface<Sass::Comparable<int>>();
+template void check_interface<Sass::HashCodeProvider>();
+template void check_interface<Sass::Hashable>();
+template void check_interface<Sass::CssVisitor<int>>();
+template void check_interface<Sass::CssVisitable<int>>();
+template void check_interface<Sass::ExpressionVisitor<int>>();
+template void check_interface<Sass::ExpressionVisitable<int>>();
+template void check_interface<Sass::SelectorVisitor<int>>();
+template void check_interface<Sass::SelectorVisitable<int>>();
+template void check_interface<Sass::StatementVisitor<int>>();
+template void check_interface<Sass::StatementVisitable<int>>();
+template void check_interface<Sass::ValueVisitor<int>>();
+template void check_interface<Sass::ValueVisitable<int>>();
+
 struct Cached : Sass::Hashable {
   size_t hash() const override { return hash_; }
 };
@@ -39,42 +54,36 @@ struct TestVisitable : Sass::CssVisitable<int> {
 
 int main()
 {
-  check_interface<Sass::Equatable<int>>();
-  check_interface<Sass::Comparable<int>>();
-  check_interface<Sass::HashCodeProvider>();
-  check_interface<Sass::Hashable>();
-  check_interface<Sass::CssVisitor<int>>();
-  check_interface<Sass::CssVisitable<int>>();
-  check_interface<Sass::ExpressionVisitor<int>>();
-  check_interface<Sass::ExpressionVisitable<int>>();
-  check_interface<Sass::SelectorVisitor<int>>();
-  check_interface<Sass::SelectorVisitable<int>>();
-  check_interface<Sass::StatementVisitor<int>>();
-  check_interface<Sass::StatementVisitable<int>>();
-  check_interface<Sass::ValueVisitor<int>>();
-  check_interface<Sass::ValueVisitable<int>>();
+  TEST_BEGIN();
   static_assert(std::is_copy_constructible<Cached>::value, "cached value must remain copyable");
   static_assert(std::is_move_constructible<Cached>::value, "cached value must remain movable");
   static_assert(std::is_copy_assignable<Cached>::value, "cached value must remain copy assignable");
   static_assert(std::is_move_assignable<Cached>::value, "cached value must remain move assignable");
   static_assert(std::is_destructible<TestVisitable>::value, "concrete objects must remain destructible");
-  Cached original;
-  original.hash_ = 42;
-  Cached copy(original), moved(std::move(copy));
-  Cached assigned;
-  assigned = moved;
-  Cached move_assigned;
-  move_assigned = std::move(assigned);
-  if (move_assigned.hashed() != 42) return 1;
-  bool destroyed = false;
-  {
-    TestVisitable object(7, destroyed);
-    Sass::CssVisitable<int>* view = &object;
-    if (view->accept(nullptr) != 7) return 1;
-  }
-  if (!destroyed) return 1;
-  destroyed = false;
-  TestVisitable* heap = new TestVisitable(9, destroyed);
-  delete heap;
-  if (!destroyed) return 1;
+  TEST_CASE("hashable values remain copyable and movable", [] {
+    Cached original;
+    original.hash_ = 42;
+    Cached copy(original), moved(std::move(copy));
+    Cached assigned;
+    assigned = moved;
+    Cached move_assigned;
+    move_assigned = std::move(assigned);
+    assert(move_assigned.hashed() == 42);
+  });
+  TEST_CASE("visitable interface dispatch and stack destruction", [] {
+    bool destroyed = false;
+    {
+      TestVisitable object(7, destroyed);
+      Sass::CssVisitable<int>* view = &object;
+      assert(view->accept(nullptr) == 7);
+    }
+    assert(destroyed);
+  });
+  TEST_CASE("concrete visitable deletion", [] {
+    bool destroyed = false;
+    TestVisitable* heap = new TestVisitable(9, destroyed);
+    delete heap;
+    assert(destroyed);
+  });
+  return TEST_END();
 }

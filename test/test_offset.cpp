@@ -27,9 +27,14 @@ bool testOffsetArithmetic() {
   return true;
 }
 
-int main(int argc, char **argv) {
-  INIT_TEST_RESULTS;
-  TEST(testOffsetConstruction);
-  TEST(testOffsetArithmetic);
-  REPORT_TEST_RESULTS;
+int main()
+{
+  TEST_BEGIN();
+  TEST_CASE("offset construction across line endings", [] {
+    TEST_REQUIRE(testOffsetConstruction(), "offset construction checks failed");
+  });
+  TEST_CASE("offset arithmetic", [] {
+    TEST_REQUIRE(testOffsetArithmetic(), "offset arithmetic checks failed");
+  });
+  return TEST_END();
 }

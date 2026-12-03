@@ -20,10 +20,7 @@ namespace {
 
 void require(bool condition)
 {
-  if (!condition) {
-    std::cerr << "allocator thread test failed\n";
-    std::abort();
-  }
+  TEST_REQUIRE(condition, "allocator thread test failed");
 }
 
 struct Block {
@@ -57,6 +54,8 @@ LateFree lateStatic;
 
 int main()
 {
+  TEST_BEGIN();
+  TEST_CASE("custom allocator transfers and frees blocks across threads", [] {
   lateStatic.ptr = Sass::allocateMem(64);
   SharedBlocks shared;
 
@@ -115,6 +114,7 @@ int main()
     worker.join();
   }
   require(lateFrees.load() == 32);
-  return 0;
+  });
+  return TEST_END();
 }
 #endif

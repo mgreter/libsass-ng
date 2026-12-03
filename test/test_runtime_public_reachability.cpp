@@ -245,17 +245,21 @@ static void check_sparse_file_limit()
 
 int main()
 {
-  check_json_validation();
-  check_source_and_scanner();
+  TEST_BEGIN();
+  TEST_RUN(check_json_validation());
+  TEST_RUN(check_source_and_scanner());
 #ifdef _WIN32
-  check_console();
-  check_sparse_file_limit();
-  check_plugin_filename();
-  const sass::wstring input = L"\u00e9\u20ac\U0001f600";
-  assert(Sass::Unicode::utf16to8(input) == "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80");
-  bool rejected = false;
-  try { Sass::Unicode::utf16to8(sass::wstring(1, static_cast<wchar_t>(0xD800))); }
-  catch (const utf8::invalid_utf16&) { rejected = true; }
-  assert(rejected);
+  TEST_RUN_SKIP(check_console());
+  TEST_RUN_SKIP(check_sparse_file_limit());
+  TEST_RUN_SKIP(check_plugin_filename());
+  TEST_CASE("UTF-16 conversion accepts and rejects expected scalars", [&] {
+    const sass::wstring input = L"\u00e9\u20ac\U0001f600";
+    assert(Sass::Unicode::utf16to8(input) == "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80");
+    bool rejected = false;
+    try { Sass::Unicode::utf16to8(sass::wstring(1, static_cast<wchar_t>(0xD800))); }
+    catch (const utf8::invalid_utf16&) { rejected = true; }
+    assert(rejected);
+  });
 #endif
+  return TEST_END();
 }

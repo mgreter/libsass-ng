@@ -472,14 +472,16 @@ void extensionMedia()
 
 int main()
 {
-  replaceExpressions();
-  inspectValues();
-  visitorDispatch();
-  compilerWarning();
-  selectorWeaving();
-  localeIndependentCss();
-  invalidCssValues();
-  exceptionFormatting();
-  environmentOperations();
-  extensionMedia();
+  TEST_BEGIN();
+  TEST_RUN(replaceExpressions());
+  TEST_RUN(inspectValues());
+  TEST_RUN(visitorDispatch());
+  TEST_RUN(compilerWarning());
+  TEST_RUN(selectorWeaving());
+  TEST_RUN(localeIndependentCss());
+  TEST_RUN(invalidCssValues());
+  TEST_RUN(exceptionFormatting());
+  TEST_RUN(environmentOperations());
+  TEST_RUN(extensionMedia());
+  return TEST_END();
 }

@@ -148,49 +148,55 @@ static void check_invalid(const char* signature, const char* message, size_t col
 
 int main()
 {
-  check_valid("answer()", "a { x: answer(); }",
-    "a {\n  x: 42px;\n}\n", { "" });
-  check_valid("my_function($a, $b: 7)",
-    "a { x: my-function(2); y: my-function($b: 3, $a: 1); }",
-    "a {\n  x: 42px;\n  y: 42px;\n}\n", { "2 | 7", "1 | 3" });
-  check_valid("defaults($a: first, $b: second)",
-    "a { x: defaults($b: supplied); }",
-    "a {\n  x: 42px;\n}\n", { "first | supplied" });
-  check_valid("collect($a, $rest...)", "a { x: collect(1, 2, 3); }",
-    "a {\n  x: 42px;\n}\n", { "1 | 2, 3" });
-  check_valid("trailing($a, )", "a { x: trailing(5); }",
-    "a {\n  x: 42px;\n}\n", { "5" });
-  check_valid("@warn($value)", "@warn hi; a { x: 1; }",
-    "a {\n  x: 1;\n}\n", { "hi" });
-  check_valid("null_value($value)", "a { x: null-value(3); y: 1; }",
-    "a {\n  y: 1;\n}\n", { "3" }, CALLBACK_SASS_NULL);
-  check_valid("warning_call($value)", "a { x: warning-call(3); y: 1; }",
-    "a {\n  y: 1;\n}\n", { "3" }, CALLBACK_WARNING,
-    "C-API function warning_call: callback warning");
-  check_valid("nested_warning($value)",
-    "a { x: prefix-#{nested-warning(3)}; }",
-    "a {\n  x: prefix-;\n}\n", { "3" }, CALLBACK_WARNING,
-    "C-API function nested_warning: callback warning");
-
-  check_callback_failure("null_call($value)", "a { x: null-call(3); }",
-    CALLBACK_NULL, "Function finished without @return.", { "3" });
-  check_callback_failure("error_call($value)", "a { x: error-call(3); }",
-    CALLBACK_ERROR, "C-API function error_call: callback failed", { "3" });
-  check_callback_failure("required($a, $b)", "a { x: required(1); }",
-    CALLBACK_NUMBER, "Missing argument $b.", {});
-  check_callback_failure("single($a)", "a { x: single(1, 2); }",
-    CALLBACK_NUMBER, "Only 1 argument allowed, but 2 were passed.", {});
-  check_callback_failure("rest($a, $rest...)",
-    "a { x: rest(1, $extra: 2); }", CALLBACK_NUMBER,
-    "No parameter named $extra.", { "1 | ()" });
-
-  check_invalid("foo() trailing", "expected selector.", 6);
-  check_invalid("foo() ", "expected selector.", 6);
-  check_invalid(" foo()", "Expected identifier.", 1);
-  check_invalid("foo", "expected \"(\".", 4);
-  check_invalid("foo(a)", "expected \")\".", 5);
-  check_invalid("foo($a:)", "Expected expression.", 8);
-  check_invalid("foo($a..)", "expected \".\".", 9);
-  check_invalid("foo($a, $a)", "Duplicate parameter.", 5);
-  check_invalid("foo($a, $a...)", "Duplicate parameter.", 5);
+  TEST_BEGIN();
+  TEST_CASE("valid callback results and warning behavior", [&] {
+    check_valid("answer()", "a { x: answer(); }",
+      "a {\n  x: 42px;\n}\n", { "" });
+    check_valid("my_function($a, $b: 7)",
+      "a { x: my-function(2); y: my-function($b: 3, $a: 1); }",
+      "a {\n  x: 42px;\n  y: 42px;\n}\n", { "2 | 7", "1 | 3" });
+    check_valid("defaults($a: first, $b: second)",
+      "a { x: defaults($b: supplied); }",
+      "a {\n  x: 42px;\n}\n", { "first | supplied" });
+    check_valid("collect($a, $rest...)", "a { x: collect(1, 2, 3); }",
+      "a {\n  x: 42px;\n}\n", { "1 | 2, 3" });
+    check_valid("trailing($a, )", "a { x: trailing(5); }",
+      "a {\n  x: 42px;\n}\n", { "5" });
+    check_valid("@warn($value)", "@warn hi; a { x: 1; }",
+      "a {\n  x: 1;\n}\n", { "hi" });
+    check_valid("null_value($value)", "a { x: null-value(3); y: 1; }",
+      "a {\n  y: 1;\n}\n", { "3" }, CALLBACK_SASS_NULL);
+    check_valid("warning_call($value)", "a { x: warning-call(3); y: 1; }",
+      "a {\n  y: 1;\n}\n", { "3" }, CALLBACK_WARNING,
+      "C-API function warning_call: callback warning");
+    check_valid("nested_warning($value)",
+      "a { x: prefix-#{nested-warning(3)}; }",
+      "a {\n  x: prefix-;\n}\n", { "3" }, CALLBACK_WARNING,
+      "C-API function nested_warning: callback warning");
+  });
+  TEST_CASE("callback failures and argument diagnostics", [&] {
+    check_callback_failure("null_call($value)", "a { x: null-call(3); }",
+      CALLBACK_NULL, "Function finished without @return.", { "3" });
+    check_callback_failure("error_call($value)", "a { x: error-call(3); }",
+      CALLBACK_ERROR, "C-API function error_call: callback failed", { "3" });
+    check_callback_failure("required($a, $b)", "a { x: required(1); }",
+      CALLBACK_NUMBER, "Missing argument $b.", {});
+    check_callback_failure("single($a)", "a { x: single(1, 2); }",
+      CALLBACK_NUMBER, "Only 1 argument allowed, but 2 were passed.", {});
+    check_callback_failure("rest($a, $rest...)",
+      "a { x: rest(1, $extra: 2); }", CALLBACK_NUMBER,
+      "No parameter named $extra.", { "1 | ()" });
+  });
+  TEST_CASE("malformed external callable signatures", [&] {
+    check_invalid("foo() trailing", "expected selector.", 6);
+    check_invalid("foo() ", "expected selector.", 6);
+    check_invalid(" foo()", "Expected identifier.", 1);
+    check_invalid("foo", "expected \"(\".", 4);
+    check_invalid("foo(a)", "expected \")\".", 5);
+    check_invalid("foo($a:)", "Expected expression.", 8);
+    check_invalid("foo($a..)", "expected \".\".", 9);
+    check_invalid("foo($a, $a)", "Duplicate parameter.", 5);
+    check_invalid("foo($a, $a...)", "Duplicate parameter.", 5);
+  });
+  return TEST_END();
 }

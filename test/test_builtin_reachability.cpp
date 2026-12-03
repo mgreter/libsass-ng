@@ -101,52 +101,56 @@ static void check(const char* source, const char* expected, bool error = false)
   const char* actual = error
     ? sass_error_get_string(sass_compiler_get_error(compiler))
     : sass_compiler_get_output_string(compiler);
-  if ((sass_compiler_get_status(compiler) != 0) != error ||
-      !actual || std::strcmp(actual, expected) != 0) {
+  const bool matched = (sass_compiler_get_status(compiler) != 0) == error &&
+    actual && std::strcmp(actual, expected) == 0;
+  if (!matched) {
     std::fprintf(stderr, "Source: %s\nExpected: %s\nActual: %s\nError: %s\n",
       source, expected, actual ? actual : "(null)",
       sass_compiler_get_status(compiler)
         ? sass_error_get_string(sass_compiler_get_error(compiler)) : "(none)");
-    assert(false);
   }
+  assert(matched);
   sass_delete_compiler(compiler);
 }
 
 int main()
 {
   using namespace Sass;
-  assert(Round::Parse("no") == Round::OTHER);
-  assert(Round::Parse("nope") == Round::OTHER);
-
-  check("@use 'sass:selector'; a {x: selector.append('.a', null)}",
+  TEST_BEGIN();
+  TEST_CASE("unknown rounding modes map to OTHER", [&] {
+    assert(Round::Parse("no") == Round::OTHER);
+    assert(Round::Parse("nope") == Round::OTHER);
+  });
+  TEST_RUN(check("@use 'sass:selector'; a {x: selector.append('.a', null)}",
     "null is not a valid selector: it must be a string,\n"
-    "a list of strings, or a list of lists of strings.", true);
-  check("@use 'sass:selector'; a {x: selector.append('.a', '*')}",
-    "Can't append * to .a.", true);
-  check("@use 'sass:selector'; a {x: selector.append('.a', '>')}",
-    "Can't append > to .a.", true);
-  check("a {x: quote(red);}", "a {\n  x: \"red\";\n}\n");
-  check("@use 'sass:color'; a {x: color.mix(red, blue, $method: hsl shorter hue extra)}",
-    "$method: Expected nothing after \"hue\" in (hsl shorter hue extra).", true);
-  check("a {x: round(nearest, var(--number), 2px); y: round(up, 2px, var(--step));}",
-    "a {\n  x: round(nearest, var(--number), 2px);\n  y: round(up, 2px, var(--step));\n}\n");
-  check("@use 'sass:map'; @use 'sass:meta';"
+    "a list of strings, or a list of lists of strings.", true));
+  TEST_RUN(check("@use 'sass:selector'; a {x: selector.append('.a', '*')}",
+    "Can't append * to .a.", true));
+  TEST_RUN(check("@use 'sass:selector'; a {x: selector.append('.a', '>')}",
+    "Can't append > to .a.", true));
+  TEST_RUN(check("a {x: quote(red);}", "a {\n  x: \"red\";\n}\n"));
+  TEST_RUN(check("@use 'sass:color'; a {x: color.mix(red, blue, $method: hsl shorter hue extra)}",
+    "$method: Expected nothing after \"hue\" in (hsl shorter hue extra).", true));
+  TEST_RUN(check("a {x: round(nearest, var(--number), 2px); y: round(up, 2px, var(--step));}",
+    "a {\n  x: round(nearest, var(--number), 2px);\n  y: round(up, 2px, var(--step));\n}\n"));
+  TEST_RUN(check("@use 'sass:map'; @use 'sass:meta';"
     "$map: (a: 1, b: 2, c: 3); $map: map.remove($map, a, c);"
     "a {x: meta.inspect($map); y: meta.inspect(map.deep-merge((a: (x: 1), b: 2), (a: (y: 3), c: 4)));}",
-    "a {\n  x: (b: 2);\n  y: (a: (x: 1, y: 3), b: 2, c: 4);\n}\n");
-  check("@use 'sass:color'; a {"
+    "a {\n  x: (b: 2);\n  y: (a: (x: 1, y: 3), b: 2, c: 4);\n}\n"));
+  TEST_RUN(check("@use 'sass:color'; a {"
     "x: color.to-space(lch(50% none none), lab);"
     "y: color.to-space(oklch(50% none none), oklab);}",
-    "a {\n  x: lab(50% none none);\n  y: oklab(50% none none);\n}\n");
-  check("@use 'sass:meta'; a {x: meta.calc-args(round(nearest, foo, 2px));}",
-    "a {\n  x: nearest foo 2px;\n}\n");
-  check("a {x: round(foo, 2px, 1px);}",
-    "a {\n  x: round(foo, 2px, 1px);\n}\n");
-  check("a {x: round(1px, 2px, 3px);}",
-    "1px must be either nearest, up, down or to-zero.", true);
-  check("a {x: hsla(1, 2);}", "Missing argument $lightness.", true);
-  check_missing_channel_translation();
-  check_registration_failures(Functions::Colors::registerFunctions);
-  check_registration_failures(Functions::Maps::registerFunctions);
-  check("a {x: rgb(1, 2, 3);}", "a {\n  x: rgb(1, 2, 3);\n}\n");
+    "a {\n  x: lab(50% none none);\n  y: oklab(50% none none);\n}\n"));
+  TEST_RUN(check("@use 'sass:meta'; a {x: meta.calc-args(round(nearest, foo, 2px));}",
+    "a {\n  x: nearest foo 2px;\n}\n"));
+  TEST_RUN(check("a {x: round(foo, 2px, 1px);}",
+    "a {\n  x: round(foo, 2px, 1px);\n}\n"));
+  TEST_RUN(check("a {x: round(1px, 2px, 3px);}",
+    "1px must be either nearest, up, down or to-zero.", true));
+  TEST_RUN(check("a {x: hsla(1, 2);}", "Missing argument $lightness.", true));
+  TEST_RUN(check_missing_channel_translation());
+  TEST_RUN(check_registration_failures(Functions::Colors::registerFunctions));
+  TEST_RUN(check_registration_failures(Functions::Maps::registerFunctions));
+  TEST_RUN(check("a {x: rgb(1, 2, 3);}", "a {\n  x: rgb(1, 2, 3);\n}\n"));
+  return TEST_END();
 }

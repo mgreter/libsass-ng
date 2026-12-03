@@ -5,6 +5,7 @@
 
 int main()
 {
+  TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
   SassImport* input = sass_make_content_import(
     "@use \"sass:selector\"; .test {"
@@ -23,17 +24,22 @@ int main()
   sass_compiler_parse(compiler);
   sass_compiler_compile(compiler);
   sass_compiler_render(compiler);
-  assert(sass_compiler_get_status(compiler) == 0);
   const char* output = sass_compiler_get_output_string(compiler);
-  assert(output);
-  assert(std::strstr(output, "a: true;"));
-  assert(std::strstr(output, "b: false;"));
-  assert(std::strstr(output, "c: true;"));
-  assert(std::strstr(output, "d: false;"));
-  assert(std::strstr(output, "e: true;"));
-  assert(std::strstr(output, "f: false;"));
-  assert(std::strstr(output, "g: true;"));
-  assert(std::strstr(output, "h: false;"));
-  assert(std::strstr(output, ".a.b, .b.d, .b.e, .c .a, .c .d, .c .e"));
+  TEST_CASE("superselector comparisons respect compound selectors", [&] {
+    assert(sass_compiler_get_status(compiler) == 0);
+    assert(output);
+    assert(std::strstr(output, "a: true;"));
+    assert(std::strstr(output, "b: false;"));
+    assert(std::strstr(output, "c: true;"));
+    assert(std::strstr(output, "d: false;"));
+    assert(std::strstr(output, "e: true;"));
+    assert(std::strstr(output, "f: false;"));
+    assert(std::strstr(output, "g: true;"));
+    assert(std::strstr(output, "h: false;"));
+  });
+  TEST_CASE("selector extensions compose through chained superselectors", [&] {
+    assert(std::strstr(output, ".a.b, .b.d, .b.e, .c .a, .c .d, .c .e"));
+  });
   sass_delete_compiler(compiler);
+  return TEST_END();
 }

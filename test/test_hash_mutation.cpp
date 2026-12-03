@@ -90,10 +90,7 @@ namespace {
 
 void require(bool condition, const char* message)
 {
-  if (!condition) {
-    std::cerr << message << '\n';
-    std::abort();
-  }
+  TEST_REQUIRE(condition, message);
 }
 
 bool isFalse(const Sass::ValueObj& value)
@@ -105,11 +102,12 @@ bool isFalse(const Sass::ValueObj& value)
 
 int main()
 {
+  TEST_BEGIN();
   using namespace Sass;
   const SourceSpan span;
   ValueObj f(new Boolean(span, false)), t(new Boolean(span, true));
 
-  {
+  TEST_CASE("hashed assignments invalidate exposed references", [&] {
     Hashed<ValueObj, ValueObj> source, destination, expected;
     source.insertOrSet(f, t);
     destination.insertOrSet(t, f);
@@ -132,8 +130,9 @@ int main()
     destination = destination;
     destination = std::move(destination);
     require(destination.hash() == expected.hash(), "hashed self assignment");
-  }
+  });
 
+  TEST_CASE("map insertion erasure and retained references update hashes", [&] {
   Map map(span), expectedMap(span);
   map.insertOrSet(f, f);
   map.hash();
@@ -163,7 +162,9 @@ int main()
   iteratorMap.insertOrSet(t, t);
   iteratorMap.insertOrSet(f, f);
   require(iteratorSource == iteratorMap && iteratorSource.hash() == iteratorMap.hash(), "retained map iterator hash");
+  });
 
+  TEST_CASE("list mutations metadata and vector ownership update hashes", [&] {
   List list(span), expectedList(span);
   list.append(f);
   list.append(t);
@@ -220,7 +221,9 @@ int main()
   Vectorized<Value> expectedMoved;
   expectedMoved.append(t);
   require(moved.hash() == expectedMoved.hash(), "moved vector hash");
+  });
 
+  TEST_CASE("selector and map-key hashes remain stable after mutation", [&] {
   SimpleSelectorObj a(new ClassSelector(span, "a")), b(new ClassSelector(span, "b"));
   CompoundSelector compound(span), expectedCompound(span);
   compound.append(a);
@@ -244,7 +247,10 @@ int main()
   expectedSelectors.append(child);
   require(selectors.hash() == expectedSelectors.hash() && selectors == expectedSelectors, "selector list hash");
 
-  ValueObj mapKey(new Map(span)), expectedKey(new Map(&iteratorMap));
+  Map expectedKeyMap(span);
+  expectedKeyMap.insertOrSet(t, t);
+  expectedKeyMap.insertOrSet(f, f);
+  ValueObj mapKey(new Map(span)), expectedKey(new Map(&expectedKeyMap));
   Map* keyMap = mapKey->isaMap();
   keyMap->insertOrSet(f, f);
   keyMap->hash();
@@ -252,5 +258,6 @@ int main()
   std::unordered_set<ValueObj, ObjHash, ObjEquality> keys;
   keys.insert(mapKey);
   require(keys.count(expectedKey) == 1, "equal map key lookup");
-  return 0;
+  });
+  return TEST_END();
 }

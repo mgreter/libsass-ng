@@ -23,15 +23,11 @@ void check_iterators(Tree& tree)
   ConstIterator const_copy(converted);
   ConstIterator assigned = tree.end();
   assigned = copy;
-  if (!(copy == converted && converted == const_copy && assigned == converted)) {
-    std::cerr << "iterator copy or conversion changed position\n";
-    std::abort();
-  }
+  TEST_REQUIRE(copy == converted && converted == const_copy && assigned == converted,
+    "iterator copy or conversion changed position");
   ConstIterator old = const_copy++;
-  if (!(old == converted && const_copy == tree.end())) {
-    std::cerr << "const iterator post-increment failed\n";
-    std::abort();
-  }
+  TEST_REQUIRE(old == converted && const_copy == tree.end(),
+    "const iterator post-increment failed");
 }
 
 }
@@ -39,23 +35,31 @@ void check_iterators(Tree& tree)
 int main()
 {
   btree::btree_set<int> set;
-  set.insert(7);
-  check_iterators(set);
   btree::btree_map<int, int> map;
-  map[7] = 42;
-  check_iterators(map);
-  set.clear();
-  map.clear();
-
-  for (int i = 0; i < 1000; ++i) {
-    set.insert(i);
-    map[i] = i * 2;
-    if (set.size() != static_cast<std::size_t>(i + 1) ||
-        map.size() != static_cast<std::size_t>(i + 1)) return 1;
-  }
-  for (int i = 0; i < 1000; ++i) {
-    if (set.erase(i) != 1 || map.erase(i) != 1) return 1;
-    if (set.size() != static_cast<std::size_t>(999 - i) ||
-        map.size() != static_cast<std::size_t>(999 - i)) return 1;
-  }
+  TEST_BEGIN();
+  TEST_CASE("B-tree set iterator conversion and increment", [&] {
+    set.insert(7);
+    check_iterators(set);
+  });
+  TEST_CASE("B-tree map iterator conversion and increment", [&] {
+    map[7] = 42;
+    check_iterators(map);
+  });
+  TEST_CASE("B-tree set and map growth and erasure", [&] {
+    set.clear();
+    map.clear();
+    for (int i = 0; i < 1000; ++i) {
+      set.insert(i);
+      map[i] = i * 2;
+      assert(set.size() == static_cast<std::size_t>(i + 1));
+      assert(map.size() == static_cast<std::size_t>(i + 1));
+    }
+    for (int i = 0; i < 1000; ++i) {
+      assert(set.erase(i) == 1);
+      assert(map.erase(i) == 1);
+      assert(set.size() == static_cast<std::size_t>(999 - i));
+      assert(map.size() == static_cast<std::size_t>(999 - i));
+    }
+  });
+  return TEST_END();
 }

@@ -333,9 +333,11 @@ static void test_colors()
 
 int main()
 {
-  test_units();
-  test_values();
-  test_callables();
-  test_calculations();
-  test_colors();
+  TEST_BEGIN();
+  TEST_RUN(test_units());
+  TEST_RUN(test_values());
+  TEST_RUN(test_callables());
+  TEST_RUN(test_calculations());
+  TEST_RUN(test_colors());
+  return TEST_END();
 }

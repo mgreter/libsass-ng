@@ -65,7 +65,8 @@ int main()
   };
   FixtureFiles files(fixtures, sizeof(fixtures) / sizeof(fixtures[0]));
 
-  check("@use 'eval-public-a'; @use 'eval-public-b' with ($x: 2);",
-    "This module was already loaded, so it can't be configured using \"with\".");
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check("@use 'eval-public-a'; @use 'eval-public-b' with ($x: 2);",
+    "This module was already loaded, so it can't be configured using \"with\"."));
+  return TEST_END();
 }

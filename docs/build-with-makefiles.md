@@ -100,21 +100,34 @@ independently launched make processes must use distinct `TEST_BUILD_DIR` values
 and must not concurrently rebuild the same library (use prebuilt archives).
 Do not run `clean` concurrently with tests in the same build directory.
 
-The repository-authored, MIT-licensed `test/test.h` provides named C cases,
-assertion counts, and file/line/expression failure diagnostics. Existing test
-functions and parameter tables are registered as cases rather than hidden behind
-one legacy-main wrapper. Assertions evaluate once and remain active with
-`NDEBUG`. A failed assertion terminates that suite immediately, including when
-called from a callback: it never jumps through C++ library frames. Empty suites
-and assertion-free cases fail. `test_harness` checks positive execution and
-expected failures, including C and C++ release-mode assertion controls.
+The repository-authored, MIT-licensed `test/test.h` and `test/test.hpp` provide
+named C and C++ cases, assertion counts, and file/line/expression failure
+diagnostics. Existing test functions and parameter tables are registered as
+cases rather than hidden behind one legacy-main wrapper. Assertions evaluate
+once and remain active with `NDEBUG`. A failed assertion terminates that suite
+immediately, including when called from a callback: it never jumps through C++
+library frames. Empty suites and assertion-free cases fail, except explicitly
+registered C++ platform-conditional cases (`TEST_CASE_SKIP`/`TEST_RUN_SKIP`),
+which report a case skip when no supported checks execute. C++ assertion counters
+are atomic so joined worker-thread assertions contribute to the active case;
+case registration itself remains sequential. `test_harness` checks positive
+execution and expected failures, including C and C++ release-mode assertion
+controls, failure context, and concurrent C++ assertions.
 
-C++ tests retain their existing main functions and checks. A test-only GCC/Clang
-`assert.h` shim keeps their assertions active **without undefining `NDEBUG`**,
-which would change internal container layouts. The intentional JSON release
-implementation is excluded from that shim. `DEBUG=1` is propagated to both the
-library build and tests. Match all ABI-affecting flags, allocator settings,
-compiler, runtime and headers when supplying an external archive:
+All 68 C++ suite sources register named cases, alongside the 14 migrated C
+suites. Default serial, default four-job and optimized NDEBUG validation each
+completed the 84-target native aggregate with 83 passes and one explicit
+custom-allocator skip on Windows MinGW. These results do not establish the
+allocator-enabled or full MSVC native-suite configurations.
+
+C++ suites register behavior-focused cases with the test-only GCC/Clang
+`assert.h` shim keeping assertions active **without undefining `NDEBUG`**, which
+would change internal container layouts. `test_json_release` includes its JSON
+implementation before the harness shim so the implementation retains its
+intentional release-only assertions; its wrapper checks remain named framework
+assertions. `DEBUG=1` is propagated to both the library build and tests. Match
+all ABI-affecting flags, allocator settings, compiler, runtime and headers when
+supplying an external archive:
 
 ```bash
 make -j4 test LIBSASS_TEST_LIB=/absolute/path/to/libsass.a \
