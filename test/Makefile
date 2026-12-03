@@ -7,13 +7,19 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler
 
 test_external_callable: build/test_external_callable
 	build/test_external_callable
 
 test_external_callable_c: build/test_external_callable_c
 	build/test_external_callable_c
+
+test_public_api_values: build/test_public_api_values
+	build/test_public_api_values
+
+test_public_api_compiler: build/test_public_api_compiler
+	build/test_public_api_compiler
 
 test_math_pow: build/test_math_pow
 	build/test_math_pow
@@ -143,6 +149,18 @@ build/test_external_callable_c.o: test_external_callable.c $(LIBSASS_TEST_LIB) |
 build/test_external_callable_c: build/test_external_callable_c.o $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
+build/test_public_api_values.o: test_public_api_values.c $(LIBSASS_TEST_LIB) | build
+	$(CC) -I ../include/ -I ../src/ -g -O1 -std=c99 -c -o $@ $<
+
+build/test_public_api_values: build/test_public_api_values.o $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_public_api_compiler.o: test_public_api_compiler.c $(LIBSASS_TEST_LIB) | build
+	$(CC) -I ../include/ -I ../src/ -g -O1 -std=c99 -c -o $@ $<
+
+build/test_public_api_compiler: build/test_public_api_compiler.o $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
@@ -179,4 +197,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_external_callable test_external_callable_c test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
+.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
