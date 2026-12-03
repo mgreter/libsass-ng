@@ -2523,13 +2523,10 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
 
       static BUILT_IN_FN(saturate1arg)
       {
-        if (arguments[0]->isaNumber() || isSpecialNumber(arguments[0])) {
-          return getFunctionString(
-            Strings::saturate,
-            pstate, arguments);
+        if (!arguments[0]->isaNumber() && !isSpecialNumber(arguments[0])) {
+          arguments[0]->assertNumber(compiler, Strings::amount);
         }
-        arguments[0]->assertNumber(compiler, Strings::amount);
-        return getFunctionString(Strings::saturate, pstate, { arguments[0] });
+        return getFunctionString(Strings::saturate, pstate, arguments);
       }
 
       // static BUILT_IN_FN(desaturate)
@@ -2584,13 +2581,9 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
         if (sname == nullptr || sname->isNull()) {
           return color->space();
         }
-        else if (String* str = sname->assertString(logger, vname)) {
-          str->assertUnquoted(logger, vname);
-          return ColorSpace::fromNameRef(logger, *str, Strings::space);
-        }
-        else {
-          return color->space();
-        }
+        String* str = sname->assertString(logger, vname);
+        str->assertUnquoted(logger, vname);
+        return ColorSpace::fromNameRef(logger, *str, Strings::space);
       }
 
       static BUILT_IN_FN(toGamut)
