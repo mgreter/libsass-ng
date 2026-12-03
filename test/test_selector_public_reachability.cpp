@@ -167,8 +167,8 @@ void simultaneousExtensionLimit()
   ExtendRuleObj rule(new ExtendRule(SourceSpan(), nullptr));
   CplxSelComponentVector components;
   for (size_t i = 0; i < 10; ++i) {
-    sass::string targetName = ".target" + std::to_string(i);
-    sass::string extenderName = ".extender" + std::to_string(i);
+    const auto targetName = ".target" + std::to_string(i);
+    const auto extenderName = ".extender" + std::to_string(i);
     CompoundSelectorObj target = compound(targetName.c_str());
     components.push_back(target->wrapInComponent({}));
     SelectorListObj extender(compound(extenderName.c_str())->wrapInComplex3()->wrapInList());
