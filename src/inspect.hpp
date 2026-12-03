@@ -61,6 +61,8 @@ namespace Sass {
 
     // We should probably pass an emitter, so we can switch implementation?
     Inspect(const OutputOptions& opt);
+    Inspect(OutputOptions&&) = delete;
+    Inspect(const OutputOptions&&) = delete;
     // Inspect(Logger& logger, const OutputOptions& opt);
     // The inherited emitter owns a noncopyable output buffer.
     Inspect(const Inspect&) = delete;

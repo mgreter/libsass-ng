@@ -17,9 +17,18 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 namespace {
 using namespace Sass;
+
+static_assert(std::is_constructible<Emitter, OutputOptions&>::value, "Emitter accepts lvalue options");
+static_assert(std::is_constructible<Inspect, const OutputOptions&>::value, "Inspect accepts const lvalue options");
+static_assert(!std::is_constructible<Emitter, OutputOptions&&>::value, "Emitter must not borrow temporary options");
+static_assert(!std::is_constructible<Emitter, const OutputOptions&&>::value, "Emitter must not borrow const temporary options");
+static_assert(!std::is_constructible<Inspect, OutputOptions&&>::value, "Inspect must not borrow temporary options");
+static_assert(!std::is_constructible<Inspect, const OutputOptions&&>::value, "Inspect must not borrow const temporary options");
+static_assert(!std::is_constructible<Inspect, Logger&&>::value, "Inspect must not borrow temporary derived options");
 
 void replaceExpressions()
 {
@@ -210,7 +219,53 @@ void compilerWarning()
   assert(std::strcmp(sass_compiler_get_output_string(compiler), "a {\n  x: 1;\n}\n") == 0);
   const char* warning = sass_compiler_get_warn_string(compiler);
   assert(warning && std::strstr(warning, "[slash-div]"));
-  assert(std::strstr(warning, "Recommendation: math.div(5 % 3, 2) or calc("));
+  assert(std::strstr(warning, "Recommendation: math.div(5 % 3, 2) or calc((math.max(5 % 3)) / 2)"));
+  sass_delete_compiler(compiler);
+
+  compiler = sass_make_compiler();
+  input = sass_make_content_import("@use 'sass:math'; a { x: math.div(5 % 3, 2); y: calc((math.max(5 % 3)) / 2); }", "input.scss");
+  assert(compiler && input);
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
+  sass_compiler_parse(compiler);
+  sass_compiler_compile(compiler);
+  sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) == 0);
+  assert(std::strcmp(sass_compiler_get_output_string(compiler), "a {\n  x: 1;\n  y: 1;\n}\n") == 0);
+  sass_delete_compiler(compiler);
+
+  compiler = sass_make_compiler();
+  input = sass_make_content_import("@use 'sass:math'; a { x: if(false, math.abs(-1), 2); }", "input.scss");
+  assert(compiler && input);
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_logger_colors(compiler, false);
+  sass_compiler_set_logger_unicode(compiler, false);
+  sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
+  sass_compiler_parse(compiler);
+  sass_compiler_compile(compiler);
+  sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) == 0);
+  assert(std::strcmp(sass_compiler_get_output_string(compiler), "a {\n  x: 2;\n}\n") == 0);
+  warning = sass_compiler_get_warn_string(compiler);
+  assert(warning && std::strstr(warning, "Suggestion: if(sass(false): math.abs(-1); else: 2)"));
+  sass_delete_compiler(compiler);
+
+  compiler = sass_make_compiler();
+  input = sass_make_content_import("@use 'sass:math'; a { x: if(sass(false): math.abs(-1); else: 2); }", "input.scss");
+  assert(compiler && input);
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
+  sass_compiler_parse(compiler);
+  sass_compiler_compile(compiler);
+  sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) == 0);
+  assert(std::strcmp(sass_compiler_get_output_string(compiler), "a {\n  x: 2;\n}\n") == 0);
   sass_delete_compiler(compiler);
 }
 

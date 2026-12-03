@@ -334,10 +334,13 @@ namespace {
     using namespace Sass;
     using namespace Sass::Exception;
 
-    const SourceSpan span;
+    const SourceSpan span = SourceSpan::internal32("diagnostic-visitors");
     const Number number(span, 7, "px");
     expectMessage(RuntimeException("runtime failure", {}, span), "runtime failure");
     expectMessage(UnitMissing({}, number, "em", "amount"), "$amount: Expected 7px to have unit \"em\".");
+    UnitMissing unnamed({}, number, "em");
+    expectMessage(unnamed, "Expected 7px to have unit \"em\".");
+    assert(unnamed.traces.size() == 1 && unnamed.traces[0].pstate == span);
     expectMessage(CustomImportNotFound({}, "missing.scss"),
       "Can't find stylesheet \"missing.scss\".\nAs requested by custom importer.");
     expectMessage(CustomImportAmbigous({}, "ambiguous.scss"),
@@ -505,6 +508,21 @@ namespace {
     assert(!clonedString->hasQuotes());
     assert(clonedString->text() != originalString->text());
     assert(clonedString->text()->size() == 2);
+    assert(clonedString->toString() == originalString->toString());
+
+    StringExpressionObj quotedString(SASS_MEMORY_NEW(StringExpression,
+      span, InterpolationObj(originalText), true));
+    StringExpressionObj quotedClone(quotedString->accept(&visitor)->isaStringExpression());
+    assert(quotedClone && quotedClone != quotedString && quotedClone->hasQuotes());
+    assert(quotedClone->text() != quotedString->text());
+    assert(quotedClone->text()->size() == 2);
+    assert(quotedClone->text()->elements()[1] == quotedString->text()->elements()[1]);
+    assert(quotedClone->toString() == quotedString->toString());
+
+    BooleanExpressionObj trueExpr(SASS_MEMORY_NEW(BooleanExpression, span, SASS_MEMORY_NEW(Boolean, span, true)));
+    BooleanExpressionObj falseExpr(SASS_MEMORY_NEW(BooleanExpression, span, SASS_MEMORY_NEW(Boolean, span, false)));
+    assert(trueExpr->toString() == "true");
+    assert(falseExpr->toString() == "false");
 
     ExpressionVector positional;
     positional.emplace_back(SASS_MEMORY_NEW(NumberExpression, span,
@@ -523,6 +541,7 @@ namespace {
     assert(clonedFunction && clonedFunction != function);
     assert(clonedFunction->name() == function->name());
     assert(clonedFunction->ns() == function->ns());
+    assert(clonedFunction->toString().find("module.sample(") == 0);
     assert(clonedFunction->arguments() != function->arguments());
     assert(clonedFunction->arguments()->positional().size() == 1);
     assert(clonedFunction->arguments()->hasNamed());

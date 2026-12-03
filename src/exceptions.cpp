@@ -117,7 +117,7 @@ namespace Sass {
     }
 
     UnitMissing::UnitMissing(BackTraces traces, const Number& number, const sass::string& unit)
-      : SassScriptException(std::move(traces), "Expected " + number.inspect() + " to have unit \"" + unit + "\".", "")
+      : SassScriptException(std::move(traces), "", "Expected " + number.inspect() + " to have unit \"" + unit + "\".")
     {
       this->traces.push_back(number.pstate());
     }

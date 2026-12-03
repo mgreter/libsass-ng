@@ -157,6 +157,7 @@ namespace Sass {
   public:
 
     // Print `amount` of `traces` to output stream `os`.
+    // Each trace must have a source; use SourceSpan::internal32 for internal frames.
     void writeStackTraces(sass::ostream& os,
 													const StackTraces& traces,
 													const sass::string& indent = "  ",
@@ -191,12 +192,13 @@ namespace Sass {
     // Precision for numbers to be printed
     // void setPrecision(int precision);
 
-    // Print a debug message without any SourceSpan (used by @debug)
+    // Print a debug message with a source-backed span (used by @debug).
     void addDebug(const sass::string& message, const SourceSpan& pstate);
 
     // Print a warning without any SourceSpan (used by @warn)
     void addWarning(const sass::string& message, WarningType);
 
+    // Spans passed to warnings and deprecations must have a source.
     // Print a warning with SourceSpan attached (used internally)
     // Postpone the actual message creation to save performance
     // Repeated deprecations will get swallowed by default

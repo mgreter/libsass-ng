@@ -17,7 +17,10 @@ namespace Sass {
   class Emitter {
 
     public:
+      // Options are borrowed and must outlive the emitter.
       Emitter(const OutputOptions& outopt);
+      Emitter(OutputOptions&&) = delete;
+      Emitter(const OutputOptions&&) = delete;
       // The output buffer owns its source map and cannot be copied.
       Emitter(const Emitter&) = delete;
       Emitter& operator=(const Emitter&) = delete;

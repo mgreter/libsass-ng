@@ -108,7 +108,7 @@ namespace Sass {
 
   Expression* ReplaceExpressionVisitor::visitStringExpression(StringExpression* node)
   {
-    return SASS_MEMORY_NEW(StringExpression, node->pstate(), visitInterpolation(node->text()));
+    return SASS_MEMORY_NEW(StringExpression, node->pstate(), visitInterpolation(node->text()), node->hasQuotes());
   }
 
   Expression* ReplaceExpressionVisitor::visitSupportsExpression(SupportsExpression* node)

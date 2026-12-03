@@ -81,7 +81,7 @@ namespace Sass {
   // Convert to string (only for debugging)
   sass::string BooleanExpression::toString() const
   {
-    return value_ ? "true" : "false";
+    return value_->value() ? "true" : "false";
   }
 
   /////////////////////////////////////////////////////////////////////////
@@ -478,7 +478,7 @@ namespace Sass {
   {
     sass::sstream strm;
     if (!ns_.empty()) {
-      strm << ns_ << "::";
+      strm << ns_ << ".";
     }
     strm << name_;
     strm << Character::$lparen;
