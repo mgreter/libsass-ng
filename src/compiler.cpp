@@ -148,6 +148,10 @@ namespace Sass {
       }
       // Do initial loading
       entry_point->loadIfNeeded(*this, PWD);
+      // Explicit import syntax wins; AUTO uses the compiler default if set.
+      if (entry_point->syntax == SASS_IMPORT_AUTO && input_syntax != SASS_IMPORT_AUTO) {
+        entry_point->syntax = input_syntax;
+      }
       // Now parse the entry point stylesheet
       sheet = parseRoot(entry_point);
       // Update the compiler state

@@ -26,7 +26,8 @@ extern "C" {
 
   // Create single import entry returned by the custom importer inside the list.
   // Note: source/srcmap can be empty to let LibSass do the file resolving.
-  // Note: we take ownership of the passed `source` and `srcmap` memory.
+  // The function takes ownership of distinct source/srcmap buffers allocated with
+  // sass_alloc_memory, including when it returns NULL.
   ADDAPI struct SassImport* ADDCALL sass_make_import(const char* imp_path, const char* abs_base,
     char* source, char* srcmap, enum SassImportSyntax format);
 

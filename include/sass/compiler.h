@@ -38,7 +38,9 @@ extern "C" {
   // Write source-map to configured path if options are set accordingly
   ADDAPI void ADDCALL sass_compiler_write_srcmap(struct SassCompiler* compiler);
 
-  // Execute all compiler steps and write/print results
+  // Execute all compiler steps and write/print results. Returns the final status,
+  // including output and source-map write errors. A failed compiler is terminal;
+  // create a new compiler to retry.
   ADDAPI int ADDCALL sass_compiler_execute(struct SassCompiler* compiler);
 
   /////////////////////////////////////////////////////////////////////////
@@ -78,7 +80,8 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
-  // Setter for output style (see `enum SassOutputStyle` for possible options).
+  // Set the input syntax for an AUTO entry point before parsing. AUTO detects
+  // syntax from the path (stdin defaults to SCSS); explicit import syntax wins.
   ADDAPI void ADDCALL sass_compiler_set_input_syntax(struct SassCompiler* compiler, enum SassImportSyntax syntax);
 
   // Setter for output style (see `enum SassOutputStyle` for possible options).

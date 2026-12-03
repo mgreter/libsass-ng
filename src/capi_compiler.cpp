@@ -243,6 +243,7 @@ namespace Sass {
       if (srcmap) { fh << srcmap; }
       // Close file-handle
       fh.close();
+      if (!fh) throw std::runtime_error("Error writing srcmap file");
     }
 
   }
@@ -428,12 +429,12 @@ extern "C" {
       }
     }
 
-    // Get original compiler exit status to return
-    int result = sass_compiler_get_status(compiler);
-
     // Write/print the results
     sass_compiler_write_output(compiler);
     sass_compiler_write_srcmap(compiler);
+
+    // Include errors from writing in the reported status and diagnostic.
+    int result = sass_compiler_get_status(compiler);
 
     // Check for errors
     if (result != 0) {
@@ -509,7 +510,7 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
-  // Setter for output style (see `enum SassOutputStyle` for possible options).
+  // Set the syntax used for an AUTO entry point.
   void ADDCALL sass_compiler_set_input_syntax(struct SassCompiler* compiler, enum SassImportSyntax syntax)
   {
     // Invalid values are ignored

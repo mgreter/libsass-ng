@@ -8,6 +8,8 @@
 #include "sources.hpp"
 #include "file.hpp"
 
+#include <memory>
+
 extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
@@ -76,19 +78,22 @@ extern "C" {
   struct SassImport* ADDCALL sass_make_import(const char* imp_path, const char* abs_path,
     char* source, char* srcmap, enum SassImportSyntax format)
   {
-    // Note: if this fails (returns NULL), source and srcmap may leak
+    std::unique_ptr<char, decltype(&sass_free_memory)> owned_source(source, sass_free_memory);
+    std::unique_ptr<char, decltype(&sass_free_memory)> owned_srcmap(srcmap, sass_free_memory);
     return capiGuard<struct SassImport*>(__func__, nullptr, [&]() {
-      Import* import =
-        SASS_MEMORY_NEW(Import,
-          SASS_MEMORY_NEW(SourceFile,
-            imp_path, abs_path,
-            source ? source : 0,
-            srcmap ? srcmap : 0),
-          format);
+      SourceDataObj data = new SourceFile(imp_path, abs_path, source, srcmap);
+      owned_source.release();
+      owned_srcmap.release();
+      #ifdef DEBUG_SHARED_PTR
+      data->trace(__FILE__, __LINE__);
+      #endif
+      std::unique_ptr<Import> import(new Import(data.ptr(), format));
+      #ifdef DEBUG_SHARED_PTR
+      import->trace(__FILE__, __LINE__);
+      #endif
       // Use reference counter
       import->refcount += 1;
-      // Create the shared source object
-      return Import::wrap(import); });
+      return Import::wrap(import.release()); });
   }
   // EO sass_make_import
 
