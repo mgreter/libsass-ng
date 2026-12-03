@@ -7,7 +7,51 @@ CXXFLAGS += -std=$(LIBSASS_CPPSTD)
 LDFLAGS  += -std=$(LIBSASS_CPPSTD)
 LIBSASS_TEST_LIB ?= ../lib/libsass.a
 
-test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree
+PLUGIN_EXT := so
+PLUGIN_FLAGS := -shared -fPIC
+PLUGIN_LIBS := -ldl
+ifeq ($(OS),Windows_NT)
+ifeq (,$(findstring /cygdrive/,$(PATH)))
+PLUGIN_EXT := dll
+PLUGIN_FLAGS := -shared
+PLUGIN_LIBS :=
+endif
+else
+ifeq ($(shell uname -s),Darwin)
+PLUGIN_EXT := dylib
+PLUGIN_FLAGS := -dynamiclib -fPIC
+PLUGIN_LIBS :=
+endif
+ifneq (,$(filter FreeBSD OpenBSD,$(shell uname -s)))
+PLUGIN_LIBS :=
+endif
+endif
+
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading
+
+test_ast_value_operations: build/test_ast_value_operations
+	build/test_ast_value_operations
+
+test_ast_selector_operations: build/test_ast_selector_operations
+	build/test_ast_selector_operations
+
+test_public_api_lifecycle: build/test_public_api_lifecycle
+	build/test_public_api_lifecycle
+
+test_diagnostic_visitors: build/test_diagnostic_visitors
+	build/test_diagnostic_visitors
+
+test_builtin_function_edges: build/test_builtin_function_edges
+	build/test_builtin_function_edges
+
+test_compiler_edge_errors: build/test_compiler_edge_errors
+	build/test_compiler_edge_errors
+
+test_runtime_helpers: build/test_runtime_helpers
+	build/test_runtime_helpers
+
+test_plugin_loading: build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT)
+	build/test_plugin_loading build/plugin-fixtures/fixture.$(PLUGIN_EXT)
 
 test_external_callable: build/test_external_callable
 	build/test_external_callable
@@ -194,6 +238,42 @@ build/test_public_api_callbacks: build/test_public_api_callbacks.o $(LIBSASS_TES
 build/test_json_tree: test_json_tree.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
+build/test_ast_value_operations: test_ast_value_operations.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_ast_selector_operations: test_ast_selector_operations.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_diagnostic_visitors: test_diagnostic_visitors.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_builtin_function_edges: test_builtin_function_edges.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_runtime_helpers: test_runtime_helpers.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_public_api_lifecycle.o: test_public_api_lifecycle.c $(LIBSASS_TEST_LIB) | build
+	$(CC) -I ../include/ -I ../src/ -g -O1 -std=c99 -c -o $@ $<
+
+build/test_public_api_lifecycle: build/test_public_api_lifecycle.o $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_compiler_edge_errors.o: test_compiler_edge_errors.c $(LIBSASS_TEST_LIB) | build
+	$(CC) -I ../include/ -I ../src/ -g -O1 -std=c99 -c -o $@ $<
+
+build/test_compiler_edge_errors: build/test_compiler_edge_errors.o $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_plugin_loading: test_plugin_loading.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread $(PLUGIN_LIBS)
+
+build/plugin-fixtures: | build
+	@mkdir $@
+
+build/plugin-fixtures/fixture.$(PLUGIN_EXT): plugin_fixture.c | build/plugin-fixtures
+	$(CC) $(CFLAGS) $(PLUGIN_FLAGS) -std=c99 -o $@ $<
+
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
@@ -230,4 +310,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean
+.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_base64 test_scope_guard_semantics clean

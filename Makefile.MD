@@ -115,18 +115,28 @@ make test_shared_ptr
 make test_memory_allocator
 make test_units
 make test_public_api_values test_public_api_compiler test_public_api_color
-make test_public_api_options test_public_api_callbacks
-make test_json_tree
+make test_public_api_options test_public_api_callbacks test_public_api_lifecycle
+make test_json_tree test_runtime_helpers test_plugin_loading
+make test_ast_value_operations test_ast_selector_operations
+make test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors
 ```
 
 `make test` runs the shared-pointer, memory-allocator, compiled utility,
-public C API, and JSON tree tests. The C API tests are compiled as C99 and
-linked against the static library. They include option parsing and custom
-option callbacks, importer/function ownership, and error trace access.
+public C API, JSON tree, AST, diagnostic, compiler-edge, and runtime tests.
+The C API tests are compiled as C99 and linked against the static library.
+They include option parsing and custom option callbacks, importer/function
+ownership, compiler lifecycle, and error trace access.
 `test_json_tree` checks JSON parsing,
 Unicode validation, serialization, tree ownership, and integrity diagnostics
 through the library; `test_json` separately injects allocation failures by
 compiling the JSON implementation into its harness.
+The AST suites exercise value and selector operations directly; the diagnostic
+and built-in suites check internal helper behavior as well as compiler output.
+`test_runtime_helpers` checks terminal formatting, source positions, source-map
+composition, interpolated diagnostic lines, scanner failures and utility helpers.
+`test_plugin_loading` builds its own C shared-library fixture in
+`test/build/plugin-fixtures` and checks version rejection, initialization and
+missing-library diagnostics without depending on installed plugins.
 
 Other individually named targets include `test_ordered_map`,
 `test_character`, `test_string_utils`, `test_source_data`, `test_lurlparser`,
