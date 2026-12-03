@@ -1,5 +1,8 @@
 ## HRX archives
 
+The optional native spec runner (`lib/sass-spec`, or `lib\sass-spec.exe`
+on Windows) uses this public API. See the [native runner guide](../Readme.md#native-sass-spec-runner).
+
 `sass_hrx_parse` parses a UTF-8 [HRX](https://github.com/google/hrx) archive
 from a byte buffer without touching the filesystem. Check its status and byte
 error offset before accessing the returned handle. The archive owns the paths

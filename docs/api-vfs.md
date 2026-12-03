@@ -1,5 +1,8 @@
 ## Virtual filesystem
 
+The optional native spec runner (`lib/sass-spec`, or `lib\sass-spec.exe`
+on Windows) uses this public API. See the [native runner guide](../Readme.md#native-sass-spec-runner).
+
 Include `<sass/vfs.h>` or `<sass.h>`. `sass_vfs_create()` sets a 64 MiB payload
 limit and 1024 resident backings: bounded defaults suitable for ordinary Sass
 projects, not a process memory budget. `sass_vfs_create_with_limits` and

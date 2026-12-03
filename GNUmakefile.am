@@ -89,12 +89,17 @@ test_interactive:
 
 endif
 
-EXTRA_PROGRAMS = hrx sass-spec-native
+EXTRA_PROGRAMS = hrx lib/sass-spec
 hrx_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
 hrx_LDADD = src/libsass.la
-sass_spec_native_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp
-sass_spec_native_LDADD = src/libsass.la -pthread
-sass_spec_native_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+lib_sass_spec_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp
+lib_sass_spec_LDADD = src/libsass.la -pthread
+lib_sass_spec_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+lib/sass-spec$(EXEEXT): | lib
+lib:
+	$(MKDIR_P) $@
+spec spec-native: lib/sass-spec$(EXEEXT)
+.PHONY: spec spec-native
 
 EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \

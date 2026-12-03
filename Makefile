@@ -364,11 +364,11 @@ $(HRX_EXE): utils/hrx.cpp utils/hrx_filesystem.hpp lib/libsass.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a $(LDLIBS)
 hrx: $(HRX_EXE)
 
-SPEC_NATIVE_EXE := lib/sass-spec-native$(if $(filter Windows,$(UNAME)),.exe,)
+SPEC_NATIVE_EXE := lib/sass-spec$(if $(filter Windows,$(UNAME)),.exe,)
 CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
 $(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp lib/libsass.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
-spec-native: $(SPEC_NATIVE_EXE)
+spec spec-native: $(SPEC_NATIVE_EXE)
 test-spec-native: $(SPEC_NATIVE_EXE)
 	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --work-dir test/native-spec-work --jobs 4
 
@@ -422,7 +422,7 @@ lib-opts-static:
 lib-opts-shared:
 	@echo -L"$(SASS_LIBSASS_PATH)/lib -lsass"
 
-.PHONY: all static shared sassc hrx spec-native \
+.PHONY: all static shared sassc hrx spec spec-native \
         version install-headers \
         clean clean-all clean-objects \
         debug debug-static debug-shared \

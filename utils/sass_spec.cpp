@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <climits>
+#include <chrono>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -20,6 +21,7 @@
 #include <vector>
 #ifdef _WIN32
 #include <process.h>
+#include <io.h>
 #else
 #include <dirent.h>
 #include <sys/wait.h>
@@ -502,6 +504,21 @@ int worker_main(const std::string& work, unsigned int index, unsigned int count)
   if (out && std::fclose(out) != 0) ok = false;
   return ok ? 0 : 1;
 }
+struct CommandLine {
+  std::string root, work, filter, jobs_text;
+  std::vector<std::string> paths;
+  bool help, verbose;
+  CommandLine() : jobs_text("1"), help(false), verbose(false) {}
+};
+CommandLine* command_line = NULL;
+void cli_root(SassGetOpt*, SassOptionValue v) { command_line->root = v.string ? v.string : ""; }
+void cli_work(SassGetOpt*, SassOptionValue v) { command_line->work = v.string ? v.string : ""; }
+void cli_filter(SassGetOpt*, SassOptionValue v) { command_line->filter = v.string ? v.string : ""; }
+void cli_jobs(SassGetOpt*, SassOptionValue v) { command_line->jobs_text = v.string ? v.string : ""; }
+void cli_help(SassGetOpt*, SassOptionValue v) { command_line->help = v.boolean; }
+void cli_verbose(SassGetOpt*, SassOptionValue v) { command_line->verbose = v.boolean; }
+void cli_path(SassGetOpt*, const char* value) { command_line->paths.push_back(value); }
+
 int spawn_worker(const std::string& executable, const std::string& work, unsigned int index, unsigned int count) {
   std::ostringstream i, n; i << index; n << count;
 #ifdef _WIN32
@@ -541,24 +558,52 @@ int main(int argc, char** argv)
     return worker_main(argv[2], static_cast<unsigned int>(index), static_cast<unsigned int>(count));
   }
   const char* configured_root = std::getenv("SASS_SPEC_PATH");
-  std::string root = configured_root && *configured_root ? std::string(configured_root) + "/spec" : "sass-spec/spec";
-  std::string work, filter;
-  unsigned int jobs = 1;
-  std::vector<std::string> paths;
+  CommandLine cli;
+  cli.root = configured_root && *configured_root ? std::string(configured_root) + "/spec" : "sass-spec/spec";
+  command_line = &cli;
+  SassCompiler* parser_compiler = sass_make_compiler();
+  if (!parser_compiler) { std::cerr << "cannot create option parser\n"; return 2; }
+  sass_compiler_set_suppress_stderr(parser_compiler, true);
+  sass_compiler_set_logger_colors(parser_compiler, false);
+  sass_compiler_set_logger_unicode(parser_compiler, false);
+  SassGetOpt* parser = sass_make_getopt(parser_compiler);
+  if (!parser) { sass_delete_compiler(parser_compiler); return 2; }
+  sass_getopt_register_option(parser, 'h', "help", "Show this help.", true, NULL, false, NULL, NULL, cli_help);
+  sass_getopt_register_option(parser, 'v', "verbose", "Print every case; disable progress.", true, NULL, false, NULL, NULL, cli_verbose);
+  sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
+  sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
+  sass_getopt_register_option(parser, 'w', "work-dir", "New work directory, outside root (required).", false, "DIR", false, NULL, NULL, cli_work);
+  sass_getopt_register_option(parser, 'f', "filter", "Literal substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
+  for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
+  int end_options = argc;
   for (int i = 1; i < argc; ++i) {
-    std::string arg = argv[i];
-    if (arg == "--help" || arg == "-h") {
-      std::cout << "usage: sass-spec-native --work-dir NEW_DIR [--root SPEC_DIR] [--jobs N] [--filter TEXT] [PATH ...]\n";
-      return 0;
-    } else if (arg == "--root" || arg == "--work-dir" || arg == "--filter" || arg == "--jobs") {
-      if (++i == argc) { std::cerr << "missing value for " << arg << "\n"; return 2; }
-      if (arg == "--root") root = argv[i];
-      else if (arg == "--work-dir") work = argv[i];
-      else if (arg == "--filter") filter = argv[i];
-      else { char* end = NULL; long n = std::strtol(argv[i], &end, 10); if (*end || n < 1 || n > 256) return 2; jobs = static_cast<unsigned int>(n); }
-    } else if (!arg.empty() && arg[0] == '-') { std::cerr << "unknown option " << arg << "\n"; return 2; }
-    else paths.push_back(arg);
+    if (std::string(argv[i]) == "--") { end_options = i; break; }
+    sass_getopt_parse(parser, argv[i]);
   }
+  char* help = cli.help ? sass_getopt_get_help(parser) : NULL;
+  sass_delete_getopt(parser);
+  if (sass_compiler_get_status(parser_compiler)) {
+    const SassError* error = sass_compiler_get_error(parser_compiler);
+    std::cerr << (error && sass_error_get_formatted(error) ? sass_error_get_formatted(error) : "invalid options\n");
+    if (help) sass_free_c_string(help);
+    sass_delete_compiler(parser_compiler); command_line = NULL; return 2;
+  }
+  sass_delete_compiler(parser_compiler); command_line = NULL;
+  for (int i = end_options + 1; i < argc; ++i) cli.paths.push_back(argv[i]);
+  if (cli.help) {
+    std::cout << "usage: sass-spec --work-dir NEW_DIR [OPTIONS] [PATH ... | FILTER]\n"
+      << "PATH selects a directory or HRX archive relative to --root; a single\n"
+      << "nonexistent PATH is a literal case-name filter, like the Perl runner.\n"
+      << "Use -- to end options. This runner does not implement Perl unpack flags.\n";
+    if (help) { std::cout << help; sass_free_c_string(help); }
+    return 0;
+  }
+  char* end = NULL;
+  long n = std::strtol(cli.jobs_text.c_str(), &end, 10);
+  if (cli.jobs_text.empty() || *end || n < 1 || n > 256) { std::cerr << "--jobs must be an integer from 1 to 256\n"; return 2; }
+  unsigned int jobs = static_cast<unsigned int>(n);
+  std::string root = cli.root, work = cli.work, filter = cli.filter;
+  std::vector<std::string> paths = cli.paths;
   if (work.empty()) { std::cerr << "--work-dir is required; see --help\n"; return 2; }
   root = absolute_path(root);
   work = absolute_path(work);
@@ -571,6 +616,10 @@ int main(int argc, char** argv)
       work_check.compare(0, root_check.size(), root_check) == 0 &&
       (root_check.back() == '/' || work_check[root_check.size()] == '/'))) {
     std::cerr << "work directory must be outside spec root\n"; return 2;
+  }
+  if (paths.size() == 1 && filter.empty() && !ends(paths[0], ".hrx") &&
+      file_exists(root + "/" + paths[0]) == 0) {
+    filter = paths[0]; paths.clear();
   }
   if (paths.empty()) paths.push_back("");
   std::vector<Selected> selections;
@@ -670,7 +719,7 @@ int main(int argc, char** argv)
     results[i].name = make_name(cases[i].archive->path, cases[i].dir);
     results[i].kind = Result::FAIL; results[i].detail = "worker did not return a result";
   }
-  jobs = static_cast<unsigned int>(std::min(static_cast<size_t>(jobs), cases.size()));
+  jobs = static_cast<unsigned int>((std::min)(static_cast<size_t>(jobs), cases.size()));
   const std::string manifest = work + "/manifest";
   int fd = hrx_fs::create_file(manifest);
   if (fd < 0) { std::cerr << "cannot create manifest\n"; hrx_fs::cleanup(created); return 2; }
@@ -692,7 +741,7 @@ int main(int argc, char** argv)
     if (!hrx_fs::cleanup(created)) std::cerr << "work directory cleanup failed\n";
     return 2;
   }
-  std::atomic<size_t> active(0), peak(0);
+  std::atomic<size_t> active(0), peak(0), finished(0);
   std::vector<int> statuses(jobs, -1);
   std::vector<std::thread> workers;
   bool launch_error = false;
@@ -703,8 +752,46 @@ int main(int argc, char** argv)
       while (current > previous && !peak.compare_exchange_weak(previous, current)) {}
       statuses[j] = spawn_worker(argv[0], work, j, jobs);
       active.fetch_sub(1);
+      finished.fetch_add(1);
     }));
   } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }
+  const bool terminal =
+#ifdef _WIN32
+    _isatty(_fileno(stdout)) != 0;
+#else
+    isatty(fileno(stdout)) != 0;
+#endif
+  if (!cli.verbose && terminal && !workers.empty()) {
+    std::vector<long> offsets(jobs, 0);
+    size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0;
+    size_t last = static_cast<size_t>(-1);
+    while (true) {
+      for (unsigned int j = 0; j < jobs; ++j) {
+        std::ostringstream name; name << work << "/result-" << j;
+        FILE* rf = open_binary(name.str(), false);
+        if (!rf) continue;
+        if (std::fseek(rf, offsets[j], SEEK_SET) == 0) {
+          unsigned int index, kind; std::string detail;
+          while (read_number(rf, index) && read_number(rf, kind) && read_string(rf, detail)) {
+            offsets[j] = std::ftell(rf);
+            ++completed;
+            if (kind == Result::FAIL) ++progress_failed;
+            else if (kind == Result::SKIP) ++progress_skipped;
+            else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
+          }
+        }
+        std::fclose(rf);
+      }
+      if (completed != last) {
+        std::cout << "\r" << completed << "/" << cases.size() << " completed fail=" << progress_failed
+                  << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << std::flush;
+        last = completed;
+      }
+      if (finished.load() == workers.size()) break;
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    std::cout << "\n";
+  }
   for (size_t j = 0; j < workers.size(); ++j) workers[j].join();
   std::vector<bool> received(cases.size(), false);
   for (unsigned int j = 0; j < jobs; ++j) {
@@ -728,7 +815,8 @@ int main(int argc, char** argv)
     const Result& r = results[i];
     const char* label = r.kind == Result::PASS ? "PASS" : r.kind == Result::FAIL ? "FAIL" : r.kind == Result::SKIP ? "SKIP" : "UNSUPPORTED";
     if (r.kind == Result::PASS) ++passed; else if (r.kind == Result::FAIL) ++failed; else if (r.kind == Result::SKIP) ++skipped; else ++unsupported;
-    std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
+    if (cli.verbose || r.kind == Result::FAIL || r.kind == Result::UNSUPPORTED)
+      std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
   if (!hrx_fs::cleanup(created)) { std::cerr << "could not remove owned work directory " << work << "\n"; ++failed; }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];

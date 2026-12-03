@@ -86,7 +86,7 @@ new directory for inspection.
 
 ### Native Sass spec runner
 
-`make spec-native` builds `lib/sass-spec-native` (`.exe` on Windows), an
+`make spec` (also `make spec-native`) builds `lib/sass-spec` (`.exe` on Windows), an
 optional runner using only LibSass's public C API. `make test-spec-native`
 runs its small self-test; it does not run the full Sass spec suite. Set
 `SASS_SPEC_PATH` to the Sass spec checkout (default: `sass-spec` under the
@@ -96,8 +96,8 @@ run `git submodule update --init sass-spec`; from the Perl parent, initialize
 submodules recursively. For example, from LibSass on Windows:
 
 ```text
-gmake -j24 spec-native
-lib\sass-spec-native.exe --work-dir native-spec-work --jobs 24 libsass\precision
+gmake -j24 spec
+lib\sass-spec.exe --work-dir native-spec-work --jobs 24 libsass\precision
 ```
 
 During the 2026-12-03 migration, Windows prevented renaming the original
@@ -121,7 +121,12 @@ archive reads are limited to 64 MiB and the inventory to one million paths. Only
 worker control files created by the runner are removed. A crash or forced
 termination may leave the work directory behind for manual inspection.
 
-Run `--help` for selection and filtering options. Selectors are relative to
+Run `--help` for selection and filtering options. `-v`/`--verbose` prints all
+cases without progress. By default an interactive terminal displays live
+carriage-return progress; redirected output contains failures and the final
+summary only. A single positional value that is not an existing selector is a
+literal case-name substring filter, similar to the Perl runner; Perl extraction
+flags are not supported. Selectors are relative to
 `--root`; with none, discovery is recursive. `--jobs` bounds isolated compiler
 processes to 1–256; this prevents unsafe cross-thread compiler state sharing.
 The runner compares complete warnings and errors (including warnings
@@ -137,12 +142,12 @@ exit, not ignored. The exit status is 0 for passing or skipped cases, 1 for
 failures or unsupported cases, and 2 for invocation/setup errors. This runner
 is not a full replacement for the Perl or upstream Sass spec runners.
 
-A full Windows run on 2026-12-03 exercised 15,341 cases with one and 24 workers:
+A Windows run on 2026-12-03 exercised 15,341 cases with 24 workers:
 15,218 passed and 123 differed in complete diagnostics (115 errors, eight
 warnings). No CSS differences were reported in that run. These are recorded
 failures, not skipped cases or a claim that the full suite passes. Canonical
-expectations were not changed. These results predate the VFS runner; they are
-not a current VFS baseline.
+expectations were not changed. This measurement used the VFS runner and
+the LibSass-owned spec checkout at `1b1e2ed2`.
 
 A separate Windows MinGW reproduction on 2026-12-03 copied
 `directives/import/nested_functions_coverage.hrx` 96 times and ran 24 workers.
