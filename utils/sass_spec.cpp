@@ -565,7 +565,7 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
     const char* actual_error = e ? sass_error_get_formatted(e) : NULL;
     std::string complete_error = actual_warning ? actual_warning : "";
     if (actual_error) complete_error += actual_error;
-    if (!output && !expected_error) { r.kind = Result::UNSUPPORTED; r.detail = "missing expected output or error"; }
+    if (!output && !expected_error) { r.kind = Result::FAIL; r.detail = "missing expected output or error"; }
     else if (failed != (expected_error != NULL)) { r.kind = Result::FAIL; r.detail = failed ? "unexpected compilation error" : "expected compilation error"; }
     else if (failed && normalized_diagnostic(complete_error, work, virtual_root) != normalized_diagnostic(*expected_error, work, virtual_root)) {
       r.kind = Result::FAIL; r.detail = "formatted error mismatch\nexpected:\n" + normalized_diagnostic(*expected_error, work, virtual_root) + "\nactual:\n" + normalized_diagnostic(complete_error, work, virtual_root);
@@ -575,8 +575,7 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
       r.kind = Result::FAIL; r.detail = "warning mismatch\nexpected:\n" + normalized_diagnostic(warning ? *warning : "", work, virtual_root) + "\nactual:\n" + normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
     } else r.kind = Result::PASS;
     // Upstream probes the whole comparison, including CSS and errors, for warning todos.
-    if (test.mode == PROBE_TODO && r.kind != Result::UNSUPPORTED &&
-        (test.options.todo || test.options.warning_todo)) {
+    if (test.mode == PROBE_TODO && (test.options.todo || test.options.warning_todo)) {
       if (r.kind == Result::PASS) { r.kind = Result::FAIL; r.detail = "unnecessary todo: test unexpectedly passed"; }
       else if (test.options.todo) { r.kind = Result::TODO; r.detail.clear(); }
       else { r.kind = Result::PASS; r.detail.clear(); }

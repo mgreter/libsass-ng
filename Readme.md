@@ -128,8 +128,9 @@ By default todo cases are counted as TODO without running, and warning todos
 skip only warning comparison. `--run-todo` runs both as ordinary tests with
 warning comparison enabled. `--probe-todo` reports unexpectedly passing todos
 as failures, counts failing case todos as TODO, and treats a failing warning todo
-as a pass (upstream probes the whole comparison, not just warnings). Ignored and
-version-skipped cases remain skipped. The two switches conflict. For example:
+as a pass (upstream probes the whole comparison, not just warnings). Missing
+output/error expectations are comparison failures and follow the same probe
+rules. Ignored and version-skipped cases remain skipped. The two switches conflict. For example:
 
 ```text
 lib\sass-spec.exe --root path\to\spec --probe-todo --jobs 4

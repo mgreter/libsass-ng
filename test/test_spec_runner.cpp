@@ -321,6 +321,37 @@ static void cli_conflicting_expectations()
   assert(hrx_fs::cleanup(created));
 }
 
+static void cli_missing_expectations()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-missing-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* archive =
+    "<===> ordinary/input.scss\na {b: c}\n"
+    "<===> todo/options.yml\n:todo: [libsass]\n<===> todo/input.scss\na {b: c}\n"
+    "<===> warning/options.yml\n:warning_todo: [libsass]\n<===> warning/input.scss\n@error 'bad';\n"
+    "<===> both/options.yml\n:todo: [libsass]\n:warning_todo: [libsass]\n<===> both/input.scss\na {b: c}\n";
+  cli_file(created, root + "/missing.hrx", archive);
+  const std::string common = "--root=runner-missing-fixture --verbose ";
+  std::string out;
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
+    assert(cli_run(common + j, out) != 0);
+    assert(out.find("cases=4 pass=0 fail=2 skip=0 unsupported=0 todo=2") != std::string::npos);
+    assert(cli_run(common + j + "--run-todo", out) != 0);
+    assert(out.find("cases=4 pass=0 fail=4 skip=0 unsupported=0 todo=0") != std::string::npos);
+    assert(cli_run(common + j + "--probe-todo", out) != 0);
+    assert(out.find("FAIL missing.hrx:ordinary: missing expected output or error") != std::string::npos);
+    assert(out.find("TODO missing.hrx:todo") != std::string::npos);
+    assert(out.find("TODO missing.hrx:both") != std::string::npos);
+    assert(out.find("PASS missing.hrx:warning") != std::string::npos);
+    assert(out.find("cases=4 pass=1 fail=1 skip=0 unsupported=0 todo=2") != std::string::npos);
+  }
+  assert(cli_run(common + "--probe-todo --filter=warning", out) == 0);
+  assert(hrx_fs::cleanup(created));
+}
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
@@ -337,5 +368,6 @@ int main(int argc, char** argv)
   TEST_RUN(cli_subprocess_output());
   TEST_RUN(cli_todo_modes());
   TEST_RUN(cli_conflicting_expectations());
+  TEST_RUN(cli_missing_expectations());
   return TEST_END();
 }
