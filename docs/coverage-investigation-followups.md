@@ -673,6 +673,30 @@ The descriptions below retain the original inventory for provenance:
     Move genuinely language-only cases without losing their assertions, validate
     with Dart Sass and LibSass, and preserve complete implementation-specific
     diagnostics where needed. This note requests a future audit, not work now.
+17. **Memory mapping and further C-API ideas (recorded 2026-12-04).** Investigate
+    later; none of these suggestions is approval to implement or a measured gain.
+    - Start with cache statistics and lookup provenance: hits, misses, loads,
+      evictions, limit failures, pinned bytes, and local/ancestor/disk origin.
+    - Benchmark a mapped VFS loader against ordinary reads with one and 24
+      workers, cold/warm caches, startup/throughput, allocations, page faults,
+      and private/shared memory. Existing release callbacks can unmap buffers,
+      but parser input still copies into terminated storage. Current lookup
+      measurements do not establish I/O or copying as the bottleneck.
+    - Consider immutable offset-indexed HRX views and a shared archive/index
+      across workers only if measurements justify the larger redesign. HRX
+      currently copies eagerly and its content accessors promise NUL termination;
+      mapped slices need explicit length, lifetime and pinned-backing contracts.
+      Count each mapping once as logical bytes, not actual resident RAM. Address
+      empty files, Windows locks, truncation/replacement, identity validation,
+      address-space limits and portable read-and-copy fallback. Keep IPC as pipes
+      unless profiling demonstrates a reason to add shared-memory synchronization.
+    - Other candidates: local unregister (revealing ancestor entries), optional
+      overlay tombstones, transactional bulk registration with failing-entry
+      details, explicit read-only namespace freeze, VFS path enumeration, HRX
+      path lookup and streaming serialization, reusable path normalization, and
+      structured diagnostics/runner results. Define cache invalidation, ordering,
+      shadowing, ownership and errors before adding these APIs. Keep spec-specific
+      YAML logic in the runner unless another client needs it.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
