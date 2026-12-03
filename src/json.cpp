@@ -695,8 +695,8 @@ static bool parse_array(const char **sp, JsonNode **out)
   JsonNodeOwner ret(out ? json_mkarray() : NULL);
   JsonNode *element = NULL;
 
-  if (*s++ != '[')
-    goto failure;
+  assert(*s == '[');
+  ++s;
   skip_space(&s);
 
   if (*s == ']') {
@@ -739,8 +739,8 @@ static bool parse_object(const char **sp, JsonNode **out)
   char *key = NULL;
   JsonNode *value = NULL;
 
-  if (*s++ != '{')
-    goto failure;
+  assert(*s == '{');
+  ++s;
   skip_space(&s);
 
   if (*s == '}') {
@@ -1317,10 +1317,7 @@ bool json_check(const JsonNode *node, char errmsg[256])
   if (!tag_is_valid(node->tag))
     problem("tag is invalid (%u)", node->tag);
 
-  if (node->tag == JSON_BOOL) {
-    if (node->bool_ != false && node->bool_ != true)
-      problem("bool_ is neither false (%d) nor true (%d)", (int)false, (int)true);
-  } else if (node->tag == JSON_STRING) {
+  if (node->tag == JSON_STRING) {
     if (node->string_ == NULL)
       problem("string_ is NULL");
     if (!utf8_validate(node->string_))

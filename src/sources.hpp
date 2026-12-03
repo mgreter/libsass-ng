@@ -65,12 +65,6 @@ namespace Sass {
       sass::string&& abs_path,
       size_t idx = sass::string::npos);
 
-    // Value copy constructor
-    SourceWithPath(
-      const sass::string& imp_path,
-      const sass::string& abs_path,
-      size_t idx = sass::string::npos);
-
     void resolveAbsPath(const sass::string& pwd) override;
 
     // Fill in paths that are not set (e.g. custom importers may return

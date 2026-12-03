@@ -39,14 +39,6 @@ namespace Sass {
     lfs()
   {}
 
-  // Value copy constructor
-  SourceWithPath::SourceWithPath(
-    const sass::string& imp_path,
-    const sass::string& abs_path,
-    size_t idx) :
-    SourceWithPath(sass::string(imp_path), sass::string(abs_path), idx)
-  {}
-
   SharedPtr<SourceWithPath::Paths> SourceWithPath::copyPaths(const SourceData& source)
   {
     if (const auto* parent = dynamic_cast<const SourceWithPath*>(&source)) {
