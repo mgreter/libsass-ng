@@ -51,7 +51,7 @@ namespace Sass {
     }
   }
 
-  WithConfigVar* WithConfig::getCfgVar(const EnvKey& name)
+  WithConfigVar* WithConfig::getCfgVar(const EnvKey& name, EnvRefs** scope)
   {
 
     EnvKey key(name);
@@ -64,6 +64,7 @@ namespace Sass {
         if (!varcfg->second.isGuarded41) {
           if (!varcfg->second.isNull()) {
             env_map_unordered_itval(varcfg).wasAssigned = true;
+            if (scope) *scope = withcfg->configScope;
             return &env_map_unordered_itval(varcfg);
           }
         }
@@ -88,7 +89,10 @@ namespace Sass {
       auto varcfg = withcfg->config.find(key);
       if (varcfg != withcfg->config.end()) {
         env_map_unordered_itval(varcfg).wasAssigned = true;
-        if (!guarded) guarded = &env_map_unordered_itval(varcfg);
+        if (!guarded) {
+          guarded = &env_map_unordered_itval(varcfg);
+          if (scope) *scope = withcfg->configScope;
+        }
       }
       if (withcfg->hasHideFilter && withcfg->varFilters.count(key.norm())) break;
       if (withcfg->hasShowFilter && !withcfg->varFilters.count(key.norm())) break;

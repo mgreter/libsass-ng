@@ -50,6 +50,8 @@ namespace Sass {
   public:
 
     WithConfig* parent = nullptr;
+    // The scope in which this rule's configuration expressions were written.
+    EnvRefs* configScope = nullptr;
 
     // Flag if we do RAI
     bool hasConfig = false;
@@ -83,7 +85,7 @@ namespace Sass {
     void finalize(Logger& logger);
 
     // Get value and mark it as used
-    WithConfigVar* getCfgVar(const EnvKey& name);
+    WithConfigVar* getCfgVar(const EnvKey& name, EnvRefs** configScope = nullptr);
 
   };
 

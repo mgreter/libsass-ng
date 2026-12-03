@@ -3589,8 +3589,9 @@ namespace Sass {
       // If we have a config and the variable is already set
       // we still overwrite the variable beside being guarded
       WithConfigVar* wconf = nullptr;
+      EnvRefs* configScope = nullptr;
       if (wconfig && scope->isInternal53 && a->ns().empty()) {
-        wconf = wconfig->getCfgVar(vname);
+        wconf = wconfig->getCfgVar(vname, &configScope);
       }
       if (wconf) {
         // Via load-css
@@ -3600,9 +3601,12 @@ namespace Sass {
         }
         // Via regular load
         else if (wconf->expression44) {
+          if (!configScope) {
+            throw std::logic_error("Internal error: configuration has no defining scope");
+          }
+          LocalStack<EnvRefs*> definingScope(compiler.envstack, configScope);
           ValueObj val = wconf->expression44->accept(this);
           if (!val->isaNull()) result = val;
-          //a->value(wconf->expression44);
         }
         a->is_default(wconf->isGuarded41);
       }

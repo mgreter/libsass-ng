@@ -423,6 +423,7 @@ namespace Sass {
     // Add this forward rule to the stack trace
     CallStackFrame callframe(logger, {
       rule->pstate(), Strings::forwardRule });
+    LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {
@@ -466,6 +467,7 @@ namespace Sass {
     // Add this use rule to the stack trace
     CallStackFrame callframe(logger, {
       rule->pstate(), Strings::useRule });
+    LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {
