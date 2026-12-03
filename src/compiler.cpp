@@ -540,25 +540,17 @@ namespace Sass {
                 Exception::CustomImportAmbigous err(traces, path);
                 throw err;
               }
-              // We made sure exactly one entry was found, load its content
-              if (ImportObj loaded = loadImport(resolved[0])) {
-                ImportStackFrame iframe(*this, loaded);
-                Stylesheet* importedSheet = registerImport(loaded);
-                const sass::string& url(resolved[0].abs_path);
-                IncludeImport* inc = SASS_MEMORY_NEW(IncludeImport,
-                  pstate, ctx_path, url, &import);
-                // Same as `Eval::resolveIncludeImport` (module and root)
-                inc->module32(importedSheet);
-                inc->root47(importedSheet);
-                rule->append(inc);
-              }
-              // Import failed to load
-              else {
-                BackTraces& traces = *this;
-                traces.push_back(BackTrace(pstate));
-                Exception::CustomImportLoadError err(traces, path);
-                throw err;
-              }
+              // loadImport returns a cached or loaded import, or throws.
+              ImportObj loaded = loadImport(resolved[0]);
+              ImportStackFrame iframe(*this, loaded);
+              Stylesheet* importedSheet = registerImport(loaded);
+              const sass::string& url(resolved[0].abs_path);
+              IncludeImport* inc = SASS_MEMORY_NEW(IncludeImport,
+                pstate, ctx_path, url, &import);
+              // Same as `Eval::resolveIncludeImport` (module and root)
+              inc->module32(importedSheet);
+              inc->root47(importedSheet);
+              rule->append(inc);
 
             }
           }
