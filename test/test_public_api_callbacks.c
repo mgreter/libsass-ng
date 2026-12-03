@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <string.h>
 #include <sass.h>
 
@@ -153,8 +153,9 @@ static void check_function_error_trace_lifecycle(void)
 
 int main(void)
 {
-  check_callback_metadata_and_ownership();
-  check_importer_callback_lifecycle();
-  check_function_error_trace_lifecycle();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_callback_metadata_and_ownership());
+  TEST_RUN(check_importer_callback_lifecycle());
+  TEST_RUN(check_function_error_trace_lifecycle());
+  return TEST_END();
 }

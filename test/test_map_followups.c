@@ -1,6 +1,6 @@
 #include <sass.h>
 
-#include <assert.h>
+#include "test.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -65,9 +65,9 @@ int main(void)
     {"map.deep-remove((null: (false: (1: 2))), null, false, 1)", "(null: (false: ()))"}
   };
   size_t index;
+  TEST_BEGIN();
   for (index = 0; index < sizeof cases / sizeof cases[0]; ++index) {
-    check_case(&cases[index]);
+    TEST_CASE(cases[index].expression, check_case(&cases[index]));
   }
-  puts("21 public map deep-remove controls passed");
-  return 0;
+  return TEST_END();
 }

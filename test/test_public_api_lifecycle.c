@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stdio.h>
 #include <string.h>
 #include <sass.h>
@@ -482,17 +482,18 @@ static void check_entry_replacement_and_rerender(void)
 }
 int main(void)
 {
-  check_import_list();
-  check_value_operations();
-  check_environment();
-  check_maps();
-  check_output_files();
-  check_loaders_and_files();
-  check_phase_errors_and_syntax();
-  check_getopt_source_map();
-  check_ambiguous_loader();
-  check_error_rendering_and_io();
-  check_short_option_errors();
-  check_entry_replacement_and_rerender();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_import_list());
+  TEST_RUN(check_value_operations());
+  TEST_RUN(check_environment());
+  TEST_RUN(check_maps());
+  TEST_RUN(check_output_files());
+  TEST_RUN(check_loaders_and_files());
+  TEST_RUN(check_phase_errors_and_syntax());
+  TEST_RUN(check_getopt_source_map());
+  TEST_RUN(check_ambiguous_loader());
+  TEST_RUN(check_error_rendering_and_io());
+  TEST_RUN(check_short_option_errors());
+  TEST_RUN(check_entry_replacement_and_rerender());
+  return TEST_END();
 }

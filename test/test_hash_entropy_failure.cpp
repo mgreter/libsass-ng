@@ -33,5 +33,6 @@ int main()
   assert(Sass::getHashSeed() == replacement);
 #else
   std::cerr << "SKIP entropy provider failure: GNU libstdc++ wrapping unavailable\n";
+  return 77;
 #endif
 }

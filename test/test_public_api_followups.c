@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stdio.h>
 #include <string.h>
 #include <sass.h>
@@ -133,7 +133,8 @@ static void test_execute(void)
 
 int main(void)
 {
-  test_syntax();
-  test_execute();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(test_syntax());
+  TEST_RUN(test_execute());
+  return TEST_END();
 }

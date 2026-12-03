@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stdbool.h>
 #include <string.h>
 #include <sass.h>
@@ -98,15 +98,16 @@ static void check_case(
 
 int main(void)
 {
-  check_case("c_number($value)", "a { x: c_number(3); }",
-    CALLBACK_NUMBER, 0, "a {\n  x: 7px;\n}\n", NULL);
-  check_case("c_warning($value)", "a { x: c_warning(3); y: 1; }",
+  TEST_BEGIN();
+  TEST_CASE("callback returns number", check_case("c_number($value)", "a { x: c_number(3); }",
+    CALLBACK_NUMBER, 0, "a {\n  x: 7px;\n}\n", NULL));
+  TEST_CASE("callback returns warning", check_case("c_warning($value)", "a { x: c_warning(3); y: 1; }",
     CALLBACK_WARNING, 0, "a {\n  y: 1;\n}\n",
-    "C-API function c_warning: C callback warning");
-  check_case("c_error($value)", "a { x: c_error(3); }",
+    "C-API function c_warning: C callback warning"));
+  TEST_CASE("callback returns error", check_case("c_error($value)", "a { x: c_error(3); }",
     CALLBACK_ERROR, 1, NULL,
-    "C-API function c_error: C callback failed");
-  check_case("c_null($value)", "a { x: c_null(3); }",
-    CALLBACK_NULL, 1, NULL, "Function finished without @return.");
-  return 0;
+    "C-API function c_error: C callback failed"));
+  TEST_CASE("callback returns null", check_case("c_null($value)", "a { x: c_null(3); }",
+    CALLBACK_NULL, 1, NULL, "Function finished without @return."));
+  return TEST_END();
 }

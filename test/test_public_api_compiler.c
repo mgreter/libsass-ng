@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <string.h>
 #include <sass.h>
 
@@ -227,10 +227,11 @@ static void check_argument_and_private_member_errors(void)
 
 int main(void)
 {
-  check_options_and_importer();
-  check_importer_failure();
-  check_compiler_error_details();
-  check_interpolated_at_rules();
-  check_argument_and_private_member_errors();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_options_and_importer());
+  TEST_RUN(check_importer_failure());
+  TEST_RUN(check_compiler_error_details());
+  TEST_RUN(check_interpolated_at_rules());
+  TEST_RUN(check_argument_and_private_member_errors());
+  return TEST_END();
 }

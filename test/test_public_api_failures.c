@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
@@ -395,22 +395,23 @@ static void check_non_css_values(void)
 
 int main(void)
 {
-  check_registered_arguments();
-  check_ambiguous_options();
-  check_default_options();
-  check_sourcemap_path("entry.scss", "entry.css");
-  check_sourcemap_path("entry", "entry.css");
-  check_sourcemap_path(NULL, "stream://stdout");
-  check_sourcemap_file_url();
-  check_file_errors();
-  check_repeated_custom_import();
-  check_error_css_invalid_utf8();
-  check_value_accessors();
-  check_colored_warnings();
-  check_nan_stringify();
-  check_deep_value_stringify();
-  check_empty_lookup();
-  check_long_error_span();
-  check_non_css_values();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_registered_arguments());
+  TEST_RUN(check_ambiguous_options());
+  TEST_RUN(check_default_options());
+  TEST_RUN(check_sourcemap_path("entry.scss", "entry.css"));
+  TEST_RUN(check_sourcemap_path("entry", "entry.css"));
+  TEST_RUN(check_sourcemap_path(NULL, "stream://stdout"));
+  TEST_RUN(check_sourcemap_file_url());
+  TEST_RUN(check_file_errors());
+  TEST_RUN(check_repeated_custom_import());
+  TEST_RUN(check_error_css_invalid_utf8());
+  TEST_RUN(check_value_accessors());
+  TEST_RUN(check_colored_warnings());
+  TEST_RUN(check_nan_stringify());
+  TEST_RUN(check_deep_value_stringify());
+  TEST_RUN(check_empty_lookup());
+  TEST_RUN(check_long_error_span());
+  TEST_RUN(check_non_css_values());
+  return TEST_END();
 }

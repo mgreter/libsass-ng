@@ -11,8 +11,8 @@
 #ifndef SASS_CUSTOM_ALLOCATOR
 int main()
 {
-  std::cout << "Custom allocator disabled; skipping allocator test\n";
-  return 0;
+  std::cout << "SKIP: custom allocator disabled; allocator test unavailable\n";
+  return 77;
 }
 #else
 

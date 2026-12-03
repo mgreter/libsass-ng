@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <string.h>
 #include <sass.h>
 
@@ -137,8 +137,9 @@ static void check_scalar_operations(void)
 
 int main(void)
 {
-  check_value_lifecycle();
-  check_map_iterator_ownership();
-  check_scalar_operations();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_value_lifecycle());
+  TEST_RUN(check_map_iterator_ownership());
+  TEST_RUN(check_scalar_operations());
+  return TEST_END();
 }

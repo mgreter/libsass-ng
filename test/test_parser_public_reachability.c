@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <string.h>
 #include <sass.h>
 
@@ -6,6 +6,7 @@ static struct SassCompiler* compiler_for(const char* source, enum SassImportSynt
 {
   struct SassCompiler* compiler = sass_make_compiler();
   struct SassImport* input = sass_make_content_import(source, "parser-input.scss");
+  test_case_begin(source);
   assert(compiler && input);
   sass_import_set_syntax(input, syntax);
   sass_compiler_set_suppress_stderr(compiler, 1);
@@ -32,6 +33,7 @@ static void expect_success(const char* source, enum SassImportSyntax syntax,
   assert(sass_compiler_get_status(compiler) == 0);
   assert(strcmp(sass_compiler_get_output_string(compiler), output) == 0);
   sass_delete_compiler(compiler);
+  test_case_end();
 }
 
 static void expect_warning(const char* source, enum SassImportSyntax syntax,
@@ -45,6 +47,7 @@ static void expect_warning(const char* source, enum SassImportSyntax syntax,
   assert(strcmp(sass_compiler_get_output_string(compiler), output) == 0);
   assert(warning && strstr(warning, warning_fragment));
   sass_delete_compiler(compiler);
+  test_case_end();
 }
 
 static void expect_error(const char* source, enum SassImportSyntax syntax,
@@ -57,10 +60,12 @@ static void expect_error(const char* source, enum SassImportSyntax syntax,
   assert(sass_compiler_get_status(compiler) == 1 && error);
   assert(strcmp(sass_error_get_string(error), message) == 0);
   sass_delete_compiler(compiler);
+  test_case_end();
 }
 
 int main(void)
 {
+  TEST_BEGIN();
   expect_success("@media (min-width: 1px) and (max-width: 5px) { a { x: y; } }",
     SASS_IMPORT_SCSS,
     "@media (min-width: 1px) and (max-width: 5px) {\n  a {\n    x: y;\n  }\n}\n");
@@ -93,5 +98,5 @@ int main(void)
     "a b {\n  x: y;\n}\n");
   expect_error("  a\n    x: y\n", SASS_IMPORT_SASS,
     "Indenting at the beginning of the document is illegal.");
-  return 0;
+  return TEST_END();
 }

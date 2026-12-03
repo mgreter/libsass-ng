@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <string.h>
 #include <sass.h>
 
@@ -193,10 +193,11 @@ static void test_if_keyword_rest(void)
 
 int main(void)
 {
-  test_callback_results();
-  test_message_overrides();
-  test_selector_and_namespace();
-  test_parser_cases();
-  test_if_keyword_rest();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(test_callback_results());
+  TEST_RUN(test_message_overrides());
+  TEST_RUN(test_selector_and_namespace());
+  TEST_RUN(test_parser_cases());
+  TEST_RUN(test_if_keyword_rest());
+  return TEST_END();
 }

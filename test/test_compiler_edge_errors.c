@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stddef.h>
 #include <string.h>
 #include <sass.h>
@@ -80,7 +80,8 @@ int main(void)
     { SASS_IMPORT_CSS, "a { /foo; }", "expected \"{\".", NULL, 1 }
   };
   size_t i;
+  TEST_BEGIN();
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
-    check_case(&cases[i]);
-  return 0;
+    TEST_CASE(cases[i].source, check_case(&cases[i]));
+  return TEST_END();
 }

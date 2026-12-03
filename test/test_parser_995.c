@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stdio.h>
 #include <string.h>
 #include <sass.h>
@@ -238,12 +238,14 @@ static const struct parser_case cases[] = {
 int main(void)
 {
   size_t index;
+  TEST_BEGIN();
   for (index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index) {
     const struct parser_case* test = &cases[index];
     struct SassCompiler* compiler = sass_make_compiler();
     struct SassImport* input = sass_make_content_import(test->source, "parser-995.scss");
     const char* actual;
     int status;
+    test_case_begin(test->source);
     assert(compiler && input);
     sass_import_set_syntax(input, test->syntax);
     sass_compiler_set_entry_point(compiler, input);
@@ -263,10 +265,10 @@ int main(void)
       fprintf(stderr, "Parser case %lu failed: %s\nExpected (%d): %s\nActual (%d): %s\n",
         (unsigned long)index, test->source, test->status, test->expected, status, actual);
       sass_delete_compiler(compiler);
-      return 1;
+      assert(0 && "parser status and output match expectations");
     }
     sass_delete_compiler(compiler);
+    test_case_end();
   }
-  printf("%lu public parser cases passed\n", (unsigned long)(sizeof(cases) / sizeof(cases[0])));
-  return 0;
+  return TEST_END();
 }

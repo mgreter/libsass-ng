@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -191,10 +191,11 @@ static void check_option_errors(void)
 
 int main(void)
 {
-  check_custom_options_and_cli_arguments();
-  check_default_options_affect_compilation();
-  check_stdin_argument();
-  check_optional_enum_default();
-  check_option_errors();
-  return 0;
+  TEST_BEGIN();
+  TEST_RUN(check_custom_options_and_cli_arguments());
+  TEST_RUN(check_default_options_affect_compilation());
+  TEST_RUN(check_stdin_argument());
+  TEST_RUN(check_optional_enum_default());
+  TEST_RUN(check_option_errors());
+  return TEST_END();
 }

@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "test.h"
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -150,8 +150,15 @@ static void check_callback(enum Mode mode, const char* source, const char* expec
 {
   struct State state = { mode, 0 };
   struct SassCompiler* compiler = sass_make_compiler();
+  static const char* const names[] = {
+    "named color callback", "HSL color callback", "modern color callback",
+    "wide-gamut color callback", "modern missing-channel callback",
+    "legacy missing-channel callback", "P3 missing-channel callback",
+    "alpha callback", "created color callback"
+  };
   struct SassFunction* function;
   struct SassImport* input;
+  test_case_begin(names[mode]);
   assert(compiler);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
@@ -173,12 +180,14 @@ static void check_callback(enum Mode mode, const char* source, const char* expec
     fprintf(stderr, "Expected: %s\nActual: %s\n", expected, sass_compiler_get_output_string(compiler));
   assert(strstr(sass_compiler_get_output_string(compiler), expected));
   sass_delete_compiler(compiler);
+  test_case_end();
 }
 
 int main(void)
 {
-  check_direct();
-  check_cached_hash();
+  TEST_BEGIN();
+  TEST_RUN(check_direct());
+  TEST_RUN(check_cached_hash());
   check_callback(MODE_NAMED, "a { x: edit(red); }", "x: blue;");
   check_callback(MODE_HSL,
     "@use 'sass:color'; $v: edit(hsl(120, 100%, 50%));"
@@ -209,5 +218,5 @@ int main(void)
     "a { r: color.channel($v, 'red'); g: color.channel($v, 'green'); }",
     "r: 10;\n  g: 30;");
   check_callback(MODE_CREATED, "a { x: edit(red); }", "x: rgba(10, 20, 30, 0.5);");
-  return 0;
+  return TEST_END();
 }

@@ -143,5 +143,9 @@ int main()
 }
 #else
 #include <cstdio>
-int main() { std::fputs("SKIP: requires GNU Windows --wrap and static runtime\n", stderr); }
+int main()
+{
+  std::fputs("SKIP: requires GNU Windows --wrap and static runtime\n", stderr);
+  return 77;
+}
 #endif
