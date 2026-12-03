@@ -63,9 +63,12 @@ make -C libsass -j5 sassc
 
 ### Run native C/C++ tests
 
-GNU make 3.82 or newer, GCC or Clang with a compatible C++11 library, and a
-POSIX shell/coreutils are required. No test framework package is downloaded.
-From the LibSass repository root:
+GNU make 4.0 or newer (named `make` or `gmake`), GCC or Clang with a
+compatible C++11 library, and coreutils are required. Recipes work with a POSIX
+shell or Windows `cmd.exe`; PowerShell can launch make but is not a recipe shell.
+On Windows, the default recipe shell is cmd; explicitly setting `SHELL` selects
+a different shell. No test framework package is downloaded. From the LibSass
+repository root:
 
 ```bash
 make -j1 test                       # build the static library and run native tests
@@ -150,25 +153,29 @@ relinking. Use matching `EXTRA_CXXFLAGS` for library/test configuration macros;
 the root production makefile does not consume `CPPFLAGS`.
 
 GNU linker wrapping is detected automatically. `TEST_WRAP=no` explicitly disables
-fault-injection wrapping and reports unsupported paths as skips; `TEST_WRAP=yes`
-requires a compatible GNU linker. Entropy-provider injection additionally requires
-libstdc++. Windows import/write wrapping requires the GNU Windows toolchain.
+fault-injection wrapping and reports unsupported paths as skips; use it if your
+linker cannot answer the automatic `--version` probe. `TEST_WRAP=yes` requires a
+compatible GNU linker. Entropy-provider injection additionally requires libstdc++.
+Windows import/write wrapping requires the GNU Windows toolchain.
 Static C++ runtimes are selected only for suites whose allocation/exception
 probes require them, including when optional wrapping is disabled. Tests requiring
 an enabled custom allocator explicitly skip when the platform/configuration
 disables it; skips are not evidence that the unsupported failure path was exercised.
 
-On Windows, use the GNU make shipped with your GCC toolchain (not an old UnxUtils
-make) and a Git/MSYS shell with `cygpath`, for example:
+On Windows, use a current GNU make shipped with your GCC toolchain; older
+UnxUtils GNU make 3.x is unsupported. Make may be launched from cmd, PowerShell,
+or a POSIX shell. For example, from PowerShell:
 
 ```powershell
 $env:PATH = 'C:\Strawberry\c\bin;C:\Program Files\Git\usr\bin;' + $env:PATH
-& C:\Strawberry\c\bin\gmake.exe -j4 test 'SHELL=C:/Progra~1/Git/bin/sh.exe' CC=gcc CXX=g++
+& C:\Strawberry\c\bin\gmake.exe -j4 test
 ```
 
-The native runner prepends the selected C++ compiler's directory to each Windows
-child's runtime search path. This avoids loading Git's incompatible runtime DLLs;
-`TEST_RUNTIME_PATH` overrides that directory for wrapper/custom toolchains.
+The cmd recipes do not require a POSIX shell or `cygpath`. The explicitly selected
+POSIX-shell Windows recipes use `cygpath`. The native runner prepends the selected
+C++ compiler's directory to each Windows child's runtime search path. This avoids
+loading Git's incompatible runtime DLLs; `TEST_RUNTIME_PATH` overrides that
+directory for wrapper/custom toolchains.
 The deep late-thread teardown regression alone reserves a 64 MiB Windows stack
 for its intentional recursive destruction cascade.
 Do not force a global static C++ runtime for allocation-wrapping tests: exception

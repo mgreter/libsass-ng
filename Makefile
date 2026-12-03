@@ -1,3 +1,6 @@
+ifneq ($(filter 0.% 1.% 2.% 3.%,$(MAKE_VERSION)),)
+$(error GNU make 4.0 or newer required)
+endif
 ifeq ($(OS),Windows_NT)
 ifeq ($(origin SHELL),default)
 SHELL := cmd.exe
@@ -38,6 +41,11 @@ ifeq "$(LIBSASS_GPO)" "use"
   override LDFLAGS  += -fprofile-use
 endif
 CMD_SHELL := $(filter cmd cmd.exe CMD.EXE,$(notdir $(subst \,/,$(SHELL))))
+ifneq ($(CMD_SHELL),)
+ifeq ($(origin .SHELLFLAGS),default)
+.SHELLFLAGS := /c
+endif
+endif
 CAT ?= $(if $(CMD_SHELL),type,cat)
 
 ifneq (,$(findstring /cygdrive/,$(PATH)))
@@ -256,19 +264,7 @@ $(COBJECTS): %.o: %.c .build-config
 $(HEADOBJS): %.hpp.gch: %.hpp .build-config
 	$(CXX) $(CXXFLAGS) -x c++-header -c -o $@ $<
 
-ifeq ($(CMD_SHELL),)
-.build-config: FORCE
-	@printf '%s\n' \
-		'CC=$(CC)' 'CXX=$(CXX)' \
-		'CFLAGS=$(CFLAGS)' 'CXXFLAGS=$(CXXFLAGS)' \
-		'LDFLAGS=$(LDFLAGS)' 'BUILD=$(BUILD)' > $@.tmp
-	@if test -r $@ && cmp -s $@.tmp $@; then \
-		$(RM) $@.tmp; \
-	else \
-		mv $@.tmp $@; \
-	fi
-else
-# GNU make writes flag values verbatim, without cmd metacharacter expansion.
+# GNU make writes identical flag values for both recipe shells.
 define BUILD_CONFIG
 CC=$(CC)
 CXX=$(CXX)
@@ -279,7 +275,15 @@ BUILD=$(BUILD)
 endef
 .build-config: FORCE
 	$(file >$@.tmp,$(BUILD_CONFIG))
-	@if exist $@ (fc /b $@.tmp $@ >nul && del /q $@.tmp || move /y $@.tmp $@ >nul) else (move /y $@.tmp $@ >nul)
+ifeq ($(CMD_SHELL),)
+	@if test -e $@; then \
+		cmp -s $@.tmp $@; status=$$?; \
+		if test $$status -eq 0; then $(RM) $@.tmp; \
+		elif test $$status -eq 1; then mv $@.tmp $@; \
+		else exit $$status; fi; \
+	else mv $@.tmp $@; fi
+else
+	@if exist "$@" (fc /b "$@.tmp" "$@" >nul & if errorlevel 2 (exit /b 1) else if errorlevel 1 (move /y "$@.tmp" "$@" >nul) else (del /q "$@.tmp")) else (move /y "$@.tmp" "$@" >nul)
 endif
 
 FORCE:
@@ -357,7 +361,7 @@ version: $(SASSC_BIN)
 test: test-native
 
 test-native: $(if $(LIBSASS_TEST_LIB),,$(if $(filter 1,$(DEBUG)),debug-static,static))
-	+$(MAKE) -C test test LIBSASS_TEST_READY=1
+	+$(MAKE) -C test test LIBSASS_TEST_READY=1 SHELL="$(SHELL)" .SHELLFLAGS="$(.SHELLFLAGS)"
 
 $(SASS_SPEC_PATH):
 	git clone https://github.com/mgreter/sass-spec-ng --branch libsass-ng $(SASS_SPEC_PATH)

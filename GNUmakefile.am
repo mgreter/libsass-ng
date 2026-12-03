@@ -90,7 +90,7 @@ test_interactive:
 endif
 
 EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
-  test/harness_selftest.c test/harness_selftest.cpp test/plugin_fixture.c \
+  test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/test_*.c $(srcdir)/test/test_*.cpp)) \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/module-comment-fixtures/*.scss))
 

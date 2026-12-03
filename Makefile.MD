@@ -29,8 +29,11 @@ writing), GCC/binutils and the existing GNU file utilities such as `rm` on PATH.
 It does not require a POSIX shell. Windows defaults select `gcc` and `g++`
 instead of toolchain-specific built-in make compiler paths. Explicit `CC`, `CXX`
 and `SHELL` settings remain supported; a POSIX `SHELL` retains POSIX recipes.
-The native test runner still requires the POSIX environment documented in
-[the native test guide](docs/build-with-makefiles.md#run-native-cc-tests).
+The native test runner also supports cmd recipes directly. Invoke `gmake -j24 test`
+from cmd, PowerShell or a POSIX shell; see
+[the native test guide](docs/build-with-makefiles.md#run-native-cc-tests) for
+requirements and explicit recipe-shell selection. Current GNU make works under
+either executable name, `make` or `gmake`; legacy GNU make 3.x is rejected.
 
 ## Flags and profiles
 

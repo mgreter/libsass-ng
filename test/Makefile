@@ -1,3 +1,23 @@
+ifneq ($(filter 0.% 1.% 2.% 3.%,$(MAKE_VERSION)),)
+$(error GNU make 4.0 or newer required)
+endif
+ifeq ($(OS),Windows_NT)
+ifeq ($(origin SHELL),default)
+SHELL := cmd.exe
+endif
+ifeq ($(origin CC),default)
+CC := gcc
+endif
+ifeq ($(origin CXX),default)
+CXX := g++
+endif
+endif
+CMD_SHELL := $(filter cmd cmd.exe CMD.EXE,$(notdir $(subst \,/,$(SHELL))))
+ifneq ($(CMD_SHELL),)
+ifeq ($(origin .SHELLFLAGS),default)
+.SHELLFLAGS := /c
+endif
+endif
 .RECIPEPREFIX := >
 .DEFAULT_GOAL := test
 CC ?= cc
@@ -25,7 +45,10 @@ endif
 LIBSASS_TEST_CONFIG ?= $(abspath $(dir $(LIBSASS_TEST_LIB))/../.build-config)
 ifneq ($(abspath $(LIBSASS_TEST_LIB)),$(abspath ../lib/libsass.a))
 ifneq (,$(wildcard $(LIBSASS_TEST_CONFIG)))
-LIBRARY_CXXFLAGS := $(shell sed -n 's/^CXXFLAGS=//p' $(LIBSASS_TEST_CONFIG))
+LIBRARY_CXXFLAGS := $(shell sed -n "s/^CXXFLAGS=//p" "$(LIBSASS_TEST_CONFIG)" || echo __CONFIG_READ_FAILED__)
+ifneq ($(findstring __CONFIG_READ_FAILED__,$(LIBRARY_CXXFLAGS)),)
+$(error Cannot read external library configuration $(LIBSASS_TEST_CONFIG); sed is required)
+endif
 TEST_ABI_FLAGS := $(CPPFLAGS) $(CXXFLAGS)
 ifneq ($(filter -DDEBUG -DDEBUG=%,$(LIBRARY_CXXFLAGS)),)
 ifeq ($(filter -DDEBUG -DDEBUG=%,$(TEST_ABI_FLAGS)),)
@@ -46,8 +69,15 @@ EXEEXT :=
 PLUGIN_EXT := so
 PLUGIN_FLAGS := -shared -fPIC
 PLUGIN_LIBS := -ldl
+ifeq ($(OS),Windows_NT)
+HOST_OS := Windows
+else
 HOST_OS := $(shell uname -s)
-TEST_TARGET := $(shell $(CXX) -dumpmachine)
+endif
+TEST_TARGET := $(shell $(CXX) -dumpmachine || echo __CXX_PROBE_FAILED__)
+ifneq ($(findstring __CXX_PROBE_FAILED__,$(TEST_TARGET)),)
+$(error Cannot run C++ compiler $(CXX) -dumpmachine)
+endif
 ifneq (,$(findstring mingw,$(TEST_TARGET)))
 EXEEXT := .exe
 PLUGIN_EXT := dll
@@ -55,8 +85,10 @@ PLUGIN_FLAGS := -shared
 PLUGIN_LIBS :=
 # Git's shell prepends its own DLL directory. Restore the selected toolchain
 # for test processes, without globally forcing a static C++ runtime.
+ifeq ($(CMD_SHELL),)
 TEST_RUNTIME_PATH ?= $(dir $(shell command -v $(firstword $(CXX))))
 TEST_RUN_ENV = PATH="$$(cygpath -u '$(TEST_RUNTIME_PATH)'):$$PATH"
+endif
 # Late-thread teardown deliberately exercises deep recursive destruction.
 THREAD_STACK_FLAGS := -Wl,--stack,67108864
 # Allocation sweeps need consistent new/delete interception across exceptions.
@@ -73,7 +105,11 @@ endif
 
 # Probe the actual linker, not the compiler's brand. Users may disable wrapping.
 ifeq ($(TEST_WRAP),auto)
-override TEST_WRAP := $(if $(findstring GNU,$(shell $(CXX) -Wl,--version 2>/dev/null)),yes,no)
+TEST_LINKER_VERSION := $(shell $(CXX) -Wl,--version || echo __LINKER_PROBE_FAILED__)
+ifneq ($(findstring __LINKER_PROBE_FAILED__,$(TEST_LINKER_VERSION)),)
+$(error Linker version probe failed; check the toolchain or set TEST_WRAP=no)
+endif
+override TEST_WRAP := $(if $(findstring GNU,$(TEST_LINKER_VERSION)),yes,no)
 endif
 ifeq (,$(filter yes no,$(TEST_WRAP)))
 $(error TEST_WRAP must be auto, yes, or no)
@@ -105,29 +141,53 @@ PLUGIN_FIXTURES := $(TEST_BUILD_DIR)/plugin-fixtures/fixture.$(PLUGIN_EXT) $(TES
 .DELETE_ON_ERROR:
 .SECONDARY: $(C_OBJECTS)
 test: $(NATIVE_TESTS)
->@echo "Native test aggregate completed: $(words $(NATIVE_TESTS)) suites (see explicit SKIP diagnostics)."
+>@echo Native test aggregate completed: $(words $(NATIVE_TESTS)) suites, see explicit SKIP diagnostics.
 list:
+ifneq ($(CMD_SHELL),)
+>@$(foreach suite,$(NATIVE_TESTS),echo $(suite) & ) rem
+else
 >@$(foreach suite,$(NATIVE_TESTS),echo $(suite);)
+endif
 
 # One shared prerequisite means one library build, never one per test process.
 # External archives are read-only inputs and are never rebuilt here.
 ifeq ($(abspath $(LIBSASS_TEST_LIB)),$(abspath ../lib/libsass.a))
 ifneq ($(LIBSASS_TEST_READY),1)
 library:
->+$(MAKE) -C .. $(if $(filter 1,$(DEBUG)),debug-static,static)
+>+$(MAKE) -C .. $(if $(filter 1,$(DEBUG)),debug-static,static) SHELL="$(SHELL)" .SHELLFLAGS="$(.SHELLFLAGS)"
 $(LIBSASS_TEST_LIB): | library
 endif
 endif
 
 $(TEST_BUILD_DIR):
->@mkdir -p $@
+ifneq ($(CMD_SHELL),)
+>@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
+else
+>@mkdir -p "$@"
+endif
 
+define TEST_CONFIG
+CC=$(CC)
+CXX=$(CXX)
+CPPFLAGS=$(CPPFLAGS)
+CFLAGS=$(CFLAGS)
+CXXFLAGS=$(CXXFLAGS)
+LDFLAGS=$(LDFLAGS)
+LDLIBS=$(LDLIBS)
+TEST_LIBS=$(TEST_LIBS)
+TEST_WRAP=$(TEST_WRAP)
+LIBSASS_TEST_LIB=$(abspath $(LIBSASS_TEST_LIB))
+endef
 $(TEST_BUILD_DIR)/.config: FORCE | $(TEST_BUILD_DIR)
->@printf '%s\n' 'CC=$(CC)' 'CXX=$(CXX)' 'CPPFLAGS=$(CPPFLAGS)' \
->  'CFLAGS=$(CFLAGS)' 'CXXFLAGS=$(CXXFLAGS)' 'LDFLAGS=$(LDFLAGS)' \
->  'LDLIBS=$(LDLIBS)' 'TEST_LIBS=$(TEST_LIBS)' 'TEST_WRAP=$(TEST_WRAP)' \
->  'LIBSASS_TEST_LIB=$(abspath $(LIBSASS_TEST_LIB))' > $@.new
->@if test -r $@ && cmp -s $@.new $@; then rm -f $@.new; else mv $@.new $@; fi
+>$(file >$@.new,$(TEST_CONFIG))
+ifneq ($(CMD_SHELL),)
+>@if exist "$(subst /,\,$@)" (fc /b "$(subst /,\,$@.new)" "$(subst /,\,$@)" >nul & if errorlevel 2 (exit /b 1) else if errorlevel 1 (move /y "$(subst /,\,$@.new)" "$(subst /,\,$@)" >nul) else (del /q "$(subst /,\,$@.new)")) else (move /y "$(subst /,\,$@.new)" "$(subst /,\,$@)" >nul)
+else
+>@if test -e "$@"; then cmp -s "$@.new" "$@"; status=$$?; \
+>  if test $$status -eq 0; then rm -f "$@.new"; \
+>  elif test $$status -eq 1; then mv "$@.new" "$@"; \
+>  else exit $$status; fi; else mv "$@.new" "$@"; fi
+endif
 FORCE:
 
 $(BINARIES) $(C_OBJECTS) $(PLUGIN_FIXTURES): $(TEST_BUILD_DIR)/.config Makefile
@@ -163,11 +223,15 @@ $(TEST_BUILD_DIR)/test_json_library$(EXEEXT): test_json.cpp $(LIBSASS_TEST_LIB) 
 >$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) $(JSON_WRAP_FLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 else
 test_json_library:
->@echo "[SUITE SKIP] test_json_library: GNU linker allocation wrapping unavailable (TEST_WRAP=$(TEST_WRAP))"
+>@echo [SUITE SKIP] test_json_library: GNU linker allocation wrapping unavailable, TEST_WRAP=$(TEST_WRAP)
 endif
 
 $(TEST_BUILD_DIR)/plugin-fixtures:
->@mkdir -p $@
+ifneq ($(CMD_SHELL),)
+>@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
+else
+>@mkdir -p "$@"
+endif
 $(TEST_BUILD_DIR)/plugin-fixtures/fixture.$(PLUGIN_EXT): plugin_fixture.c | $(TEST_BUILD_DIR)/plugin-fixtures
 >$(CC) $(CPPFLAGS) $(CFLAGS) $(PLUGIN_FLAGS) $(LDFLAGS) -o $@ $< $(LDLIBS)
 $(TEST_BUILD_DIR)/plugin-fixtures/no-version.$(PLUGIN_EXT): plugin_fixture.c | $(TEST_BUILD_DIR)/plugin-fixtures
@@ -180,6 +244,14 @@ RUN_TESTS := $(filter-out test_harness,$(NATIVE_TESTS))
 ifneq ($(TEST_WRAP),yes)
 RUN_TESTS := $(filter-out test_json_library,$(RUN_TESTS))
 endif
+ifneq ($(CMD_SHELL),)
+$(TEST_BUILD_DIR)/cmd_runner.exe: cmd_runner.c $(TEST_BUILD_DIR)/.config Makefile | $(TEST_BUILD_DIR)
+>$(CC) -std=c99 -O2 -o "$@" "$<"
+$(RUN_TESTS): %: $(TEST_BUILD_DIR)/%$(EXEEXT) $(TEST_BUILD_DIR)/cmd_runner.exe
+>@if not exist "$(subst /,\,$(TEST_BUILD_DIR)/run/$@)" mkdir "$(subst /,\,$(TEST_BUILD_DIR)/run/$@)"
+>@xcopy /e /h /i /y /q "module-comment-fixtures" "$(subst /,\,$(TEST_BUILD_DIR)/run/$@/module-comment-fixtures)"
+>@"$(abspath $(TEST_BUILD_DIR)/cmd_runner.exe)" run "$(firstword $(CXX))" "$(TEST_RUNTIME_PATH)" "$@" "$(abspath $(TEST_BUILD_DIR)/run/$@)" "$(abspath $<)" $(if $(filter test_plugin_loading,$@),$(foreach fixture,$(PLUGIN_FIXTURES),"$(abspath $(fixture))"))
+else
 $(RUN_TESTS): %: $(TEST_BUILD_DIR)/%$(EXEEXT)
 >@mkdir -p $(TEST_BUILD_DIR)/run/$@
 >@cp -R module-comment-fixtures $(TEST_BUILD_DIR)/run/$@/
@@ -190,6 +262,7 @@ $(RUN_TESTS): %: $(TEST_BUILD_DIR)/%$(EXEEXT)
 >  if test $$status -eq 77; then echo "[SUITE SKIP] $@"; \
 >  elif test $$status -ne 0; then echo "[SUITE FAIL] $@ ($$status)"; exit $$status; \
 >  else echo "[SUITE PASS] $@"; fi
+endif
 
 # Preserve the old spelling without executing the same program twice.
 test_string_utils: test_util_string
@@ -198,6 +271,10 @@ $(TEST_BUILD_DIR)/test_harness$(EXEEXT): harness_selftest.c test.h | $(TEST_BUIL
 >$(CC) $(CPPFLAGS) $(CFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(LDLIBS)
 $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT): harness_selftest.cpp assertions/assert.h test.hpp | $(TEST_BUILD_DIR)
 >$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(TEST_LIBS) $(LDLIBS)
+ifneq ($(CMD_SHELL),)
+test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT) $(TEST_BUILD_DIR)/cmd_runner.exe
+>@"$(abspath $(TEST_BUILD_DIR)/cmd_runner.exe)" harness "$(firstword $(CXX))" "$(TEST_RUNTIME_PATH)" "$(abspath $(TEST_BUILD_DIR))" "$(abspath $<)" "$(abspath $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT))"
+else
 test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT)
 >@echo "[SUITE RUN] test_harness"
 >@$(TEST_RUN_ENV) "$(abspath $<)" > $(TEST_BUILD_DIR)/harness-pass.log 2>&1; status=$$?; cat $(TEST_BUILD_DIR)/harness-pass.log; exit $$status
@@ -217,8 +294,13 @@ test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_har
 >@grep -q 'harness_selftest.c:' $(TEST_BUILD_DIR)/harness-fail.log
 >@echo "[PASS] harness rejects failing named cases and empty execution under NDEBUG"
 >@echo "[SUITE PASS] test_harness"
+endif
 
 clean:
->rm -rf $(TEST_BUILD_DIR)
+ifneq ($(CMD_SHELL),)
+>@if exist "$(subst /,\,$(TEST_BUILD_DIR))" rmdir /s /q "$(subst /,\,$(TEST_BUILD_DIR))"
+else
+>rm -rf "$(TEST_BUILD_DIR)"
+endif
 
 -include $(wildcard $(TEST_BUILD_DIR)/*.d)
