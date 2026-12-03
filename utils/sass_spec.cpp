@@ -653,33 +653,8 @@ int main(int argc, char** argv)
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
   int end_options = argc;
   for (int i = 1; i < argc; ++i) {
-    const std::string arg(argv[i]);
-    if (arg == "--") { end_options = i; break; }
-    if (arg.size() <= 2 || arg[0] != '-' || arg[1] == '-') {
-      sass_getopt_parse(parser, argv[i]);
-      continue;
-    }
-    // GetOpt doesn't consume attached short arguments; translate only known
-    // flags and stop at the first option that takes a value.
-    for (size_t j = 1; j < arg.size(); ++j) {
-      const char option = arg[j];
-      if (option == 'v' || option == 'h') {
-        std::string short_option = "-"; short_option += option;
-        sass_getopt_parse(parser, short_option.c_str());
-      } else if (option == 'j' || option == 'r' || option == 'f') {
-        std::string short_option = "-"; short_option += option;
-        if (j + 1 < arg.size()) {
-          if (arg[j + 1] != '=') short_option += '=';
-          short_option += arg.substr(j + 1);
-        }
-        sass_getopt_parse(parser, short_option.c_str());
-        break;
-      } else {
-        const std::string unknown = "-" + arg.substr(j);
-        sass_getopt_parse(parser, unknown.c_str());
-        break;
-      }
-    }
+    if (std::string(argv[i]) == "--") { end_options = i; break; }
+    sass_getopt_parse(parser, argv[i]);
   }
   char* help = cli.help ? sass_getopt_get_help(parser) : NULL;
   sass_delete_getopt(parser);

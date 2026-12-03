@@ -162,6 +162,9 @@ static void cli_subprocess_output()
   assert(out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run("-rrunner-cli-fixture -vj2 -fgood", out) == 0);
   assert(out.find("PASS good") != std::string::npos);
+  const std::string attached_output = out;
+  assert(cli_run(common + "--verbose --jobs=2 --filter=good", out) == 0);
+  assert(out == attached_output);
   assert(cli_run(common + "-vj 2 -fgood", out) == 0 && out.find("PASS good") != std::string::npos);
   assert(cli_run(common + "-j=2 -fgood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run("-vh", out) == 0 && out.find("usage: sass-spec") != std::string::npos);
