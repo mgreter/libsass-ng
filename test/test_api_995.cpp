@@ -451,6 +451,60 @@ static void check_pwd_allocation_failures()
 #endif
 }
 
+static void check_unit_warning_allocation_failures()
+{
+  const char* source = "@use 'sass:color'; a { value: color.adjust(red, $alpha: -0.5averylongunknownunitname); }";
+  const char* css = "a {\n  value: rgba(255, 0, 0, 0.5);\n}\n";
+  const char* warning =
+    "DEPRECATION WARNING [function-units] on line 1, column 31 of api-995.scss:\n"
+    "$alpha: Passing a number with unit averylongunknownunitname is deprecated.\n\n"
+    "To preserve current behavior: calc($alpha / 1averylongunknownunitname)\n\n"
+    "More info: https://sass-lang.com/d/function-units\n\n"
+    "  ,\n"
+    "1 | @use 'sass:color'; a { value: color.adjust(red, $alpha: -0.5averylongunknownunitname); }\n"
+    "  |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+    "  '\n"
+    "    api-995.scss 1:31  root stylesheet\n\n";
+  SassCompiler* c = compiler_for(source);
+  allocation_count = 0;
+  fail_after = 1000000;
+  sass_compiler_compile(c);
+  fail_after = -1;
+  const size_t count = allocation_count;
+  assert(count && count < 1000000);
+  assert(sass_compiler_get_status(c) == 0);
+  assert(std::strcmp(sass_compiler_get_warn_string(c), warning) == 0);
+  sass_compiler_render(c);
+  assert(sass_compiler_get_status(c) == 0);
+  assert(std::strcmp(sass_compiler_get_output_string(c), css) == 0);
+  sass_delete_compiler(c);
+  for (size_t i = 0; i < count; ++i) {
+    c = compiler_for(source);
+    const size_t before = failures;
+    fail_after = static_cast<long>(i);
+    sass_compiler_compile(c);
+    fail_after = -1;
+    assert(failures == before + 1);
+    const int status = sass_compiler_get_status(c);
+    assert(status == 0 || status == 2);
+    if (status == 0) {
+      sass_compiler_render(c);
+      assert(sass_compiler_get_status(c) == 0);
+      assert(std::strcmp(sass_compiler_get_output_string(c), css) == 0);
+    }
+    else assert(sass_error_get_status(sass_compiler_get_error(c)) == 2);
+    sass_delete_compiler(c);
+  }
+  c = compiler_for(source);
+  sass_compiler_compile(c);
+  assert(sass_compiler_get_status(c) == 0);
+  assert(std::strcmp(sass_compiler_get_warn_string(c), warning) == 0);
+  sass_compiler_render(c);
+  assert(sass_compiler_get_status(c) == 0);
+  assert(std::strcmp(sass_compiler_get_output_string(c), css) == 0);
+  sass_delete_compiler(c);
+}
+
 int main(int argc, char** argv)
 {
   // Run from an existing directory whose path fills the string capacity to
@@ -460,6 +514,7 @@ int main(int argc, char** argv)
     std::puts("Current-directory allocation cleanup passed");
     return 0;
   }
+  check_unit_warning_allocation_failures();
   check_ambiguous_option_allocation_failures(true);
   check_ambiguous_option_allocation_failures(false);
   check_lookup_allocation_failures();
