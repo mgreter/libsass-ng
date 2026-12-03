@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <climits>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -291,19 +292,33 @@ bool inventory(const std::string& root, const std::string& relative, std::vector
   return true;
 }
 
-struct VfsFixture {
-  std::string disk_path;
-  SassHrx* archive;
-  size_t index;
-};
+struct VfsFixture { std::string disk_path; };
+struct ArchiveProvider { std::string disk_path; size_t length; uint64_t fingerprint; };
+uint64_t fingerprint(const std::string& data) {
+  uint64_t hash = UINT64_C(14695981039346656037);
+  for (size_t i = 0; i < data.size(); ++i) {
+    hash ^= static_cast<unsigned char>(data[i]); hash *= UINT64_C(1099511628211);
+  }
+  return hash;
+}
+SassVfsStatus ADDCALL reload_fixture_archive(void* opaque, SassHrx** out) {
+  *out = NULL;
+  try {
+    ArchiveProvider* provider = static_cast<ArchiveProvider*>(opaque);
+    std::string data;
+    if (!read_file(provider->disk_path, data) || data.size() != provider->length ||
+        fingerprint(data) != provider->fingerprint) return SASS_VFS_LOAD_FAILED;
+    SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), out, NULL);
+    if (status == SASS_HRX_OUT_OF_MEMORY) return SASS_VFS_OUT_OF_MEMORY;
+    return status == SASS_HRX_OK ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
+  } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+    catch (...) { return SASS_VFS_LOAD_FAILED; }
+}
+void ADDCALL destroy_fixture_archive(void* opaque) { delete static_cast<ArchiveProvider*>(opaque); }
 enum SassVfsStatus ADDCALL load_fixture(void* opaque, const char** bytes, size_t* length)
 {
   VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
   try {
-    if (fixture->archive) {
-      *bytes = sass_hrx_content(fixture->archive, fixture->index, length);
-      return *bytes ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
-    }
     std::string content;
     if (!read_file(fixture->disk_path, content)) return SASS_VFS_LOAD_FAILED;
     char* copy = static_cast<char*>(std::malloc(content.empty() ? 1 : content.size()));
@@ -314,22 +329,17 @@ enum SassVfsStatus ADDCALL load_fixture(void* opaque, const char** bytes, size_t
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
     catch (...) { return SASS_VFS_LOAD_FAILED; }
 }
-void ADDCALL release_fixture(void* opaque, const char* bytes, size_t)
+void ADDCALL release_fixture(void*, const char* bytes, size_t)
 {
-  VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
-  if (!fixture->archive) std::free(const_cast<char*>(bytes));
+  std::free(const_cast<char*>(bytes));
 }
 struct FixtureVfs {
   SassVfs* vfs;
   std::list<VfsFixture> fixtures;
-  std::vector<SassHrx*> archives;
   FixtureVfs() : vfs(sass_vfs_create(64u * 1024u * 1024u, 2048)) {}
-  ~FixtureVfs() {
-    sass_vfs_delete(vfs);
-    for (size_t i = 0; i < archives.size(); ++i) sass_hrx_delete(archives[i]);
-  }
-  bool add(const std::string& path, const std::string& disk, SassHrx* archive, size_t index, std::string& error) {
-    fixtures.push_back(VfsFixture{disk, archive, index});
+  ~FixtureVfs() { sass_vfs_delete(vfs); }
+  bool add(const std::string& path, const std::string& disk, std::string& error) {
+    fixtures.push_back(VfsFixture{disk});
     SassVfsStatus status = sass_vfs_register(vfs, path.c_str(), &fixtures.back(), load_fixture, release_fixture);
     if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
     return true;
@@ -339,7 +349,7 @@ struct FixtureVfs {
     std::vector<std::string> dirs, files, names;
     if (!inventory(root, "", dirs, files, names, error)) return false;
     for (size_t i = 0; i < files.size(); ++i)
-      if (!add(root + "/" + files[i], root + "/" + files[i], NULL, 0, error)) return false;
+      if (!add(root + "/" + files[i], root + "/" + files[i], error)) return false;
     for (size_t i = 0; i < names.size(); ++i) {
       std::string data;
       if (!read_file(root + "/" + names[i], data)) { error = "cannot read archive " + names[i]; return false; }
@@ -351,10 +361,12 @@ struct FixtureVfs {
       for (size_t j = 0; j < sass_hrx_warning_count(archive); ++j)
         std::cerr << names[i] << ": duplicate HRX path '" << sass_hrx_warning_path(archive, j)
                   << "' at byte " << sass_hrx_warning_offset(archive, j) << "; last entry wins\n";
-      try { archives.push_back(archive); } catch (...) { sass_hrx_delete(archive); throw; }
+      std::unique_ptr<SassHrx, void(*)(SassHrx*)> owned(archive, sass_hrx_delete);
+      std::unique_ptr<ArchiveProvider> provider(new ArchiveProvider{root + "/" + names[i], data.size(), fingerprint(data)});
       std::string base = root + "/" + names[i].substr(0, names[i].size() - 4);
-      for (size_t j = 0; j < sass_hrx_count(archive); ++j)
-        if (!sass_hrx_is_directory(archive, j) && !add(base + "/" + sass_hrx_path(archive, j), "", archive, j, error)) return false;
+      SassVfsStatus mounted = sass_vfs_mount_hrx(vfs, base.c_str(), archive, provider.get(), reload_fixture_archive, destroy_fixture_archive);
+      if (mounted != SASS_VFS_OK) { error = base + ": " + sass_vfs_status_message(mounted); return false; }
+      owned.release(); provider.release();
     }
     return true;
   }

@@ -107,11 +107,15 @@ non-authoritative backup, not removed. The unrelated `old-sass-spec` was untouch
 
 The work directory must not already exist and must be outside the spec root;
 its parent and the source spec checkout must not be writable by untrusted users.
-Each isolated worker registers physical files and HRX members with a VFS, preserving
-relative paths for imports and modules across archives without extracting files.
-Payloads are loaded on demand, with a 64 MiB/2048-file least-recently-used cache
-per worker. HRX parsing currently retains eagerly parsed archive contents outside
-that cache; compiler-owned source copies also do not count toward the cache limit.
+Each isolated worker registers physical files and mounts owned HRX archives in a
+VFS, preserving relative paths for imports and modules without extracting files.
+A 64 MiB/2048-backing least-recently-used cache counts each archive as one
+backing and counts all its member payload bytes once. Evicted archives reload
+from disk only if their byte length and 64-bit fingerprint match the initial
+read; the VFS additionally checks the full ordered path/type manifest. The
+fingerprint is not a cryptographic integrity guarantee. Compiler source copies,
+registration metadata and archive parsing buffers are outside these cache limits.
+Case discovery in the parent also retains its own expectations outside the cache.
 The inventory rejects colliding paths, symlinks, and reparse points; file and
 archive reads are limited to 64 MiB and the inventory to one million paths. Only
 worker control files created by the runner are removed. A crash or forced
