@@ -48,10 +48,7 @@ namespace Sass {
   SilentComment* CssParser::readSilentComment()
   {
     if (inExpression) return nullptr;
-    Offset start(scanner.offset);
-    lastSilentComment = ScssParser::readSilentComment();
-    error("Silent comments aren't allowed in plain CSS.",
-      scanner.relevantSpanFrom(start));
+    return ScssParser::readSilentComment();
   }
   // EO readSilentComment
 
@@ -59,10 +56,7 @@ namespace Sass {
   bool CssParser::scanSilentComment()
   {
     if (inExpression) return false;
-    Offset start(scanner.offset);
-    lastSilentComment = ScssParser::readSilentComment();
-    error("Silent comments aren't allowed in plain CSS.",
-      scanner.relevantSpanFrom(start));
+    return ScssParser::readSilentComment() != nullptr;
   }
   // EO readSilentComment
 

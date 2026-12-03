@@ -203,12 +203,6 @@ namespace Sass {
   Statement* SassParser::parseChild(Statement* (StylesheetParser::* child)())
   {
     switch (scanner.peekChar()) {
-      // Ignore empty lines.
-    case $cr:
-    case $lf:
-    case $ff:
-      return nullptr;
-
     case $dollar:
       return readVariableDeclarationWithoutNamespace("", scanner.offset);
       break;

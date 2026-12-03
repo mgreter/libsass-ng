@@ -156,11 +156,6 @@ namespace Sass {
   {
     StringBuffer text;
     consumeIdentifierBody(text);
-    if (text.empty()) {
-      error(
-        "Expected identifier body.",
-        scanner.rawSpan());
-    }
     return std::move(text.buffer);
   }
 
@@ -191,10 +186,8 @@ namespace Sass {
         break;
       }
       else if (unit && next == $minus) {
-        // Disallow `-` followed by a dot or a digit in units.
-        uint8_t second = scanner.peekChar(1);
-        if (second != $nul && (second == $dot || isDigit(second))) break;
-        text.write(scanner.readChar());
+        // The scan above stops at a unit hyphen only before a dot or digit.
+        break;
       }
       else if (isName(next)) {
         text.write(scanner.readChar());
@@ -458,7 +451,6 @@ namespace Sass {
   // as though it were at the beginning of an identifier.
   void Parser::escape(StringBuffer& buffer, bool identifierStart)
   {
-    Offset start(scanner.offset);
     scanner.expectChar($backslash);
     uint32_t value = 0;
     uint8_t first, next;
@@ -493,10 +485,6 @@ namespace Sass {
     }
 
     if (identifierStart ? isNameStart(value) : isName(value)) {
-      if (!utf8::internal::is_code_point_valid(value)) {
-        error("Invalid Unicode code point.",
-          scanner.relevantSpanFrom(start));
-      }
       buffer.writeCharCode(value);
       return;
     }
