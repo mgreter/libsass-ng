@@ -18,6 +18,20 @@ Generated dependency files rebuild objects when included headers change.
 A `.build-config` fingerprint rebuilds all objects when compilers, flags,
 linker flags, or `BUILD` change.
 
+On Windows, the default library build supports `cmd.exe` directly:
+
+```bat
+gmake -j24
+```
+
+This path requires GNU make 4.0 or newer (for verbatim configuration-file
+writing), GCC/binutils and the existing GNU file utilities such as `rm` on PATH.
+It does not require a POSIX shell. Windows defaults select `gcc` and `g++`
+instead of toolchain-specific built-in make compiler paths. Explicit `CC`, `CXX`
+and `SHELL` settings remain supported; a POSIX `SHELL` retains POSIX recipes.
+The native test runner still requires the POSIX environment documented in
+[the native test guide](docs/build-with-makefiles.md#run-native-cc-tests).
+
 ## Flags and profiles
 
 Prefer the extension variables:

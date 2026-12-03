@@ -1,3 +1,15 @@
+ifeq ($(OS),Windows_NT)
+ifeq ($(origin SHELL),default)
+SHELL := cmd.exe
+endif
+ifeq ($(origin CC),default)
+CC := gcc
+endif
+ifeq ($(origin CXX),default)
+CXX := g++
+endif
+endif
+
 OS       ?= $(shell uname -s)
 CC       ?= cc
 CXX      ?= c++
@@ -25,7 +37,8 @@ ifeq "$(LIBSASS_GPO)" "use"
   override CXXFLAGS += -fprofile-use
   override LDFLAGS  += -fprofile-use
 endif
-CAT ?= $(if $(filter $(OS),Windows_NT),type,cat)
+CMD_SHELL := $(filter cmd cmd.exe CMD.EXE,$(notdir $(subst \,/,$(SHELL))))
+CAT ?= $(if $(CMD_SHELL),type,cat)
 
 ifneq (,$(findstring /cygdrive/,$(PATH)))
 	UNAME := Cygwin
@@ -243,6 +256,7 @@ $(COBJECTS): %.o: %.c .build-config
 $(HEADOBJS): %.hpp.gch: %.hpp .build-config
 	$(CXX) $(CXXFLAGS) -x c++-header -c -o $@ $<
 
+ifeq ($(CMD_SHELL),)
 .build-config: FORCE
 	@printf '%s\n' \
 		'CC=$(CC)' 'CXX=$(CXX)' \
@@ -253,6 +267,20 @@ $(HEADOBJS): %.hpp.gch: %.hpp .build-config
 	else \
 		mv $@.tmp $@; \
 	fi
+else
+# GNU make writes flag values verbatim, without cmd metacharacter expansion.
+define BUILD_CONFIG
+CC=$(CC)
+CXX=$(CXX)
+CFLAGS=$(CFLAGS)
+CXXFLAGS=$(CXXFLAGS)
+LDFLAGS=$(LDFLAGS)
+BUILD=$(BUILD)
+endef
+.build-config: FORCE
+	$(file >$@.tmp,$(BUILD_CONFIG))
+	@if exist $@ (fc /b $@.tmp $@ >nul && del /q $@.tmp || move /y $@.tmp $@ >nul) else (move /y $@.tmp $@ >nul)
+endif
 
 FORCE:
 
