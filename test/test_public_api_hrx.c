@@ -77,12 +77,32 @@ static void invalid_archives(void)
   const char* invalid[] = {
     "prefix<=> x\na", "<=>", "<=> x", "<=>  \na", "<=> x\na\n<=>not-a-header\n",
     "<=> ../bad\na", "<=> /bad\na", "<=> a/../b\na", "<=> a\\b\na", "<=> c:bad\na",
-    "<=> a\nx\n<=> a\ny", "<=> a\nx\n<=> a/b\ny", "<=> a/b\nx\n<=> a\ny",
-    "<=> a/\nnot empty", "<=> a/\n<=> a\nx"
+    "<=> a\nx\n<=> a/b\ny", "<=> a/b\nx\n<=> a\ny",
+    "<=> a/\nnot empty", "<=> a/\n<=> a/b\nx\n<=> a\ny"
   };
   size_t i;
   for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i)
     reject(invalid[i], strlen(invalid[i]), SASS_HRX_INVALID_ARCHIVE);
+}
+
+static void duplicate_warnings(void)
+{
+  const char input[] = "<=> a\nx\n<=> a\ny\n<=> a/\n<=> b\nz\n<=> b\nq";
+  struct SassHrx* archive = parse(input, sizeof(input) - 1);
+  size_t length;
+  const char* value;
+  assert(sass_hrx_count(archive) == 2);
+  assert(sass_hrx_is_directory(archive, 0));
+  value = sass_hrx_content(archive, 1, &length);
+  assert(length == 1 && value[0] == 'q');
+  assert(sass_hrx_warning_count(archive) == 3);
+  assert(strcmp(sass_hrx_warning_path(archive, 0), "a") == 0);
+  assert(strcmp(sass_hrx_warning_path(archive, 1), "a") == 0);
+  assert(strcmp(sass_hrx_warning_path(archive, 2), "b") == 0);
+  assert(sass_hrx_warning_offset(archive, 0) == (size_t)(strstr(input + 5, "<=> a") + 4 - input));
+  assert(sass_hrx_warning_path(archive, 3) == NULL);
+  assert(sass_hrx_warning_offset(archive, 3) == 0);
+  sass_hrx_delete(archive);
 }
 
 static void serialization_roundtrip(void)
@@ -125,6 +145,7 @@ int main(void)
   TEST_RUN(entries_and_newlines());
   TEST_RUN(boundary_and_utf8());
   TEST_RUN(invalid_archives());
+  TEST_RUN(duplicate_warnings());
   TEST_RUN(serialization_roundtrip());
   return TEST_END();
 }

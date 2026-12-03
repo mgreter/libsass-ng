@@ -77,8 +77,9 @@ Note that the scripts in the `./script` folder are mainly intended for our CI ne
 file to standard output, and `hrx pack path source [path source ...]` writes
 an archive to standard output. Redirect output as needed. Pack accepts UTF-8
 text and does not infer directory entries; it rejects invalid or duplicate HRX
-paths. `hrx unpack archive.hrx new-directory` requires a destination that does
-not already exist, and never overwrites existing files. Use a parent directory
+paths. When reading archives, duplicate paths warn on stderr and the last entry
+wins; file/ancestor conflicts remain invalid. `hrx unpack archive.hrx new-directory`
+requires a destination that does not already exist, and never overwrites existing files. Use a parent directory
 that is not writable by untrusted users: extraction does not defend against an
 attacker concurrently replacing its directories. Failures can leave a partial
 new directory for inspection.

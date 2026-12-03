@@ -29,9 +29,14 @@ from a byte buffer without touching the filesystem. Check its status and byte
 error offset before accessing the returned handle. The archive owns the paths
 and contents returned by the indexed accessors; content lengths are explicit
 and may include NUL bytes. Directories are separate entries, and comments are
-not returned. Release the handle with `sass_hrx_delete`. Create an empty handle
-by parsing an empty input, add validated entries with `sass_hrx_add`, and write
-an archive with `sass_hrx_serialize`. Serialization chooses a collision-free
+not returned. Duplicate paths in parsed archives produce one warning per repeat;
+the last entry wins. Query `sass_hrx_warning_count`, `sass_hrx_warning_path`,
+and `sass_hrx_warning_offset` and report these warnings to users. File/ancestor
+conflicts remain errors. The warning path is borrowed until archive deletion.
+`sass_hrx_add` still rejects duplicate paths. Release the handle with
+`sass_hrx_delete`. Create an empty handle by parsing an empty input, add validated
+entries with `sass_hrx_add`, and write an archive with `sass_hrx_serialize`.
+Serialization chooses a collision-free
 boundary and preserves file bytes, but does not preserve comments. Release the
 serialized buffer with `sass_free_memory`.
 

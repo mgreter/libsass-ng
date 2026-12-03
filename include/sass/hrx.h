@@ -28,11 +28,21 @@ enum SassHrxStatus {
  * sass_hrx_delete. On failure it is NULL; *error_offset, if supplied, is the
  * byte offset associated with the error (or zero for non-syntax errors).
  * data may be NULL only if length is zero. Empty archives are valid.
+ * Duplicate paths are recorded as warnings and the last entry wins. File
+ * ancestor conflicts remain errors. Callers should report the warnings.
  */
 ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset);
 ADDAPI void ADDCALL sass_hrx_delete(struct SassHrx* archive);
 ADDAPI const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status);
+
+/* Parse warnings, one per duplicate occurrence. Paths are borrowed until the
+ * archive is deleted; offsets point to the duplicate path in the input.
+ * Invalid indexes return NULL for path and zero for offset.
+ */
+ADDAPI size_t ADDCALL sass_hrx_warning_count(const struct SassHrx* archive);
+ADDAPI const char* ADDCALL sass_hrx_warning_path(const struct SassHrx* archive, size_t index);
+ADDAPI size_t ADDCALL sass_hrx_warning_offset(const struct SassHrx* archive, size_t index);
 
 /* Append an entry to an archive created by parse. Directory paths have no
  * trailing slash and content must be NULL with length zero. File data may be

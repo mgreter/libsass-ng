@@ -348,6 +348,9 @@ struct FixtureVfs {
       if (status != SASS_HRX_OK) {
         std::ostringstream msg; msg << names[i] << ": " << sass_hrx_status_message(status) << " at " << offset; error = msg.str(); return false;
       }
+      for (size_t j = 0; j < sass_hrx_warning_count(archive); ++j)
+        std::cerr << names[i] << ": duplicate HRX path '" << sass_hrx_warning_path(archive, j)
+                  << "' at byte " << sass_hrx_warning_offset(archive, j) << "; last entry wins\n";
       try { archives.push_back(archive); } catch (...) { sass_hrx_delete(archive); throw; }
       std::string base = root + "/" + names[i].substr(0, names[i].size() - 4);
       for (size_t j = 0; j < sass_hrx_count(archive); ++j)
@@ -617,6 +620,9 @@ int main(int argc, char** argv)
       size_t offset = 0;
       SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive->hrx, &offset);
       if (status != SASS_HRX_OK) { std::cerr << relative << ": " << sass_hrx_status_message(status) << " at " << offset << "\n"; return 2; }
+      for (size_t i = 0; i < sass_hrx_warning_count(archive->hrx); ++i)
+        std::cerr << relative << ": duplicate HRX path '" << sass_hrx_warning_path(archive->hrx, i)
+                  << "' at byte " << sass_hrx_warning_offset(archive->hrx, i) << "; last entry wins\n";
       for (size_t i = 0; i < sass_hrx_count(archive->hrx); ++i) {
         size_t n = 0; const char* bytes = sass_hrx_content(archive->hrx, i, &n);
         if (bytes) archive->files[sass_hrx_path(archive->hrx, i)] = std::string(bytes, n);

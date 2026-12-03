@@ -82,6 +82,9 @@ int main(int argc, char** argv)
   if (!read_file(argv[2], bytes)) return 1;
   status = sass_hrx_parse(bytes.data(), bytes.size(), &archive, &offset);
   if (status != SASS_HRX_OK) return error(status, offset);
+  for (size_t i = 0; i < sass_hrx_warning_count(archive); ++i)
+    std::cerr << argv[2] << ": duplicate HRX path '" << sass_hrx_warning_path(archive, i)
+              << "' at byte " << sass_hrx_warning_offset(archive, i) << "; last entry wins\n";
   if (unpack) {
     std::string message;
     bool ok = hrx_fs::unpack(archive, argv[3], message);

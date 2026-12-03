@@ -60,7 +60,8 @@ bool descendant(const std::string& child, const std::string& parent)
 }
 }
 
-struct SassHrx { std::vector<Entry> entries; };
+struct HrxWarning { std::string path; size_t offset; };
+struct SassHrx { std::vector<Entry> entries; std::vector<HrxWarning> warnings; };
 
 extern "C" {
 enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive, const char* path,
@@ -181,6 +182,7 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
       }
       Entry entry;
       entry.directory = false;
+      size_t duplicate = result->entries.size();
       if (!comment) {
         entry.path = text.substr(header, line_end - header);
         if (!entry.path.empty() && entry.path[entry.path.size() - 1] == '/') {
@@ -193,8 +195,9 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
         }
         for (size_t j = 0; j < result->entries.size(); ++j) {
           const Entry& other = result->entries[j];
-          if (entry.path == other.path || (!other.directory && descendant(entry.path, other.path)) ||
-              (!entry.directory && descendant(other.path, entry.path))) {
+          if (entry.path == other.path) duplicate = j;
+          else if ((!other.directory && descendant(entry.path, other.path)) ||
+                   (!entry.directory && descendant(other.path, entry.path))) {
             if (error_offset) *error_offset = header;
             return SASS_HRX_INVALID_ARCHIVE;
           }
@@ -218,7 +221,11 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
             return SASS_HRX_INVALID_ARCHIVE;
           }
         } else entry.content.assign(text, body, end - body);
-        result->entries.push_back(entry);
+        if (duplicate != result->entries.size()) {
+          HrxWarning warning = { entry.path, header };
+          result->warnings.push_back(warning);
+          result->entries[duplicate] = entry;
+        } else result->entries.push_back(entry);
       }
       pos = next;
     }
@@ -234,6 +241,12 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
 }
 
 void ADDCALL sass_hrx_delete(struct SassHrx* archive) { delete archive; }
+size_t ADDCALL sass_hrx_warning_count(const struct SassHrx* archive)
+{ return archive ? archive->warnings.size() : 0; }
+const char* ADDCALL sass_hrx_warning_path(const struct SassHrx* archive, size_t index)
+{ return archive && index < archive->warnings.size() ? archive->warnings[index].path.c_str() : NULL; }
+size_t ADDCALL sass_hrx_warning_offset(const struct SassHrx* archive, size_t index)
+{ return archive && index < archive->warnings.size() ? archive->warnings[index].offset : 0; }
 const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status)
 {
   switch (status) {
