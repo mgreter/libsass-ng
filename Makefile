@@ -325,7 +325,11 @@ sassc: $(SASSC_BIN)
 version: $(SASSC_BIN)
 	$(SASSC_BIN) -v
 
-test: test_build
+# Native C/C++ tests only. Spec suites remain explicit opt-in targets below.
+test: test-native
+
+test-native: $(if $(LIBSASS_TEST_LIB),,$(if $(filter 1,$(DEBUG)),debug-static,static))
+	+$(MAKE) -C test test LIBSASS_TEST_READY=1
 
 $(SASS_SPEC_PATH):
 	git clone https://github.com/mgreter/sass-spec-ng --branch libsass-ng $(SASS_SPEC_PATH)
@@ -379,7 +383,7 @@ lib-opts-shared:
         install install-static install-shared \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
-        test test_build test_full test_probe
+        test test-native test_build test_full test_probe
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 

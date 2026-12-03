@@ -55,9 +55,19 @@ AM_TESTS_ENVIRONMENT = TEST_FLAGS='$(SASS_TEST_FLAGS)'
 
 SASS_TESTER = $(NPM) --prefix $(SASS_SPEC_PATH)
 
-test:
-	$(SASS_TESTER) ci
-	$(SASS_TESTER) run sass-spec -- $(SASS_TEST_FLAGS)
+test: test-native
+
+test-native:
+	+$(MAKE) -C src libsass.la
+	@test -f "$(abs_top_builddir)/src/.libs/libsass.a" || \
+	  { echo "Native tests require configure --enable-static"; exit 1; }
+	+$(MAKE) -C "$(abs_top_srcdir)/test" -f Makefile test \
+	  LIBSASS_TEST_LIB="$(abs_top_builddir)/src/.libs/libsass.a" \
+	  TEST_BUILD_DIR="$(abs_top_builddir)/test/native" \
+	  CC="$(CC)" CXX="$(CXX)" \
+	  CPPFLAGS='$(DEFS) $(CPPFLAGS) $(AM_CPPFLAGS) -I$(abs_top_builddir)/src' \
+	  CFLAGS='$(CFLAGS) $(AM_CFLAGS)' CXXFLAGS='$(CXXFLAGS) $(AM_CXXFLAGS)' \
+	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)'
 
 test_build:
 	$(SASS_TESTER) ci
@@ -75,8 +85,13 @@ test_interactive:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
-.PHONY: test test_build test_full test_probe
+.PHONY: test test-native test_build test_full test_probe
 
 endif
+
+EXTRA_DIST = test/Makefile test/test.h test/assert.hpp test/assertions/assert.h \
+  test/harness_selftest.c test/harness_selftest.cpp test/plugin_fixture.c \
+  $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/test_*.c $(srcdir)/test/test_*.cpp)) \
+  $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/module-comment-fixtures/*.scss))
 
 SUBDIRS = src

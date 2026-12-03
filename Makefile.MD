@@ -69,14 +69,20 @@ make -j16 SASS_SPEC_PATH=../t/sass-spec \
   SASS_SASSC_PATH=../plugins/sassc test_build
 ```
 
-Available spec targets:
+`make -j4 test` (also named `test-native`) runs only native C/C++ suites,
+including C99 public API tests, and builds the static library as needed. It does
+not require SassC, a Sass spec checkout, npm, or a framework download.
+`make -C test list` prints the discovered suite inventory. See
+[the native test guide](docs/build-with-makefiles.md#run-native-cc-tests) for
+parallel execution, release assertions, external archives, flags and skips.
 
-- `test` / `test_build`: active LibSass cases
+Available opt-in spec targets:
+
+- `test_build`: active LibSass cases
 - `test_full`: also run todos
 - `test_probe`: probe todo behavior
 
-The targets invoke SassC through the configured path and run the TypeScript
-Sass-spec runner.
+Only these spec targets invoke SassC and the TypeScript Sass-spec runner.
 
 ## Install and inspect
 
@@ -185,18 +191,19 @@ its zero environment seed is set; it verifies the documented default and reset.
 entropy provider and verifies nonzero fallback, cached reuse and explicit seed
 reset. Unsupported standard libraries/linkers explicitly skip that injection.
 `test_plugin_loading` builds C shared-library fixtures in
-`test/build/plugin-fixtures` and checks null/incompatible version rejection,
+`test/build/native/plugin-fixtures` and checks null/incompatible version rejection,
 initialization, missing version exports, missing libraries and invalid Windows
 UTF-8 paths without depending on installed plugins. Direct invocations take
 both the ordinary fixture and the `no-version` fixture paths.
 `test_release_queue` verifies allocation-failure fallback and destruction after
 thread-local queue teardown, in addition to allocation-free normal releases.
 
-Other individually named targets include `test_ordered_map`,
-`test_character`, `test_string_utils`, `test_source_data`, `test_lurlparser`,
-`test_offset`, `test_crc`, `test_utf8`, `test_robin`, `test_json`, `test_base64`, and
-`test_hash_mutation`. Hash-mutation testing links
-`../lib/libsass.a`, which the Makefile builds if necessary.
+The aggregate also discovers previously standalone suites such as
+`test_ordered_map`, `test_character`, `test_source_data`, `test_offset`,
+`test_crc`, `test_utf8`, `test_robin`, `test_json`, `test_base64`,
+`test_hash_seed`, and `test_hash_mutation`. `test_string_utils` remains an alias
+for `test_util_string`. All native `test_*.c` and `test_*.cpp` sources are included;
+`make -C test list` is the authoritative current inventory.
 
 ## Notes
 

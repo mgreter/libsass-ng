@@ -565,6 +565,37 @@ while preparing this handoff.
 
 ### Persistent validation gaps worth addressing
 
+**Native harness update (2026-12-03):** items 8 and the native-runner/Release
+portion of item 9 below are now addressed. The repository-authored MIT C harness
+registers 228 named cases in 14 C suites (1,877 assertions in the validated
+configuration). Native Makefile discovery includes every C/C++ test source,
+standalone and linked JSON variants, and harness controls. Both LibSass and SassC
+`make test` delegate exclusively to that aggregate and inherit the GNU make
+jobserver. Validated serial, four-job and optimized NDEBUG runs each complete
+84 suites: 83 pass and the disabled-custom-allocator suite explicitly skips.
+Parent rechecks observed maximum active suite counts of one and four for `-j1`
+and `-j4`. Assertions remain active without changing ABI-affecting NDEBUG;
+known external archive DEBUG/NDEBUG mismatches are rejected when metadata exists.
+See [native test documentation](build-with-makefiles.md#run-native-cc-tests).
+
+Full MSVC/ASAN orchestration and CI-platform coverage remain separate follow-ups.
+The C harness passed standalone MSVC Release controls, and the Visual Studio
+solution builds, but that is not a full MSVC native-suite run. Autotools delegation
+and distribution inputs were updated but not regenerated or executed because
+Autotools is unavailable in this environment. No Sass specs were run or modified
+for this native-only task.
+
+**Counter provenance incident:** during harness development, one diagnostic
+execution omitted GCOV_PREFIX and updated 87 original `.gcda` files under
+`D:\cv-followup-round2-20261203\clean\src`. That root's raw counters are no longer
+pristine; do not reuse them for a clean coverage measurement. Its library archive
+was unchanged. Subsequent instrumented runs, including parent verification, used
+owned redirected counters. No restoration or coverage percentage is claimed.
+Validation logs and the frozen implementation manifest are under
+`test\build\native-validation`; these generated artifacts are not repository inputs.
+
+The descriptions below retain the original inventory for provenance:
+
 8. **Standalone sources are not all in the native Makefile.** A current inventory
    finds 17 `test_*.cpp` sources whose names never appear in `test\Makefile`:
    `test_btree_iterator`, `test_color_hex`, `test_compact_layout_state`,

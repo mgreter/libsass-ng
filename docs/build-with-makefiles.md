@@ -61,17 +61,117 @@ export SASS_LIBSASS_PATH="`pwd`/libsass"
 make -C libsass -j5 sassc
 ```
 
-### Run the spec test-suite
+### Run native C/C++ tests
+
+GNU make 3.82 or newer, GCC or Clang with a compatible C++11 library, and a
+POSIX shell/coreutils are required. No test framework package is downloaded.
+From the LibSass repository root:
 
 ```bash
-# needs ruby available, plus
-# $ gem install hrx minitest
-make -C libsass -j5 test_build
+make -j1 test                       # build the static library and run native tests
+make -j4 test                       # same suites; at most four make jobs
+make -C test list                   # exact suite inventory, without executing tests
+make -C test -j4 test_hash_mutation test_public_api_values
+make -C test clean                  # remove only test/build/native by default
 ```
 
-### Run the native hash and ownership regression
+`make test` in SassC delegates to this same native aggregate. Neither command
+runs Sass specs, Python/Go tests, benchmarks, or package installers. The native
+aggregate discovers every `test/test_*.c` and `test/test_*.cpp`; `plugin_fixture.c`
+is a shared-library fixture, not a standalone suite. The C and C++ external
+callable tests have separate targets (`test_external_callable_c` and
+`test_external_callable`). Both standalone and library-linked JSON tests run;
+`test_json_release` retains its intentional release-only implementation checks.
+The legacy `test_string_utils` target aliases `test_util_string` without running
+it twice if both names are requested.
+
+Each suite is a phony make target, so a second invocation really executes the
+tests even when no recompilation is needed. GNU make's jobserver schedules both
+compilation and suite execution; there is no separate unbounded runner or nested
+`make -j`. Existing fixed-size thread/ownership tests retain their threads.
+Suites run in private working directories below `test/build/native/run`, with
+separate `output.log` files and copied read-only module fixtures. Plugin fixtures
+are built once and passed by absolute path. Output identifies every suite start,
+pass, failure, and explicitly unsupported test. Fully unsupported programs return
+77 and are reported as `SUITE SKIP`, not `SUITE PASS`; partial skips remain visible
+inside the suite output. `make -k test` can continue other
+suites after a failure; the overall exit status remains nonzero. Separate,
+independently launched make processes must use distinct `TEST_BUILD_DIR` values
+and must not concurrently rebuild the same library (use prebuilt archives).
+Do not run `clean` concurrently with tests in the same build directory.
+
+The repository-authored, MIT-licensed `test/test.h` provides named C cases,
+assertion counts, and file/line/expression failure diagnostics. Existing test
+functions and parameter tables are registered as cases rather than hidden behind
+one legacy-main wrapper. Assertions evaluate once and remain active with
+`NDEBUG`. A failed assertion terminates that suite immediately, including when
+called from a callback: it never jumps through C++ library frames. Empty suites
+and assertion-free cases fail. `test_harness` checks positive execution and
+expected failures, including C and C++ release-mode assertion controls.
+
+C++ tests retain their existing main functions and checks. A test-only GCC/Clang
+`assert.h` shim keeps their assertions active **without undefining `NDEBUG`**,
+which would change internal container layouts. The intentional JSON release
+implementation is excluded from that shim. `DEBUG=1` is propagated to both the
+library build and tests. Match all ABI-affecting flags, allocator settings,
+compiler, runtime and headers when supplying an external archive:
 
 ```bash
-make -C libsass static
-make -C libsass/test test_hash_mutation
+make -j4 test LIBSASS_TEST_LIB=/absolute/path/to/libsass.a \
+  CC=gcc CXX=g++ LDFLAGS='--coverage' TEST_BUILD_DIR=build/native-coverage
+```
+
+An external archive is never rebuilt or modified. `LDFLAGS` must provide its
+instrumentation/runtime dependencies (omit `--coverage` for an ordinary archive).
+For an instrumented archive, set `GCOV_PREFIX` to an owned absolute output
+directory and `GCOV_PREFIX_STRIP` appropriately (2 in this checkout) **before any
+executable run**, including diagnostic invocations, to avoid changing its original
+coverage counters. Counter placement is the caller's responsibility.
+Adjacent `.build-config` metadata, when present, is checked for known `DEBUG` and
+`NDEBUG` mismatches; `LIBSASS_TEST_CONFIG` may select another metadata file.
+Archives without metadata still require the caller to ensure ABI compatibility.
+`CC`, `CXX`, `CPPFLAGS`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS`, `EXTRA_CFLAGS`,
+`EXTRA_CXXFLAGS` and `EXTRA_LDFLAGS` are honored. Configuration changes invalidate
+test binaries, compiler dependency files track headers, and newer archives cause
+relinking. Use matching `EXTRA_CXXFLAGS` for library/test configuration macros;
+the root production makefile does not consume `CPPFLAGS`.
+
+GNU linker wrapping is detected automatically. `TEST_WRAP=no` explicitly disables
+fault-injection wrapping and reports unsupported paths as skips; `TEST_WRAP=yes`
+requires a compatible GNU linker. Entropy-provider injection additionally requires
+libstdc++. Windows import/write wrapping requires the GNU Windows toolchain.
+Static C++ runtimes are selected only for suites whose allocation/exception
+probes require them, including when optional wrapping is disabled. Tests requiring
+an enabled custom allocator explicitly skip when the platform/configuration
+disables it; skips are not evidence that the unsupported failure path was exercised.
+
+On Windows, use the GNU make shipped with your GCC toolchain (not an old UnxUtils
+make) and a Git/MSYS shell with `cygpath`, for example:
+
+```powershell
+$env:PATH = 'C:\Strawberry\c\bin;C:\Program Files\Git\usr\bin;' + $env:PATH
+& C:\Strawberry\c\bin\gmake.exe -j4 test 'SHELL=C:/Progra~1/Git/bin/sh.exe' CC=gcc CXX=g++
+```
+
+The native runner prepends the selected C++ compiler's directory to each Windows
+child's runtime search path. This avoids loading Git's incompatible runtime DLLs;
+`TEST_RUNTIME_PATH` overrides that directory for wrapper/custom toolchains.
+The deep late-thread teardown regression alone reserves a 64 MiB Windows stack
+for its intentional recursive destruction cascade.
+Do not force a global static C++ runtime for allocation-wrapping tests: exception
+runtime allocations can then be intercepted along with the intended library calls.
+
+With Autotools, configure with `--enable-tests --enable-static`; generated
+`make test` also delegates to the native harness, using that configured archive
+and a build-tree-specific test directory. `make check` retains its existing spec
+runner behavior. Native tests do not support cross-compiling without a runnable
+host target.
+
+### Run the separate spec test-suite
+
+The existing opt-in spec targets still require Node.js/npm and a Sass spec
+checkout. They are intentionally not prerequisites of `make test`:
+
+```bash
+make -C libsass -j5 test_build SASS_SPEC_PATH=/absolute/path/to/sass-spec
 ```
