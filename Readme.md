@@ -149,7 +149,10 @@ be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 The runner compares complete warnings and errors (including warnings
 before an error), normalizing line endings and trailing newlines; this is
 stricter than matching warning identifiers alone. It uses LibSass-specific
-expectations when present. Its deliberately limited metadata reader supports
+expectations when present. A canonical output/error pair or a LibSass-specific
+output/error pair is rejected as conflicting, even when probing a todo; a
+LibSass-specific expectation may override the opposite canonical kind.
+Its deliberately limited metadata reader supports
 `:precision`, `:output_style`, `:start_version`, `:todo`, `:ignore_for`, and
 `:warning_todo`, not arbitrary YAML or all Perl runner options. Sequence entries
 are matched case-sensitively as substrings, as in upstream Sass spec. Comments

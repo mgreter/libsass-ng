@@ -548,6 +548,11 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
         sass_delete_compiler(compiler); r.kind = Result::FAIL; r.detail = read_error; return r;
       }
     }
+    if ((present[0] && present[1]) || (present[2] && present[3])) {
+      r.kind = Result::FAIL;
+      r.detail = present[0] && present[1] ? "conflicting output-libsass.css and error-libsass" : "conflicting output.css and error";
+      sass_delete_compiler(compiler); return r;
+    }
     const std::string* output = present[0] ? &values[0] : NULL;
     const std::string* expected_error = !output && present[1] ? &values[1] : NULL;
     if (!output && !expected_error && present[2]) output = &values[2];

@@ -289,6 +289,38 @@ static void cli_todo_modes()
   assert(hrx_fs::cleanup(created));
 }
 
+static void cli_conflicting_expectations()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-conflicts-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* archive =
+    "<===> canonical/options.yml\n:todo: [libsass]\n"
+    "<===> canonical/input.scss\na {b: c}\n<===> canonical/output.css\na { b: c; }\n"
+    "<===> canonical/error\nerror\n<===> canonical/output-libsass.css\na {\n  b: c;\n}\n"
+    "<===> specific/options.yml\n:warning_todo: [libsass]\n"
+    "<===> specific/input.scss\na {b: c}\n<===> specific/output-libsass.css\na {\n  b: c;\n}\n"
+    "<===> specific/error-libsass\nerror\n<===> specific/output.css\na {\n  b: c;\n}\n"
+    "<===> cross/input.scss\na {b: c}\n<===> cross/error\nerror\n"
+    "<===> cross/output-libsass.css\na {\n  b: c;\n}\n";
+  cli_file(created, root + "/conflicts.hrx", archive);
+  std::string out;
+  const std::string common = "--root=runner-conflicts-fixture --verbose ";
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
+    assert(cli_run(common + j + "--probe-todo", out) != 0);
+    assert(out.find("FAIL conflicts.hrx:canonical: conflicting output.css and error") != std::string::npos);
+    assert(out.find("FAIL conflicts.hrx:specific: conflicting output-libsass.css and error-libsass") != std::string::npos);
+    assert(out.find("PASS conflicts.hrx:cross") != std::string::npos);
+    assert(cli_run(common + j + "--run-todo", out) != 0);
+    assert(out.find("cases=3 pass=1 fail=2") != std::string::npos);
+  }
+  assert(cli_run(common + "--filter=canonical", out) == 0);
+  assert(out.find("TODO conflicts.hrx:canonical") != std::string::npos);
+  assert(hrx_fs::cleanup(created));
+}
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
@@ -304,5 +336,6 @@ int main(int argc, char** argv)
   TEST_RUN(metadata_yaml_values());
   TEST_RUN(cli_subprocess_output());
   TEST_RUN(cli_todo_modes());
+  TEST_RUN(cli_conflicting_expectations());
   return TEST_END();
 }
