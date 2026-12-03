@@ -72,6 +72,18 @@ static void check_unicode_and_escaping()
 
   JsonNodeOwner controls(json_mkstring("\x01\x1F"));
   check_encoded(controls.get(), "\"\\u0001\\u001F\"");
+  for (unsigned int code = 1; code < 32; ++code) {
+    const char control[] = { static_cast<char>(code), '\0' };
+    JsonNodeOwner original(json_mkstring(control));
+    char* escaped = json_encode(original.get());
+    assert(escaped && json_validate(escaped));
+    JsonNodeOwner roundtrip(json_decode(escaped));
+    assert(roundtrip && roundtrip->tag == JSON_STRING);
+    assert(std::strcmp(roundtrip->string_, control) == 0);
+    std::free(escaped);
+  }
+  JsonNodeOwner unicode(json_mkstring("\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"));
+  check_encoded(unicode.get(), "\"\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80\"");
 
   const char* invalid_utf8[] = {
     "\"\x80\"", "\"\xC0\xAF\"", "\"\xC2\"", "\"\xC2 \"",

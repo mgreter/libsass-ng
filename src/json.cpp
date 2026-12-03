@@ -239,44 +239,6 @@ static bool utf8_validate(const char *s)
 }
 
 /*
- * Read a single UTF-8 character starting at @s,
- * returning the length, in bytes, of the character read.
- *
- * This function assumes input is valid UTF-8,
- * and that there are enough characters in front of @s.
- */
-static int utf8_read_char(const char *s, uint32_t *out)
-{
-  const unsigned char *c = (const unsigned char*) s;
-
-  assert(utf8_validate_cz(s));
-
-  if (c[0] <= 0x7F) {
-    /* 00..7F */
-    *out = c[0];
-    return 1;
-  } else if (c[0] <= 0xDF) {
-    /* C2..DF (unless input is invalid) */
-    *out = ((uint32_t)c[0] & 0x1F) << 6 |
-           ((uint32_t)c[1] & 0x3F);
-    return 2;
-  } else if (c[0] <= 0xEF) {
-    /* E0..EF */
-    *out = ((uint32_t)c[0] &  0xF) << 12 |
-           ((uint32_t)c[1] & 0x3F) << 6  |
-           ((uint32_t)c[2] & 0x3F);
-    return 3;
-  } else {
-    /* F0..F4 (unless input is invalid) */
-    *out = ((uint32_t)c[0] &  0x7) << 18 |
-           ((uint32_t)c[1] & 0x3F) << 12 |
-           ((uint32_t)c[2] & 0x3F) << 6  |
-           ((uint32_t)c[3] & 0x3F);
-    return 4;
-  }
-}
-
-/*
  * Write a single UTF-8 character to @s,
  * returning the length, in bytes, of the character written.
  *
@@ -329,22 +291,6 @@ static bool from_surrogate_pair(uint16_t uc, uint16_t lc, uint32_t *unicode)
   } else {
     return false;
   }
-}
-
-/*
- * Construct a UTF-16 surrogate pair given a Unicode codepoint.
- *
- * @unicode must be U+10000..U+10FFFF.
- */
-static void to_surrogate_pair(uint32_t unicode, uint16_t *uc, uint16_t *lc)
-{
-  uint32_t n;
-
-  assert(unicode >= 0x10000 && unicode <= 0x10FFFF);
-
-  n = unicode - 0x10000;
-  *uc = ((n >> 10) & 0x3FF) | 0xD800;
-  *lc = (n & 0x3FF) | 0xDC00;
 }
 
 static bool is_space        (const char *c);
@@ -1167,7 +1113,6 @@ static void emit_object_indented(SB *out, const JsonNode *object, const char *sp
 
 void emit_string(SB *out, const char *str)
 {
-  bool escape_unicode = false;
   const char *s = str;
   char *b;
 
@@ -1237,38 +1182,16 @@ void emit_string(SB *out, const char *str)
            * due to the assertion at the beginning of this function.
            */
           assert(false);
-          if (escape_unicode) {
-            strcpy(b, "\\uFFFD");
-            b += 6;
-          } else {
-            *b++ = static_cast<char>(0xEFu);
-            *b++ = static_cast<char>(0xBFu);
-            *b++ = static_cast<char>(0xBDu);
-          }
+          *b++ = static_cast<char>(0xEFu);
+          *b++ = static_cast<char>(0xBFu);
+          *b++ = static_cast<char>(0xBDu);
           s++;
-        } else if (c <= 0x1F || (c >= 0x80 && escape_unicode)) {
-          /* JSON requires escaping all control characters U+0000-U+001F */
-          /* Encode using \u.... */
-          uint32_t unicode;
-
-          s += utf8_read_char(s, &unicode);
-
-          if (unicode <= 0xFFFF) {
-            *b++ = '\\';
-            *b++ = 'u';
-            b += write_hex16(b, static_cast<uint16_t>(unicode));
-          } else {
-            /* Produce a surrogate pair. */
-            uint16_t uc, lc;
-            assert(unicode <= 0x10FFFF);
-            to_surrogate_pair(unicode, &uc, &lc);
-            *b++ = '\\';
-            *b++ = 'u';
-            b += write_hex16(b, uc);
-            *b++ = '\\';
-            *b++ = 'u';
-            b += write_hex16(b, lc);
-          }
+        } else if (c <= 0x1F) {
+          /* Only ASCII controls are escaped; other Unicode stays UTF-8. */
+          ++s;
+          *b++ = '\\';
+          *b++ = 'u';
+          b += write_hex16(b, static_cast<uint16_t>(c));
         } else {
           /* Write the character directly. */
           while (len--)
