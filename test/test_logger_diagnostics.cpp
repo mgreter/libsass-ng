@@ -27,5 +27,39 @@ int main()
     assert(std::strstr(text, "root stylesheet"));
     sass_delete_compiler(compiler);
   });
+  TEST_CASE("global builtin warnings follow argument binding", [] {
+    struct Case { const char* input; const char* error; bool warning; };
+    const Case cases[] = {
+      {"a { b: darken(red); }", "Missing argument $amount.", false},
+      {"a { b: darken(red, 1%, 2%); }", "Only 2 arguments allowed", false},
+      {"a { b: darken(1, 2%); }", "$color: 1 is not a color.", true},
+      {"a { b: get-function(); }", "Missing argument $name.", false},
+      {"a { b: round(0, \"0\"); }", "Only 1 argument allowed", false},
+      {"a { b: darken(red, 1%); }", NULL, true},
+      {"@use 'sass:color'; a { b: color.adjust(1, $lightness: 2%); }", "$color: 1 is not a color.", false}
+    };
+    for (const Case& test : cases) {
+      SassCompiler* compiler = sass_make_compiler();
+      SassImport* input = test_content_import(test.input, "test.scss");
+      TEST_REQUIRE(compiler != NULL && input != NULL, "compiler and input allocated");
+      sass_compiler_set_suppress_stderr(compiler, true);
+      sass_compiler_set_logger_colors(compiler, false);
+      sass_compiler_set_logger_unicode(compiler, false);
+      sass_compiler_set_entry_point(compiler, input);
+      sass_delete_import(input);
+      sass_compiler_parse(compiler);
+      if (!sass_compiler_get_status(compiler)) sass_compiler_compile(compiler);
+      if (test.error) {
+        TEST_REQUIRE(sass_compiler_get_status(compiler) != 0, "expected error");
+        TEST_REQUIRE(std::strstr(sass_error_get_string(sass_compiler_get_error(compiler)), test.error), test.error);
+      } else {
+        TEST_REQUIRE(sass_compiler_get_status(compiler) == 0, "expected success");
+      }
+      const char* warnings = sass_compiler_get_warn_string(compiler);
+      bool has_global = warnings && std::strstr(warnings, "[global-builtin]");
+      TEST_REQUIRE(has_global == test.warning, "global warning timing");
+      sass_delete_compiler(compiler);
+    }
+  });
   return TEST_END();
 }

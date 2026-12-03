@@ -359,7 +359,8 @@ namespace Sass {
       ArgumentResults& evaluated,
       const SassFnPair& function,
       const SourceSpan& pstate,
-      bool global = false);
+      bool global,
+      const sass::string& globalReplacement);
     public:
     // Used for user functions and also by
     // mixin includes and content includes.

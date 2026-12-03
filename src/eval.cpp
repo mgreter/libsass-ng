@@ -230,10 +230,8 @@ namespace Sass {
   {
     ArgumentResults results(_evaluateArguments(arguments));
     const SassFnPair& tuple(callable->callbackFor(results));
-    if (global && !callable->globalReplacement().empty()) {
-      logger.warnForGlobalBuiltIn(pstate, callable->globalReplacement());
-    }
-    ValueObj rv = _callBuiltInCallable(results, tuple, pstate, global);
+    ValueObj rv = _callBuiltInCallable(results, tuple, pstate, global,
+      callable->globalReplacement());
     rv = withoutSlash3(rv);
     return rv.detach();
   }
@@ -250,10 +248,8 @@ namespace Sass {
   {
     ArgumentResults results(_evaluateArguments(arguments));
     const SassFnPair& tuple(callable->callbackFor(results));
-    if (global && !callable->globalReplacement().empty()) {
-      logger.warnForGlobalBuiltIn(pstate, callable->globalReplacement());
-    }
-    return _callBuiltInCallable(results, tuple, pstate, global);
+    return _callBuiltInCallable(results, tuple, pstate, global,
+      callable->globalReplacement());
   }
   // EO _runBuiltInCallables
 
@@ -264,7 +260,8 @@ namespace Sass {
     ArgumentResults& results,
     const SassFnPair& function,
     const SourceSpan& pstate,
-    bool global)
+    bool global,
+    const sass::string& globalReplacement)
   {
 
     // Here the strategy is to re-use the positional arguments if possible
@@ -356,6 +353,9 @@ namespace Sass {
 
     }
 
+    if (global && !globalReplacement.empty()) {
+      logger.warnForGlobalBuiltIn(pstate, globalReplacement);
+    }
     for (ValueObj& arg : positional) {
       arg = withoutSlash3(arg);
     }
