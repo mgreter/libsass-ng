@@ -53,6 +53,14 @@ static void end_version_is_unsupported()
 
 static std::string test_executable;
 
+FILE* open_binary(const std::string& path, bool write) {
+#ifdef _WIN32
+  std::wstring name = hrx_fs::wide(path);
+  return name.empty() ? NULL : _wfopen(name.c_str(), write ? L"wb" : L"rb");
+#else
+  return std::fopen(path.c_str(), write ? "wb" : "rb");
+#endif
+}
 static void cli_file(std::vector<hrx_fs::CreatedPath>& created, const std::string& path, const char* text)
 {
   int fd = hrx_fs::create_file(path);
@@ -79,6 +87,43 @@ static int cli_run(const std::string& args, std::string& output)
   return status;
 }
 
+static void test_worker_mode(const char* mode)
+{
+#ifdef _WIN32
+  _putenv_s("SASS_SPEC_TEST_WORKER", mode);
+#else
+  if (*mode) setenv("SASS_SPEC_TEST_WORKER", mode, 1);
+  else unsetenv("SASS_SPEC_TEST_WORKER");
+#endif
+}
+
+static int fake_worker(const std::string& mode)
+{
+#ifdef _WIN32
+  _setmode(_fileno(stdout), _O_BINARY);
+#endif
+  if (mode == "large") {
+    std::string detail(1024 * 1024, 'x');
+    return write_number(stdout, 0) && write_number(stdout, Result::FAIL) &&
+      write_string(stdout, detail) && std::fflush(stdout) == 0 ? 0 : 1;
+  }
+  if (!write_number(stdout, 0) || !write_number(stdout, Result::PASS) ||
+      !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
+  if (mode == "crash") return 3;
+  if (mode == "truncated") { write_number(stdout, 1); std::fflush(stdout); return 0; }
+  if (mode == "oversized") {
+    write_number(stdout, 1); write_number(stdout, Result::FAIL);
+    write_number(stdout, 64u * 1024u * 1024u + 1); std::fflush(stdout); return 0;
+  }
+  if (mode == "invalid-index") {
+    write_number(stdout, 999999); write_number(stdout, Result::PASS); write_string(stdout, ""); std::fflush(stdout); return 0;
+  }
+  if (mode == "duplicate") {
+    write_number(stdout, 0); write_number(stdout, Result::PASS); write_string(stdout, ""); std::fflush(stdout); return 0;
+  }
+  return 1;
+}
+
 static void cli_subprocess_output()
 {
   std::vector<hrx_fs::CreatedPath> created;
@@ -95,23 +140,27 @@ static void cli_subprocess_output()
   }
   std::string out;
   assert(cli_run("--help", out) == 0 && out.find("usage: sass-spec ") != std::string::npos);
+  assert(out.find("--work-dir") == std::string::npos);
   assert(cli_run("--unknown", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  assert(cli_run("--work-dir=runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  assert(cli_run("-w runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  assert(file_exists("runner-cli-work") == 0);
   assert(cli_run("--jobs", out) != 0 && out.find("requires an argument") != std::string::npos);
   assert(cli_run("--jobs=0", out) != 0 && out.find("1 to 256") != std::string::npos);
-  const std::string common = "--root=runner-cli-fixture --work-dir=runner-cli-work ";
+  const std::string common = "--root=runner-cli-fixture ";
   assert(cli_run(common + "--jobs=2", out) != 0);
   assert(out.find("FAIL bad: CSS mismatch") != std::string::npos);
   assert(out.find("PASS ") == std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(out.find("cases=3 pass=2 fail=1") != std::string::npos);
-  assert(cli_run("-r runner-cli-fixture -w runner-cli-work -j 1 -v -- -dash", out) == 0);
+  assert(cli_run("-r runner-cli-fixture -j 1 -v -- -dash", out) == 0);
   assert(out.find("PASS -dash") != std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "-f good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run("-rrunner-cli-fixture -wrunner-cli-work -j24 -fgood", out) == 0);
+  assert(cli_run("-rrunner-cli-fixture -j24 -fgood", out) == 0);
   assert(out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run("-rrunner-cli-fixture -wrunner-cli-work -vj2 -fgood", out) == 0);
+  assert(cli_run("-rrunner-cli-fixture -vj2 -fgood", out) == 0);
   assert(out.find("PASS good") != std::string::npos);
   assert(cli_run(common + "-vj 2 -fgood", out) == 0 && out.find("PASS good") != std::string::npos);
   assert(cli_run(common + "-j=2 -fgood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
@@ -122,12 +171,28 @@ static void cli_subprocess_output()
   assert(cli_run(common + "-j --", out) != 0 && out.find("requires an argument") != std::string::npos);
   assert(cli_run(common + "-v -- -dash", out) == 0 && out.find("PASS -dash") != std::string::npos);
   assert(cli_run(common + "--unpack-once", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  const char* broken[] = { "crash", "truncated", "oversized", "duplicate", "invalid-index" };
+  for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); ++i) {
+    test_worker_mode(broken[i]);
+    assert(cli_run(common + "--jobs=1 --verbose", out) != 0);
+    assert(out.find("PASS -dash") != std::string::npos);
+    assert(out.find("worker did not return a result") != std::string::npos);
+    assert(out.find("worker 0 failed") != std::string::npos);
+  }
+  test_worker_mode("large");
+  assert(cli_run(common + "--jobs=1", out) != 0);
+  assert(out.find(std::string(1024 * 1024, 'x')) != std::string::npos);
+  test_worker_mode("");
+
   assert(hrx_fs::cleanup(created));
 }
 
 int main(int argc, char** argv)
 {
-  if (argc > 1 && std::string(argv[1]) == "--internal-worker") return sass_spec_runner_entry(argc, argv);
+  if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
+    const char* mode = std::getenv("SASS_SPEC_TEST_WORKER");
+    return mode && *mode ? fake_worker(mode) : sass_spec_runner_entry(argc, argv);
+  }
   if (argc > 1 && std::string(argv[1]) == "--cli-test") { argv[1] = argv[0]; return sass_spec_runner_entry(argc - 1, argv + 1); }
   test_executable = absolute_path(argv[0]);
   TEST_BEGIN();

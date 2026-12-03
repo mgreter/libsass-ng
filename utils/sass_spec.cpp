@@ -1,4 +1,9 @@
 /* SPDX-License-Identifier: MIT */
+#ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#endif
 #include <sass.h>
 #include "hrx_filesystem.hpp"
 #include <algorithm>
@@ -25,6 +30,7 @@
 #else
 #include <dirent.h>
 #include <sys/wait.h>
+#include <signal.h>
 #endif
 
 namespace {
@@ -461,14 +467,6 @@ bool read_string(FILE* f, std::string& s) {
   s.resize(n);
   return !n || std::fread(&s[0], 1, n, f) == n;
 }
-FILE* open_binary(const std::string& path, bool write) {
-#ifdef _WIN32
-  std::wstring name = hrx_fs::wide(path);
-  return name.empty() ? NULL : _wfopen(name.c_str(), write ? L"wb" : L"rb");
-#else
-  return std::fopen(path.c_str(), write ? "wb" : "rb");
-#endif
-}
 bool write_case(FILE* f, const Case& c) {
   return write_string(f, c.archive->path) && write_number(f, c.archive->physical_dir.empty() ? 0u : 1u) &&
       write_string(f, c.dir) && write_string(f, c.input) && write_string(f, c.unsupported) &&
@@ -480,17 +478,19 @@ bool read_case(FILE* f, Case& c, Archive& archive) {
   archive.hrx = NULL; c.archive = &archive;
   if (!read_string(f, archive.path) || !read_number(f, physical) || !read_string(f, c.dir) || !read_string(f, c.input) ||
       !read_string(f, c.unsupported) || std::fread(&c.options.precision, sizeof(c.options.precision), 1, f) != 1 || !read_number(f, style) || !read_number(f, skip) || !read_number(f, warning)) return false;
+  if (physical > 1 || skip > 1 || warning > 1 || style > SASS_STYLE_COMPRESSED) return false;
   if (physical) archive.physical_dir = ".";
   c.options.style = static_cast<SassOutputStyle>(style);
   c.options.skip = skip != 0; c.options.warning_todo = warning != 0;
   return true;
 }
-int worker_main(const std::string& work, unsigned int index, unsigned int count) {
-  FILE* in = open_binary(work + "/manifest", false);
-  std::ostringstream result_name; result_name << work << "/result-" << index;
-  FILE* out = open_binary(result_name.str(), true);
+int worker_main(unsigned int index, unsigned int count) {
+#ifdef _WIN32
+  if (_setmode(_fileno(stdin), _O_BINARY) == -1 || _setmode(_fileno(stdout), _O_BINARY) == -1) return 1;
+#endif
+  FILE* in = stdin; FILE* out = stdout;
   unsigned int total = 0; std::string root, error;
-  bool ok = in && out && read_string(in, root) && read_number(in, total);
+  bool ok = read_string(in, root) && read_number(in, total) && total <= 1000000u;
   FixtureVfs fixtures;
   if (ok && !fixtures.initialize(root, error)) { std::cerr << error << "\n"; ok = false; }
   for (unsigned int i = 0; ok && i < total; ++i) {
@@ -503,62 +503,136 @@ int worker_main(const std::string& work, unsigned int index, unsigned int count)
     catch (...) { r.kind = Result::FAIL; r.detail = "unknown runner exception"; }
     ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail) && std::fflush(out) == 0;
   }
-  if (in && std::fclose(in) != 0) ok = false;
-  if (out && std::fclose(out) != 0) ok = false;
   return ok ? 0 : 1;
 }
 struct CommandLine {
-  std::string root, work, filter, jobs_text;
+  std::string root, filter, jobs_text;
   std::vector<std::string> paths;
   bool help, verbose;
   CommandLine() : jobs_text("1"), help(false), verbose(false) {}
 };
 CommandLine* command_line = NULL;
 void cli_root(SassGetOpt*, SassOptionValue v) { command_line->root = v.string ? v.string : ""; }
-void cli_work(SassGetOpt*, SassOptionValue v) { command_line->work = v.string ? v.string : ""; }
 void cli_filter(SassGetOpt*, SassOptionValue v) { command_line->filter = v.string ? v.string : ""; }
 void cli_jobs(SassGetOpt*, SassOptionValue v) { command_line->jobs_text = v.string ? v.string : ""; }
 void cli_help(SassGetOpt*, SassOptionValue v) { command_line->help = v.boolean; }
 void cli_verbose(SassGetOpt*, SassOptionValue v) { command_line->verbose = v.boolean; }
 void cli_path(SassGetOpt*, const char* value) { command_line->paths.push_back(value); }
 
-int spawn_worker(const std::string& executable, const std::string& work, unsigned int index, unsigned int count) {
-  std::ostringstream i, n; i << index; n << count;
+struct Child {
+  FILE* input;
+  FILE* output;
 #ifdef _WIN32
+  HANDLE process;
+  Child() : input(NULL), output(NULL), process(NULL) {}
+#else
+  pid_t process;
+  Child() : input(NULL), output(NULL), process(-1) {}
+#endif
+};
+
+// Serialize pipe creation and process creation so another child cannot inherit
+// an endpoint before its close-on-exec flag has been installed.
+std::mutex spawn_mutex;
+
+#ifndef _WIN32
+bool pipe_endpoint(int& fd) {
+  if (fd < 3) {
+    int replacement = fcntl(fd, F_DUPFD, 3);
+    if (replacement < 0) return false;
+    close(fd); fd = replacement;
+  }
+  return fcntl(fd, F_SETFD, FD_CLOEXEC) == 0;
+}
+#endif
+
+bool spawn_worker(const std::string& executable, unsigned int index, unsigned int count, Child& child) {
+  std::ostringstream args; args << " --internal-worker " << index << " " << count;
+  std::lock_guard<std::mutex> lock(spawn_mutex);
+#ifdef _WIN32
+  HANDLE in_read = NULL, in_write = NULL, out_read = NULL, out_write = NULL, err = NULL;
+  SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+  PROCESS_INFORMATION pi = {};
+  STARTUPINFOEXW si = {};
+  si.StartupInfo.cb = sizeof(si); si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  SIZE_T bytes = 0;
+  InitializeProcThreadAttributeList(NULL, 1, 0, &bytes);
+  std::vector<unsigned char> storage(bytes);
+  bool initialized = false, started = false;
   std::vector<wchar_t> path(32768);
   DWORD len = GetModuleFileNameW(NULL, &path[0], static_cast<DWORD>(path.size()));
-  if (!len || len >= path.size()) return -1;
-  std::wstring exe(&path[0]);
-  std::wstring quoted_exe = L"\"" + exe + L"\"";
-  std::wstring work_wide = hrx_fs::wide(work);
-  if (work_wide.compare(0, 8, L"\\\\?\\UNC\\") == 0) work_wide = L"\\\\" + work_wide.substr(8);
-  else if (work_wide.compare(0, 4, L"\\\\?\\") == 0) work_wide.erase(0, 4);
-  std::wstring quoted_work = L"\"" + work_wide + L"\"";
-  const std::string index_text = i.str(), count_text = n.str();
-  std::wstring wi(index_text.begin(), index_text.end());
-  std::wstring wn(count_text.begin(), count_text.end());
-  const wchar_t* args[] = { quoted_exe.c_str(), L"--internal-worker", quoted_work.c_str(), wi.c_str(), wn.c_str(), NULL };
+  HANDLE parent_err = GetStdHandle(STD_ERROR_HANDLE);
+  if (len && len < path.size() && CreatePipe(&in_read, &in_write, &sa, 0) &&
+      CreatePipe(&out_read, &out_write, &sa, 0) &&
+      SetHandleInformation(in_write, HANDLE_FLAG_INHERIT, 0) &&
+      SetHandleInformation(out_read, HANDLE_FLAG_INHERIT, 0) &&
+      DuplicateHandle(GetCurrentProcess(), parent_err, GetCurrentProcess(), &err, 0, TRUE, DUPLICATE_SAME_ACCESS) && bytes) {
+    si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(&storage[0]);
+    initialized = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &bytes) != FALSE;
+    HANDLE inherited[] = { in_read, out_write, err };
+    si.StartupInfo.hStdInput = in_read; si.StartupInfo.hStdOutput = out_write; si.StartupInfo.hStdError = err;
+    std::string narrow = args.str();
+    std::wstring command = L"\"" + std::wstring(&path[0]) + L"\"" + std::wstring(narrow.begin(), narrow.end());
+    std::vector<wchar_t> mutable_command(command.begin(), command.end()); mutable_command.push_back(0);
+    if (initialized && UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited, sizeof(inherited), NULL, NULL))
+      started = CreateProcessW(&path[0], &mutable_command[0], NULL, NULL, TRUE, EXTENDED_STARTUPINFO_PRESENT, NULL, NULL, &si.StartupInfo, &pi) != FALSE;
+  }
+  if (initialized) DeleteProcThreadAttributeList(si.lpAttributeList);
+  if (in_read) CloseHandle(in_read);
+  if (out_write) CloseHandle(out_write);
+  if (err) CloseHandle(err);
+  if (!started) { if (in_write) CloseHandle(in_write); if (out_read) CloseHandle(out_read); return false; }
+  CloseHandle(pi.hThread); child.process = pi.hProcess;
+  int wi = _open_osfhandle(reinterpret_cast<intptr_t>(in_write), _O_BINARY | _O_WRONLY);
+  int ri = _open_osfhandle(reinterpret_cast<intptr_t>(out_read), _O_BINARY | _O_RDONLY);
+  if (wi < 0) CloseHandle(in_write); else { child.input = _fdopen(wi, "wb"); if (!child.input) _close(wi); }
+  if (ri < 0) CloseHandle(out_read); else { child.output = _fdopen(ri, "rb"); if (!child.output) _close(ri); }
   (void)executable;
-  return static_cast<int>(_wspawnv(_P_WAIT, exe.c_str(), args));
 #else
-  const std::string index_text = i.str(), count_text = n.str();
-  pid_t pid = fork();
-  if (pid < 0) return -1;
-  if (!pid) { execlp(executable.c_str(), executable.c_str(), "--internal-worker", work.c_str(), index_text.c_str(), count_text.c_str(), static_cast<char*>(NULL)); _exit(127); }
+  int input[2] = { -1, -1 }, output[2] = { -1, -1 };
+  bool ok = pipe(input) == 0 && pipe(output) == 0;
+  for (int k = 0; ok && k < 2; ++k)
+    ok = pipe_endpoint(input[k]) && pipe_endpoint(output[k]);
+  std::ostringstream i, n; i << index; n << count;
+  std::string it = i.str(), nt = n.str();
+  pid_t pid = ok ? fork() : -1;
+  if (pid == 0) {
+    if (dup2(input[0], STDIN_FILENO) < 0 || dup2(output[1], STDOUT_FILENO) < 0) _exit(127);
+    close(input[0]); close(input[1]); close(output[0]); close(output[1]);
+    execlp(executable.c_str(), executable.c_str(), "--internal-worker", it.c_str(), nt.c_str(), static_cast<char*>(NULL));
+    _exit(127);
+  }
+  if (input[0] >= 0) close(input[0]);
+  if (output[1] >= 0) close(output[1]);
+  if (pid < 0) { if (input[1] >= 0) close(input[1]); if (output[0] >= 0) close(output[0]); return false; }
+  child.process = pid;
+  child.input = fdopen(input[1], "wb"); if (!child.input) close(input[1]);
+  child.output = fdopen(output[0], "rb"); if (!child.output) close(output[0]);
+#endif
+  return true;
+}
+int wait_worker(Child& child) {
+#ifdef _WIN32
+  DWORD status = 1;
+  if (WaitForSingleObject(child.process, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(child.process, &status)) status = 1;
+  CloseHandle(child.process);
+  return static_cast<int>(status);
+#else
   int status;
-  while (waitpid(pid, &status, 0) < 0) { if (errno != EINTR) return -1; }
+  while (waitpid(child.process, &status, 0) < 0) { if (errno != EINTR) return -1; }
   return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 #endif
 }
+
 }
 
 int main(int argc, char** argv)
 {
-  if (argc == 5 && std::string(argv[1]) == "--internal-worker") {
+  if (argc == 4 && std::string(argv[1]) == "--internal-worker") {
     char* end1 = NULL; char* end2 = NULL;
-    unsigned long index = std::strtoul(argv[3], &end1, 10), count = std::strtoul(argv[4], &end2, 10);
+    unsigned long index = std::strtoul(argv[2], &end1, 10), count = std::strtoul(argv[3], &end2, 10);
     if (*end1 || *end2 || count == 0 || count > 256 || index >= count) return 2;
-    return worker_main(argv[2], static_cast<unsigned int>(index), static_cast<unsigned int>(count));
+    return worker_main(static_cast<unsigned int>(index), static_cast<unsigned int>(count));
   }
   const char* configured_root = std::getenv("SASS_SPEC_PATH");
   CommandLine cli;
@@ -575,7 +649,6 @@ int main(int argc, char** argv)
   sass_getopt_register_option(parser, 'v', "verbose", "Print every case; disable progress.", true, NULL, false, NULL, NULL, cli_verbose);
   sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
   sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
-  sass_getopt_register_option(parser, 'w', "work-dir", "New work directory, outside root (required).", false, "DIR", false, NULL, NULL, cli_work);
   sass_getopt_register_option(parser, 'f', "filter", "Literal substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
   int end_options = argc;
@@ -593,7 +666,7 @@ int main(int argc, char** argv)
       if (option == 'v' || option == 'h') {
         std::string short_option = "-"; short_option += option;
         sass_getopt_parse(parser, short_option.c_str());
-      } else if (option == 'j' || option == 'r' || option == 'w' || option == 'f') {
+      } else if (option == 'j' || option == 'r' || option == 'f') {
         std::string short_option = "-"; short_option += option;
         if (j + 1 < arg.size()) {
           if (arg[j + 1] != '=') short_option += '=';
@@ -619,7 +692,7 @@ int main(int argc, char** argv)
   sass_delete_compiler(parser_compiler); command_line = NULL;
   for (int i = end_options + 1; i < argc; ++i) cli.paths.push_back(argv[i]);
   if (cli.help) {
-    std::cout << "usage: sass-spec --work-dir NEW_DIR [OPTIONS] [PATH ... | FILTER]\n"
+    std::cout << "usage: sass-spec [OPTIONS] [PATH ... | FILTER]\n"
       << "PATH selects a directory or HRX archive relative to --root; a single\n"
       << "nonexistent PATH is a literal case-name filter, like the Perl runner.\n"
       << "Short options accept attached values (e.g. -j24); use -- to end options.\n"
@@ -631,21 +704,9 @@ int main(int argc, char** argv)
   long n = std::strtol(cli.jobs_text.c_str(), &end, 10);
   if (cli.jobs_text.empty() || *end || n < 1 || n > 256) { std::cerr << "--jobs must be an integer from 1 to 256\n"; return 2; }
   unsigned int jobs = static_cast<unsigned int>(n);
-  std::string root = cli.root, work = cli.work, filter = cli.filter;
+  std::string root = absolute_path(cli.root), filter = cli.filter;
   std::vector<std::string> paths = cli.paths;
-  if (work.empty()) { std::cerr << "--work-dir is required; see --help\n"; return 2; }
-  root = absolute_path(root);
-  work = absolute_path(work);
-  if (root.empty() || work.empty()) { std::cerr << "cannot resolve working directory\n"; return 2; }
-  std::string root_check = root, work_check = work;
-#ifdef _WIN32
-  root_check = lower(root_check); work_check = lower(work_check);
-#endif
-  if (work_check == root_check || (work_check.size() > root_check.size() &&
-      work_check.compare(0, root_check.size(), root_check) == 0 &&
-      (root_check.back() == '/' || work_check[root_check.size()] == '/'))) {
-    std::cerr << "work directory must be outside spec root\n"; return 2;
-  }
+  if (root.empty()) { std::cerr << "cannot resolve spec root\n"; return 2; }
   if (paths.size() == 1 && filter.empty() && !ends(paths[0], ".hrx") &&
       file_exists(root + "/" + paths[0]) == 0) {
     filter = paths[0]; paths.clear();
@@ -740,104 +801,84 @@ int main(int argc, char** argv)
   if (!inventory(root, "", snapshot_dirs, snapshot_files, snapshot_archives, snapshot_error)) {
     std::cerr << snapshot_error << "\n"; return 2;
   }
-  if (hrx_fs::create_dir(work) != 0) { std::cerr << "cannot create new work directory " << work << "\n"; return 2; }
-  std::vector<hrx_fs::CreatedPath> created;
-  created.push_back(hrx_fs::CreatedPath{work, true});
+  if (cases.size() > 1000000u) { std::cerr << "too many cases\n"; return 2; }
   std::vector<Result> results(cases.size());
   for (size_t i = 0; i < cases.size(); ++i) {
     results[i].name = make_name(cases[i].archive->path, cases[i].dir);
     results[i].kind = Result::FAIL; results[i].detail = "worker did not return a result";
   }
   jobs = static_cast<unsigned int>((std::min)(static_cast<size_t>(jobs), cases.size()));
-  const std::string manifest = work + "/manifest";
-  int fd = hrx_fs::create_file(manifest);
-  if (fd < 0) { std::cerr << "cannot create manifest\n"; hrx_fs::cleanup(created); return 2; }
-  created.push_back(hrx_fs::CreatedPath{manifest, false});
-  bool setup_ok = hrx_fs::close_fd(fd) == 0;
-  FILE* mf = setup_ok ? open_binary(manifest, true) : NULL;
-  setup_ok = mf && cases.size() <= 1000000u && write_string(mf, root) && write_number(mf, static_cast<unsigned int>(cases.size()));
-  for (size_t i = 0; setup_ok && i < cases.size(); ++i) setup_ok = write_case(mf, cases[i]);
-  if (mf && std::fclose(mf) != 0) setup_ok = false;
-  for (unsigned int j = 0; setup_ok && j < jobs; ++j) {
-    std::ostringstream name; name << work << "/result-" << j;
-    int result_fd = hrx_fs::create_file(name.str());
-    if (result_fd < 0) { setup_ok = false; break; }
-    created.push_back(hrx_fs::CreatedPath{name.str(), false});
-    if (hrx_fs::close_fd(result_fd) != 0) setup_ok = false;
-  }
-  if (!setup_ok) {
-    std::cerr << "cannot create worker control files\n";
-    if (!hrx_fs::cleanup(created)) std::cerr << "work directory cleanup failed\n";
-    return 2;
-  }
-  std::atomic<size_t> active(0), peak(0), finished(0);
-  std::vector<int> statuses(jobs, -1);
-  std::vector<std::thread> workers;
-  bool launch_error = false;
-  try {
-    workers.reserve(jobs);
-    for (unsigned int j = 0; j < jobs; ++j) workers.push_back(std::thread([&, j]() {
-      size_t current = active.fetch_add(1) + 1, previous = peak.load();
-      while (current > previous && !peak.compare_exchange_weak(previous, current)) {}
-      statuses[j] = spawn_worker(argv[0], work, j, jobs);
-      active.fetch_sub(1);
-      finished.fetch_add(1);
-    }));
-  } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }
+#ifndef _WIN32
+  // A crashed child must not terminate the parent while it writes the manifest.
+  signal(SIGPIPE, SIG_IGN);
+#endif
   const bool terminal =
 #ifdef _WIN32
     _isatty(_fileno(stdout)) != 0;
 #else
     isatty(fileno(stdout)) != 0;
 #endif
-  if (!cli.verbose && terminal && !workers.empty()) {
-    std::vector<long> offsets(jobs, 0);
-    size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0;
-    size_t last = static_cast<size_t>(-1);
-    while (true) {
-      for (unsigned int j = 0; j < jobs; ++j) {
-        std::ostringstream name; name << work << "/result-" << j;
-        FILE* rf = open_binary(name.str(), false);
-        if (!rf) continue;
-        if (std::fseek(rf, offsets[j], SEEK_SET) == 0) {
-          unsigned int index, kind; std::string detail;
-          while (read_number(rf, index) && read_number(rf, kind) && read_string(rf, detail)) {
-            offsets[j] = std::ftell(rf);
-            ++completed;
-            if (kind == Result::FAIL) ++progress_failed;
-            else if (kind == Result::SKIP) ++progress_skipped;
-            else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
-          }
-        }
-        std::fclose(rf);
-      }
-      if (completed != last) {
-        std::cout << "\r" << completed << "/" << cases.size() << " completed fail=" << progress_failed
-                  << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << std::flush;
-        last = completed;
-      }
-      if (finished.load() == workers.size()) break;
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-    std::cout << "\n";
-  }
-  for (size_t j = 0; j < workers.size(); ++j) workers[j].join();
+  std::atomic<size_t> active(0), peak(0);
+  std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
-  for (unsigned int j = 0; j < jobs; ++j) {
-    if (statuses[j] != 0) { std::cerr << "worker " << j << " failed with status " << statuses[j] << "\n"; launch_error = true; }
-    std::ostringstream name; name << work << "/result-" << j;
-    FILE* rf = open_binary(name.str(), false);
-    if (!rf) { launch_error = true; continue; }
-    unsigned int index, kind;
-    while (read_number(rf, index)) {
-      std::string detail;
-      if (index >= cases.size() || index % jobs != j || received[index] || !read_number(rf, kind) || kind > Result::UNSUPPORTED || !read_string(rf, detail)) {
-        std::cerr << "invalid worker result " << j << "\n"; launch_error = true; break;
+  size_t completed = 0, progress_failed = 0, progress_skipped = 0, progress_unsupported = 0;
+  std::vector<std::thread> workers;
+  std::vector<int> statuses(jobs, -1);
+  std::vector<int> errors(jobs, 0);
+  bool launch_error = false;
+  try {
+    workers.reserve(jobs);
+    for (unsigned int j = 0; j < jobs; ++j) workers.push_back(std::thread([&, j]() {
+      Child child;
+      if (!spawn_worker(argv[0], j, jobs, child)) { errors[j] = 1; return; }
+      size_t current = active.fetch_add(1) + 1, previous = peak.load();
+      while (current > previous && !peak.compare_exchange_weak(previous, current)) {}
+      bool write_ok = false;
+      std::thread writer;
+      try {
+        if (child.input) {
+          writer = std::thread([&]() {
+            write_ok = write_string(child.input, root) && write_number(child.input, static_cast<unsigned int>(cases.size()));
+            for (size_t i = 0; write_ok && i < cases.size(); ++i) write_ok = write_case(child.input, cases[i]);
+            if (std::fclose(child.input) != 0) write_ok = false;
+          });
+        }
+      } catch (const std::exception&) { if (child.input) std::fclose(child.input); child.input = NULL; }
+      bool read_ok = child.output != NULL;
+      while (read_ok) {
+        int first = std::fgetc(child.output);
+        if (first == EOF) { if (std::ferror(child.output)) read_ok = false; break; }
+        if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
+        unsigned int index, kind; std::string detail;
+        if (!read_number(child.output, index) || !read_number(child.output, kind) ||
+            index >= cases.size() || index % jobs != j || kind > Result::UNSUPPORTED || !read_string(child.output, detail)) {
+          read_ok = false; break;
+        }
+        std::lock_guard<std::mutex> lock(result_mutex);
+        if (received[index]) { read_ok = false; break; }
+        received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail.swap(detail);
+        ++completed;
+        if (kind == Result::FAIL) ++progress_failed;
+        else if (kind == Result::SKIP) ++progress_skipped;
+        else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
+        if (!cli.verbose && terminal)
+          std::cout << "\r" << completed << "/" << cases.size() << " completed fail=" << progress_failed
+                    << " skip=" << progress_skipped << " unsupported=" << progress_unsupported << std::flush;
       }
-      received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail = detail;
+      if (child.output && std::fclose(child.output) != 0) read_ok = false;
+      if (writer.joinable()) writer.join();
+      statuses[j] = wait_worker(child);
+      if (!read_ok || !write_ok) errors[j] = 1;
+      active.fetch_sub(1);
+    }));
+  } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }
+  for (size_t j = 0; j < workers.size(); ++j) workers[j].join();
+  if (!cli.verbose && terminal && completed) std::cout << "\n";
+  for (unsigned int j = 0; j < jobs; ++j) {
+    if (statuses[j] != 0 || errors[j]) {
+      std::cerr << "worker " << j << " failed (status " << statuses[j] << ", " << (errors[j] ? "pipe or protocol error" : "process error") << ")\n";
+      launch_error = true;
     }
-    if (std::ferror(rf)) launch_error = true;
-    std::fclose(rf);
   }
   size_t passed = 0, failed = launch_error ? 1 : 0, skipped = 0, unsupported = 0;
   for (size_t i = 0; i < results.size(); ++i) {
@@ -847,7 +888,6 @@ int main(int argc, char** argv)
     if (cli.verbose || r.kind == Result::FAIL || r.kind == Result::UNSUPPORTED)
       std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
-  if (!hrx_fs::cleanup(created)) { std::cerr << "could not remove owned work directory " << work << "\n"; ++failed; }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];
   std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " peak-workers=" << peak.load() << "\n";
   return failed || unsupported || cases.empty() ? 1 : 0;

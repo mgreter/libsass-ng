@@ -97,7 +97,7 @@ submodules recursively. For example, from LibSass on Windows:
 
 ```text
 gmake -j24 spec
-lib\sass-spec.exe --work-dir native-spec-work --jobs 24 libsass\precision
+lib\sass-spec.exe --jobs 24 libsass\precision
 ```
 
 During the 2026-12-03 migration, Windows prevented renaming the original
@@ -105,8 +105,8 @@ During the 2026-12-03 migration, Windows prevented renaming the original
 additions were copied to `libsass\sass-spec`; the original was retained as a
 non-authoritative backup, not removed. The unrelated `old-sass-spec` was untouched.
 
-The work directory must not already exist and must be outside the spec root;
-its parent and the source spec checkout must not be writable by untrusted users.
+Workers exchange their manifest and streamed results through anonymous pipes;
+no runner work directory or control files are created.
 Each isolated worker registers physical files and mounts owned HRX archives in a
 VFS, preserving relative paths for imports and modules without extracting files.
 A 64 MiB/2048-backing least-recently-used cache counts each archive as one
@@ -117,9 +117,7 @@ fingerprint is not a cryptographic integrity guarantee. Compiler source copies,
 registration metadata and archive parsing buffers are outside these cache limits.
 Case discovery in the parent also retains its own expectations outside the cache.
 The inventory rejects colliding paths, symlinks, and reparse points; file and
-archive reads are limited to 64 MiB and the inventory to one million paths. Only
-worker control files created by the runner are removed. A crash or forced
-termination may leave the work directory behind for manual inspection.
+archive reads are limited to 64 MiB and the inventory to one million paths.
 
 Run `--help` for selection and filtering options. `-v`/`--verbose` prints all
 cases without progress. By default an interactive terminal displays live
@@ -128,7 +126,7 @@ summary only. A single positional value that is not an existing selector is a
 literal case-name substring filter, similar to the Perl runner; Perl extraction
 flags are not supported. Selectors are relative to
 `--root`; with none, discovery is recursive. Short options accepting values may
-be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-wDIR`, `-fTEXT`);
+be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 `--` ends option parsing. `--jobs` bounds isolated compiler processes to
 1–256; this prevents unsafe cross-thread compiler state sharing.
 The runner compares complete warnings and errors (including warnings

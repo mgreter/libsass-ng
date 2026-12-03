@@ -370,7 +370,7 @@ $(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp lib/libsass.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
 spec spec-native: $(SPEC_NATIVE_EXE)
 test-spec-native: $(SPEC_NATIVE_EXE)
-	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --work-dir test/native-spec-work --jobs 4
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --jobs 4
 
 # Native C/C++ tests only. Spec suites remain explicit opt-in targets below.
 test: test-native
