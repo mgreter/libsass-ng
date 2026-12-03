@@ -4,15 +4,35 @@
 #include <stdlib.h>
 
 typedef struct { const char* data; size_t length; int loads, releases; enum SassVfsStatus status; } Source;
-static enum SassVfsStatus ADDCALL load(void* cookie, char** bytes, size_t* length) {
-  Source* s = (Source*)cookie; char* copy;
+static struct SassVfs* vfs_with_limits(size_t bytes, size_t files) {
+  struct SassVfs* v = sass_vfs_create();
+  if (!v) return NULL;
+  if (sass_vfs_set_byte_limit(v, bytes) != SASS_VFS_OK || sass_vfs_set_file_limit(v, files) != SASS_VFS_OK) {
+    sass_vfs_delete(v); return NULL;
+  }
+  return v;
+}
+static struct SassVfs* vfs_with_options(size_t bytes, size_t files, const char* base,
+  enum SassVfsDuplicatePolicy policy, SassVfsWarning warning, void* cookie, bool disk) {
+  struct SassVfs* v = vfs_with_limits(bytes, files);
+  if (!v) return NULL;
+  if ((base && sass_vfs_set_base(v, base) != SASS_VFS_OK) ||
+      (warning && sass_vfs_set_warning(v, warning, cookie) != SASS_VFS_OK) ||
+      sass_vfs_set_duplicate_policy(v, policy) != SASS_VFS_OK ||
+      sass_vfs_set_disk_fallback(v, disk) != SASS_VFS_OK) { sass_vfs_delete(v); return NULL; }
+  return v;
+}
+static enum SassVfsStatus ADDCALL load(void* cookie, struct SassVfsBuffer* buffer) {
+  Source* s = (Source*)cookie;
+  buffer->bytes = NULL; buffer->length = 0; buffer->release = NULL; buffer->release_cookie = NULL;
   ++s->loads; if (s->status != SASS_VFS_OK) return s->status;
-  copy = (char*)sass_alloc_memory(s->length ? s->length : 1); if (!copy) return SASS_VFS_OUT_OF_MEMORY;
-  memcpy(copy, s->data, s->length); *bytes = copy; *length = s->length; return SASS_VFS_OK;
+  buffer->bytes = (char*)sass_alloc_memory(s->length ? s->length : 1);
+  if (!buffer->bytes) return SASS_VFS_OUT_OF_MEMORY;
+  memcpy(buffer->bytes, s->data, s->length); buffer->length = s->length; return SASS_VFS_OK;
 }
 static void cache_and_pins(void) {
   Source a = {"a\0b",3,0,0,SASS_VFS_OK}, b = {"bb",2,0,0,SASS_VFS_OK}, c = {"cc",2,0,0,SASS_VFS_OK};
-  struct SassVfs* v = sass_vfs_create_with_limits(5,2); struct SassVfsView *x = NULL, *y = NULL; bool exists = false;
+  struct SassVfs* v = vfs_with_limits(5,2); struct SassVfsView *x = NULL, *y = NULL; bool exists = false;
   assert(v); assert(sass_vfs_register(v,"/v/a",&a,load)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/v/b",&b,load)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/v/c",&c,load)==SASS_VFS_OK);
@@ -31,7 +51,7 @@ static void cache_and_pins(void) {
 }
 static void limits_and_failure(void) {
   Source a = {"long",4,0,0,SASS_VFS_OK}, b = {"x",1,0,0,SASS_VFS_LOAD_FAILED};
-  struct SassVfs* v = sass_vfs_create_with_limits(3,1); struct SassVfsView* x = NULL;
+  struct SassVfs* v = vfs_with_limits(3,1); struct SassVfsView* x = NULL;
   assert(sass_vfs_register(v,"/a",&a,load)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/b",&b,load)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/a",&x)==SASS_VFS_LIMIT && x==NULL);
@@ -42,7 +62,7 @@ static void limits_and_failure(void) {
 static void compile_virtual(void) {
   Source a={"@use 'module'; @import 'legacy'; a {v: module.$v}",49,0,0,SASS_VFS_OK};
   Source b={"$v: 42;",7,0,0,SASS_VFS_OK}; Source c={"b {x: 1}",8,0,0,SASS_VFS_OK};
-  struct SassVfs* v = sass_vfs_create_with_limits(64,1); struct SassCompiler* compiler = sass_make_compiler();
+  struct SassVfs* v = vfs_with_limits(64,1); struct SassCompiler* compiler = sass_make_compiler();
   struct SassImport* input; const char* output;
   a.length=strlen(a.data); b.length=strlen(b.data); c.length=strlen(c.data);
   assert(v && compiler); assert(sass_vfs_register(v,"/virtual/input.scss",&a,load)==SASS_VFS_OK);
@@ -59,7 +79,7 @@ static void compile_virtual(void) {
 }
 static void pinned_limit_and_lru(void) {
   Source a={"a",1,0,0,SASS_VFS_OK}, b={"b",1,0,0,SASS_VFS_OK}, c={"c",1,0,0,SASS_VFS_OK};
-  struct SassVfs* v=sass_vfs_create_with_limits(2,2); struct SassVfsView *x=NULL,*y=NULL;
+  struct SassVfs* v=vfs_with_limits(2,2); struct SassVfsView *x=NULL,*y=NULL;
   assert(v && sass_vfs_register(v,"/a",&a,load)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/b",&b,load)==SASS_VFS_OK);
   assert(sass_vfs_register(v,"/c",&c,load)==SASS_VFS_OK);
@@ -75,7 +95,7 @@ static void pinned_limit_and_lru(void) {
 }
 static void direct_content_and_disk_isolation(void) {
   Source part={"$value: 7;",10,0,0,SASS_VFS_OK};
-  struct SassVfs* v=sass_vfs_create_with_limits(0,0); struct SassCompiler* c=sass_make_compiler();
+  struct SassVfs* v=vfs_with_limits(0,0); struct SassCompiler* c=sass_make_compiler();
   struct SassImport* in; char path[4096]; char *slash, *back;
   assert(v && c); assert(sass_vfs_register(v,"/virtual/_part.scss",&part,load)==SASS_VFS_OK);
   assert(sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
@@ -100,7 +120,7 @@ static void direct_content_and_disk_isolation(void) {
 }
 static void compiler_reports_cache_failure(void) {
   Source a={"a { b: c }",10,0,0,SASS_VFS_OK};
-  struct SassVfs* v=sass_vfs_create_with_limits(3,0); struct SassCompiler* c=sass_make_compiler();
+  struct SassVfs* v=vfs_with_limits(3,0); struct SassCompiler* c=sass_make_compiler();
   struct SassImport* in=sass_make_file_import("/virtual/input.scss");
   assert(v && c && in); assert(sass_vfs_register(v,"/virtual/input.scss",&a,load)==SASS_VFS_OK);
   assert(sass_compiler_set_vfs(c,v)==SASS_VFS_OK); sass_compiler_set_suppress_stderr(c,true);
@@ -116,7 +136,7 @@ static void ADDCALL duplicate_warning(void* cookie, const char* path) {
 static void registration_base_and_collisions(void) {
   Source a={"a { value: 1 }",14,0,0,SASS_VFS_OK}, b={"a { value: 2 }",14,0,0,SASS_VFS_OK};
   int warnings=0; bool exists=false; struct SassVfsView* view=NULL;
-  struct SassVfs* v=sass_vfs_create_with_options(0,0,"/base",SASS_VFS_DUPLICATE_WARN,duplicate_warning,&warnings,false);
+  struct SassVfs* v=vfs_with_options(0,0,"/base",SASS_VFS_DUPLICATE_WARN,duplicate_warning,&warnings,false);
   struct SassCompiler* c; struct SassImport* in;
   assert(v && strstr(sass_vfs_get_base(v), "/base"));
   assert(sass_vfs_register(v,"file.scss",&a,load)==SASS_VFS_OK);
@@ -134,7 +154,7 @@ static void registration_base_and_collisions(void) {
   if (sass_compiler_get_status(c)) fprintf(stderr, "%s\n", sass_error_get_formatted(sass_compiler_get_error(c)));
   assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"2"));
   sass_delete_compiler(c); sass_vfs_delete(v);
-  assert(!sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,NULL,NULL,false));
+  assert(!vfs_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,NULL,NULL,false));
 }
 static void disk_fallback(void) {
   char base[4096]; char *slash, *back;
@@ -144,7 +164,7 @@ static void disk_fallback(void) {
   assert(strlen(__FILE__) + 30 < sizeof(base)); strcpy(base,__FILE__);
   slash=strrchr(base,'/'); back=strrchr(base,'\\'); if (!slash || (back && back>slash)) slash=back;
   assert(slash); strcpy(slash+1,"spec-runner-fixtures/loose");
-  v=sass_vfs_create_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  v=vfs_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
   assert(v && sass_vfs_exists(v,"input.scss",&exists)==SASS_VFS_OK && exists);
   assert(sass_vfs_acquire(v,"input.scss",&view)==SASS_VFS_OK);
   assert(sass_vfs_get_loaded_files(v)==1 && sass_vfs_get_loaded_bytes(v)==sass_vfs_get_view_length(view));
@@ -153,14 +173,14 @@ static void disk_fallback(void) {
   assert(sass_vfs_register(v,"input.scss",&bad,load)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"input.scss",&view)==SASS_VFS_LOAD_FAILED && !view && bad.loads==1);
   sass_vfs_delete(v);
-  v=sass_vfs_create_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  v=vfs_with_options(0,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
   c=sass_make_compiler(); in=sass_make_file_import("input.scss");
   assert(v && c && in && sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
   sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_suppress_stderr(c,true);
   sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
   assert(sass_compiler_get_status(c)==0 && sass_vfs_get_loaded_files(v)>=2);
   sass_delete_compiler(c); sass_vfs_delete(v);
-  limited=sass_vfs_create_with_options(1,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
+  limited=vfs_with_options(1,0,base,SASS_VFS_DUPLICATE_STRICT,NULL,NULL,true);
   assert(limited && sass_vfs_acquire(limited,"input.scss",&view)==SASS_VFS_LIMIT && !view);
   assert(sass_vfs_get_loaded_bytes(limited)==0); sass_vfs_delete(limited);
 }
@@ -180,7 +200,7 @@ static struct SassHrx* make_archive(const char* text) {
 static void archive_backing(void) {
   ArchiveSource source={"<=> a\na\n<=> b\nbb",0,0,SASS_VFS_OK};
   Source other={"x",1,0,0,SASS_VFS_OK};
-  struct SassVfs* v=sass_vfs_create_with_limits(3,1); struct SassVfsView *a=NULL,*b=NULL,*c=NULL;
+  struct SassVfs* v=vfs_with_limits(3,1); struct SassVfsView *a=NULL,*b=NULL,*c=NULL;
   struct SassHrx* archive=make_archive(source.text);
   assert(v && sass_vfs_mount_hrx(v,"/mount",NULL,archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
   assert(sass_vfs_get_loaded_files(v)==1 && sass_vfs_get_loaded_bytes(v)==3 && source.loads==0);
@@ -207,13 +227,13 @@ static void archive_backing(void) {
 static void archive_collisions(void) {
   ArchiveSource source={"<=> a\nx\n<=> b\ny",0,0,SASS_VFS_OK};
   Source other={"z",1,0,0,SASS_VFS_OK}; bool exists=true;
-  struct SassVfs* v=sass_vfs_create_with_limits(0,0); struct SassHrx* archive=make_archive(source.text);
+  struct SassVfs* v=vfs_with_limits(0,0); struct SassHrx* archive=make_archive(source.text);
   assert(sass_vfs_register(v,"/m/b",&other,load)==SASS_VFS_OK);
   assert(sass_vfs_mount_hrx(v,"/m",NULL,archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_EXISTS);
   assert(source.destroys==0 && sass_hrx_get_count(archive)==2);
   assert(sass_vfs_exists(v,"/m/a",&exists)==SASS_VFS_OK && !exists);
   sass_hrx_delete(archive); sass_vfs_delete(v);
-  v=sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_ALLOW,NULL,NULL,false);
+  v=vfs_with_options(0,0,NULL,SASS_VFS_DUPLICATE_ALLOW,NULL,NULL,false);
   archive=make_archive(source.text);
   assert(sass_vfs_mount_hrx(v,"/m",NULL,archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
   { struct SassVfsView* view=NULL;
@@ -233,14 +253,14 @@ static void archive_limits_and_replacement(void) {
   ArchiveSource first={"<=> a\nx\n<=> b\ny",0,0,SASS_VFS_OK};
   ArchiveSource second={"<=> a\nnew\n<=> c\nz",0,0,SASS_VFS_OK};
   struct SassHrx *archive, *candidate; struct SassVfsView* view=NULL; bool exists=false;
-  struct SassVfs* v=sass_vfs_create_with_limits(1,1);
+  struct SassVfs* v=vfs_with_limits(1,1);
   archive=make_archive(first.text);
   assert(sass_vfs_mount_hrx(v,"/m",NULL,archive,&first,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
   assert(sass_vfs_get_loaded_files(v)==0 && sass_vfs_get_loaded_bytes(v)==0);
   assert(sass_vfs_acquire(v,"/m/a",&view)==SASS_VFS_LIMIT && !view && first.loads==1);
   sass_vfs_delete(v); assert(first.destroys==1);
   { int warnings=0;
-    v=sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,archive_warning,&warnings,false);
+    v=vfs_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,archive_warning,&warnings,false);
     archive=make_archive(first.text); candidate=make_archive(second.text);
     assert(sass_vfs_mount_hrx(v,"/m",NULL,archive,&first,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
     assert(sass_vfs_acquire(v,"/m/b",&view)==SASS_VFS_OK);
@@ -260,14 +280,14 @@ static void filesystem_roots(void) {
   ArchiveSource archive_source={"<=> member\nx",0,0,SASS_VFS_OK};
   Source file={"y",1,0,0,SASS_VFS_OK}; bool exists=false;
   struct SassVfsView* view=NULL; struct SassHrx* archive=make_archive(archive_source.text);
-  struct SassVfs* v=sass_vfs_create_with_options(0,0,"/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
+  struct SassVfs* v=vfs_with_options(0,0,"/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
   assert(v && sass_vfs_register(v,"relative",&file,load)==SASS_VFS_OK);
   assert(sass_vfs_exists(v,"/relative",&exists)==SASS_VFS_OK && exists);
   assert(sass_vfs_mount_hrx(v,"/",NULL,archive,&archive_source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
   assert(sass_vfs_acquire(v,"/member",&view)==SASS_VFS_OK && sass_vfs_get_view_data(view)[0]=='x');
   sass_vfs_release(view); sass_vfs_delete(v); assert(archive_source.destroys==1);
 #ifdef _WIN32
-  v=sass_vfs_create_with_options(0,0,"C:/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
+  v=vfs_with_options(0,0,"C:/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
   archive=make_archive(archive_source.text);
   assert(v && sass_vfs_register(v,"relative",&file,load)==SASS_VFS_OK);
   assert(sass_vfs_exists(v,"C:/relative",&exists)==SASS_VFS_OK && exists);
@@ -276,14 +296,16 @@ static void filesystem_roots(void) {
   sass_vfs_release(view); sass_vfs_delete(v); assert(archive_source.destroys==2);
 #endif
 }
-static enum SassVfsStatus ADDCALL retained_buffer(void* cookie, char** data, size_t* length) {
-  char** returned=(char**)cookie; *data=(char*)sass_alloc_memory(1);
-  if (!*data) return SASS_VFS_OUT_OF_MEMORY;
-  **data='q'; *returned=*data; *length=1; return SASS_VFS_OK;
+static enum SassVfsStatus ADDCALL retained_buffer(void* cookie, struct SassVfsBuffer* buffer) {
+  char** returned=(char**)cookie; buffer->bytes=(char*)sass_alloc_memory(1);
+  if (!buffer->bytes) return SASS_VFS_OUT_OF_MEMORY;
+  *buffer->bytes='q'; *returned=buffer->bytes; buffer->length=1;
+  buffer->release=NULL; buffer->release_cookie=NULL; return SASS_VFS_OK;
 }
-static enum SassVfsStatus ADDCALL failure_with_buffer(void* cookie, char** data, size_t* length) {
-  (void)cookie; *data=(char*)sass_alloc_memory(1); *length=1;
-  return *data ? SASS_VFS_LOAD_FAILED : SASS_VFS_OUT_OF_MEMORY;
+static enum SassVfsStatus ADDCALL failure_with_buffer(void* cookie, struct SassVfsBuffer* buffer) {
+  (void)cookie; buffer->bytes=(char*)sass_alloc_memory(1); buffer->length=1;
+  buffer->release=NULL; buffer->release_cookie=NULL;
+  return buffer->bytes ? SASS_VFS_LOAD_FAILED : SASS_VFS_OUT_OF_MEMORY;
 }
 static void options_and_disk_sources(void) {
   char base[4096]; char *slash, *back; bool exists=false; int warnings=0;
@@ -336,4 +358,122 @@ static void options_and_disk_sources(void) {
   assert(sass_vfs_exists(v,"loose/_other.scss",&exists)==SASS_VFS_OK && !exists);
   sass_vfs_delete(v);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); return TEST_END(); }
+typedef struct { int releases; } ReleaseCounter;
+typedef struct { const char* text; size_t length; int loads, releases; enum SassVfsStatus status; } CustomSource;
+static void ADDCALL tracked_release(void* cookie, char* bytes, size_t length) {
+  (void)length; ++((ReleaseCounter*)cookie)->releases; sass_free_memory(bytes);
+}
+static void ADDCALL custom_source_release(void* cookie, char* bytes, size_t length) {
+  (void)length; ++((CustomSource*)cookie)->releases; sass_free_memory(bytes);
+}
+static enum SassVfsStatus ADDCALL load_custom(void* cookie, struct SassVfsBuffer* buffer) {
+  CustomSource* source=(CustomSource*)cookie;
+  buffer->bytes=NULL; buffer->length=0; buffer->release=NULL; buffer->release_cookie=NULL;
+  ++source->loads;
+  buffer->bytes=(char*)sass_alloc_memory(source->length ? source->length : 1);
+  if (!buffer->bytes) return SASS_VFS_OUT_OF_MEMORY;
+  if (source->length) memcpy(buffer->bytes,source->text,source->length);
+  buffer->length=source->length; buffer->release=custom_source_release; buffer->release_cookie=source;
+  return source->status;
+}
+static struct SassVfsBuffer owned_buffer(const char* text, size_t length, ReleaseCounter* release) {
+  struct SassVfsBuffer buffer;
+  buffer.bytes=(char*)sass_alloc_memory(length ? length : 1);
+  assert(buffer.bytes);
+  if (length) memcpy(buffer.bytes,text,length);
+  buffer.length=length; buffer.release=tracked_release; buffer.release_cookie=release;
+  return buffer;
+}
+static void preloaded_copy_take_and_permanent(void) {
+  char source[]={'a','\0','b'}; struct SassVfs* v=vfs_with_limits(0,0);
+  struct SassVfsView* view=NULL; ReleaseCounter original={0}, rejected={0}, replacement={0};
+  struct SassVfsBuffer buffer, candidate;
+  assert(v && sass_vfs_register_copy(v,"/copy",source,sizeof(source),NULL,NULL)==SASS_VFS_OK);
+  source[0]='z';
+  assert(sass_vfs_acquire(v,"/copy",&view)==SASS_VFS_OK);
+  assert(sass_vfs_get_view_length(view)==3 && memcmp(sass_vfs_get_view_data(view),"a\0b",3)==0);
+  sass_vfs_release(view);
+  assert(sass_vfs_discard(v,"/copy")==SASS_VFS_INVALID_ARGUMENT);
+  assert(sass_vfs_set_byte_limit(v,2)==SASS_VFS_LIMIT && sass_vfs_get_byte_limit(v)==0);
+  assert(sass_vfs_get_loaded_bytes(v)==3 && sass_vfs_get_loaded_files(v)==1);
+  assert(sass_vfs_set_duplicate_policy(v,SASS_VFS_DUPLICATE_ALLOW)==SASS_VFS_OK);
+  buffer=owned_buffer("xy",2,&original);
+  assert(sass_vfs_register_take(v,"/take",buffer,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/take",&view)==SASS_VFS_OK);
+  candidate=owned_buffer("n",1,&rejected);
+  assert(sass_vfs_register_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_PINNED && rejected.releases==0);
+  tracked_release(&rejected,candidate.bytes,candidate.length);
+  sass_vfs_release(view);
+  candidate=owned_buffer("n",1,&replacement);
+  assert(sass_vfs_register_take(v,"/take",candidate,NULL,NULL)==SASS_VFS_OK && original.releases==1);
+  assert(sass_vfs_acquire(v,"/take",&view)==SASS_VFS_OK && sass_vfs_get_view_data(view)[0]=='n');
+  sass_vfs_release(view); sass_vfs_delete(v);
+  assert(original.releases==1 && replacement.releases==1);
+}
+static void failed_take_retains_ownership(void) {
+  struct SassVfs* v=vfs_with_limits(1,1); ReleaseCounter duplicate={0}, limited={0};
+  struct SassVfsBuffer buffer; bool exists=true;
+  assert(v && sass_vfs_register_copy(v,"/same","x",1,NULL,NULL)==SASS_VFS_OK);
+  buffer=owned_buffer("y",1,&duplicate);
+  assert(sass_vfs_register_take(v,"/same",buffer,NULL,NULL)==SASS_VFS_EXISTS && duplicate.releases==0);
+  tracked_release(&duplicate,buffer.bytes,buffer.length); assert(duplicate.releases==1);
+  buffer=owned_buffer("zz",2,&limited);
+  assert(sass_vfs_register_take(v,"/too-large",buffer,NULL,NULL)==SASS_VFS_LIMIT && limited.releases==0);
+  tracked_release(&limited,buffer.bytes,buffer.length); assert(limited.releases==1);
+  assert(sass_vfs_exists(v,"/too-large",&exists)==SASS_VFS_OK && !exists);
+  assert(sass_vfs_get_loaded_bytes(v)==1 && sass_vfs_get_loaded_files(v)==1);
+  sass_vfs_delete(v);
+}
+static void custom_loader_release_and_eviction(void) {
+  struct SassVfs* v=vfs_with_limits(2,1); CustomSource source={"xy",2,0,0,SASS_VFS_OK};
+  Source other={"o",1,0,0,SASS_VFS_OK}; struct SassVfsView *view=NULL,*blocked=NULL;
+  assert(v && sass_vfs_register(v,"/provider",&source,load_custom)==SASS_VFS_OK);
+  assert(sass_vfs_register(v,"/other",&other,load)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/provider",&view)==SASS_VFS_OK && source.loads==1 && source.releases==0);
+  assert(sass_vfs_acquire(v,"/other",&blocked)==SASS_VFS_LIMIT && !blocked);
+  assert(sass_vfs_discard(v,"/provider")==SASS_VFS_PINNED && source.releases==0);
+  sass_vfs_release(view);
+  assert(sass_vfs_acquire(v,"/other",&view)==SASS_VFS_OK && source.releases==1); sass_vfs_release(view);
+  assert(sass_vfs_acquire(v,"/provider",&view)==SASS_VFS_OK && source.loads==2 && source.releases==1); sass_vfs_release(view);
+  source.status=SASS_VFS_LOAD_FAILED;
+  assert(sass_vfs_discard(v,"/provider")==SASS_VFS_OK && source.releases==2);
+  assert(sass_vfs_acquire(v,"/provider",&view)==SASS_VFS_LOAD_FAILED && !view && source.releases==3);
+  sass_vfs_delete(v); assert(source.releases==3);
+}
+static void permanent_capacity_is_atomic(void) {
+  struct SassVfs* v=vfs_with_limits(0,0); CustomSource reload={"zz",2,0,0,SASS_VFS_OK};
+  struct SassVfsView* view=NULL; bool exists=true;
+  assert(v && sass_vfs_register_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_register(v,"/reload",&reload,load_custom)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK); sass_vfs_release(view);
+  assert(sass_vfs_set_byte_limit(v,1)==SASS_VFS_LIMIT && sass_vfs_get_byte_limit(v)==0);
+  assert(sass_vfs_get_loaded_bytes(v)==4 && sass_vfs_get_loaded_files(v)==2 && reload.releases==0);
+  assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK && reload.loads==1); sass_vfs_release(view);
+  assert(sass_vfs_set_byte_limit(v,3)==SASS_VFS_OK && sass_vfs_get_loaded_bytes(v)==2 && reload.releases==1);
+  assert(sass_vfs_register_copy(v,"/too-large","abc",3,NULL,NULL)==SASS_VFS_LIMIT);
+  assert(sass_vfs_exists(v,"/too-large",&exists)==SASS_VFS_OK && !exists);
+  assert(sass_vfs_get_loaded_bytes(v)==2 && sass_vfs_get_loaded_files(v)==1);
+  sass_vfs_delete(v); assert(reload.releases==1);
+}
+static void preloaded_take_reloads(void) {
+  struct SassVfs* v=vfs_with_limits(2,1); ReleaseCounter initial={0};
+  CustomSource reload={"xy",2,0,0,SASS_VFS_OK}; Source other={"o",1,0,0,SASS_VFS_OK};
+  struct SassVfsBuffer buffer=owned_buffer("aa",2,&initial); struct SassVfsView* view=NULL;
+  assert(v && sass_vfs_register_take(v,"/preloaded",buffer,&reload,load_custom)==SASS_VFS_OK);
+  assert(sass_vfs_register(v,"/other",&other,load)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/preloaded",&view)==SASS_VFS_OK && reload.loads==0);
+  assert(memcmp(sass_vfs_get_view_data(view),"aa",2)==0); sass_vfs_release(view);
+  assert(sass_vfs_acquire(v,"/other",&view)==SASS_VFS_OK && initial.releases==1); sass_vfs_release(view);
+  assert(sass_vfs_acquire(v,"/preloaded",&view)==SASS_VFS_OK && reload.loads==1);
+  assert(memcmp(sass_vfs_get_view_data(view),"xy",2)==0); sass_vfs_release(view);
+  sass_vfs_delete(v); assert(initial.releases==1 && reload.releases==1);
+}
+static void permanent_file_limit_is_atomic(void) {
+  struct SassVfs* v=vfs_with_limits(0,1); bool exists=true;
+  assert(v && sass_vfs_register_copy(v,"/permanent-a","a",1,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_register_copy(v,"/permanent-b","b",1,NULL,NULL)==SASS_VFS_LIMIT);
+  assert(sass_vfs_exists(v,"/permanent-b",&exists)==SASS_VFS_OK && !exists);
+  assert(sass_vfs_get_file_limit(v)==1 && sass_vfs_get_loaded_files(v)==1 && sass_vfs_get_loaded_bytes(v)==1);
+  sass_vfs_delete(v);
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); return TEST_END(); }

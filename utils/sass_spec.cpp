@@ -317,16 +317,17 @@ SassVfsStatus ADDCALL reload_fixture_archive(void* opaque, SassHrx** out) {
     catch (...) { return SASS_VFS_LOAD_FAILED; }
 }
 void ADDCALL destroy_fixture_archive(void* opaque) { delete static_cast<ArchiveProvider*>(opaque); }
-enum SassVfsStatus ADDCALL load_fixture(void* opaque, char** bytes, size_t* length)
+enum SassVfsStatus ADDCALL load_fixture(void* opaque, SassVfsBuffer* buffer)
 {
   VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
+  buffer->bytes = NULL; buffer->length = 0; buffer->release = NULL; buffer->release_cookie = NULL;
   try {
     std::string content;
     if (!read_file(fixture->disk_path, content)) return SASS_VFS_LOAD_FAILED;
     char* copy = static_cast<char*>(sass_alloc_memory(content.empty() ? 1 : content.size()));
     if (!copy) return SASS_VFS_OUT_OF_MEMORY;
     if (!content.empty()) std::memcpy(copy, content.data(), content.size());
-    *bytes = copy; *length = content.size();
+    buffer->bytes = copy; buffer->length = content.size();
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
     catch (...) { return SASS_VFS_LOAD_FAILED; }
@@ -334,7 +335,9 @@ enum SassVfsStatus ADDCALL load_fixture(void* opaque, char** bytes, size_t* leng
 struct FixtureVfs {
   SassVfs* vfs;
   std::list<VfsFixture> fixtures;
-  FixtureVfs() : vfs(sass_vfs_create_with_limits(64u * 1024u * 1024u, 2048)) {}
+  FixtureVfs() : vfs(sass_vfs_create()) {
+    if (vfs && sass_vfs_set_file_limit(vfs, 2048) != SASS_VFS_OK) { sass_vfs_delete(vfs); vfs = NULL; }
+  }
   ~FixtureVfs() { sass_vfs_delete(vfs); }
   bool add(const std::string& path, const std::string& disk, std::string& error) {
     fixtures.push_back(VfsFixture{disk});

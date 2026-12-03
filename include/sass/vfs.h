@@ -14,31 +14,35 @@ enum SassVfsStatus {
   SASS_VFS_PINNED, SASS_VFS_OUT_OF_MEMORY, SASS_VFS_INTERNAL_ERROR
 };
 enum SassVfsDuplicatePolicy { SASS_VFS_DUPLICATE_STRICT = 0, SASS_VFS_DUPLICATE_WARN, SASS_VFS_DUPLICATE_ALLOW };
-/* Any non-NULL output, even on failure, transfers to the VFS and must have
- * been allocated with sass_alloc_memory. Outputs start NULL and zero. */
-typedef enum SassVfsStatus (ADDCALL *SassVfsLoader)(void* cookie, char** bytes, size_t* length);
+/* Release a buffer transferred to the VFS. The cookie must remain valid until
+ * release; NULL selects sass_free_memory. */
+typedef void (ADDCALL *SassVfsBufferRelease)(void* cookie, char* bytes, size_t length);
+struct SassVfsBuffer {
+  char* bytes;
+  size_t length;
+  SassVfsBufferRelease release;
+  void* release_cookie;
+};
+/* Initialize outputs to zero. A non-NULL bytes output transfers to the VFS,
+ * even on failure; it is released with the callback or sass_free_memory. */
+typedef enum SassVfsStatus (ADDCALL *SassVfsLoader)(void* cookie, struct SassVfsBuffer* buffer);
 /* Any non-NULL archive output transfers to the VFS, even on failure. */
 typedef enum SassVfsStatus (ADDCALL *SassVfsHrxLoader)(void* cookie, struct SassHrx** archive);
 typedef void (ADDCALL *SassVfsDestroyCookie)(void* cookie);
 typedef void (ADDCALL *SassVfsWarning)(void* cookie, const char* path);
 /* Create with 64 MiB/1024 backing defaults, strict duplicates, no fallback. */
 ADDAPI struct SassVfs* ADDCALL sass_vfs_create(void);
-/* Zero limits mean unlimited. The base is resolved against the current directory. */
-ADDAPI struct SassVfs* ADDCALL sass_vfs_create_with_limits(size_t byte_limit, size_t file_limit);
-/* Create a VFS with explicit limits and registration policy. */
-ADDAPI struct SassVfs* ADDCALL sass_vfs_create_with_options(size_t byte_limit, size_t file_limit,
-  const char* base, enum SassVfsDuplicatePolicy policy, SassVfsWarning warning, void* warning_cookie, bool disk_fallback);
 /* Destroy after compilers and views; callbacks and cookies must remain valid. */
 ADDAPI void ADDCALL sass_vfs_delete(struct SassVfs* vfs);
 /* The base can change only before any registration or cached fallback entry. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_base(struct SassVfs* vfs, const char* base);
 /* Return the borrowed registration base. */
 ADDAPI const char* ADDCALL sass_vfs_get_base(const struct SassVfs* vfs);
-/* Limit changes evict unpinned backings; failure leaves the cache and limits unchanged. */
+/* Limit changes evict unpinned reloadable backings; failure is atomic. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_byte_limit(struct SassVfs* vfs, size_t limit);
 /* Return the configured payload limit. */
 ADDAPI size_t ADDCALL sass_vfs_get_byte_limit(const struct SassVfs* vfs);
-/* Set the backing limit, evicting unpinned backings if necessary. */
+/* Set the backing limit, evicting unpinned reloadable backings if necessary. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_file_limit(struct SassVfs* vfs, size_t limit);
 /* Return the configured backing limit. */
 ADDAPI size_t ADDCALL sass_vfs_get_file_limit(const struct SassVfs* vfs);
@@ -58,6 +62,18 @@ ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_disk_fallback(struct SassVfs* vfs
 ADDAPI bool ADDCALL sass_vfs_get_disk_fallback(const struct SassVfs* vfs);
 /* NULL loader reads path from disk relative to base. Cookie is borrowed. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path, void* cookie, SassVfsLoader loader);
+/* Register a copy of length bytes. The caller retains its source buffer. An
+ * optional loader cookie is borrowed and loader-provided data uses the buffer
+ * ownership contract above. Its release cookie must outlive the buffer.
+ * Without a loader, this content is non-reclaimable. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register_copy(struct SassVfs* vfs, const char* path,
+  const void* bytes, size_t length, void* loader_cookie, SassVfsLoader loader);
+/* Register owned content. Ownership transfers only on SASS_VFS_OK; on failure
+ * the caller retains buffer.bytes and its release responsibility. The loader
+ * cookie is borrowed; the release cookie must outlive the buffer. Without a
+ * loader, this content is non-reclaimable. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register_take(struct SassVfs* vfs, const char* path,
+  struct SassVfsBuffer buffer, void* loader_cookie, SassVfsLoader loader);
 /* Mount under virtual_path. With NULL loader, reload from source_path on disk,
  * independently of virtual_path; source_path is required then. On success the
  * archive and cookie transfer; on failure neither does. destroy is optional.
@@ -74,7 +90,7 @@ ADDAPI const char* ADDCALL sass_vfs_get_view_data(const struct SassVfsView* view
 ADDAPI size_t ADDCALL sass_vfs_get_view_length(const struct SassVfsView* view);
 /* Release a view and unpin its backing. */
 ADDAPI void ADDCALL sass_vfs_release(struct SassVfsView* view);
-/* Discard a whole unpinned backing; registrations remain. */
+/* Discard a reloadable unpinned backing; permanent content returns INVALID_ARGUMENT. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_discard(struct SassVfs* vfs, const char* path);
 /* Resident payload bytes and backing count; an archive is one backing. */
 ADDAPI size_t ADDCALL sass_vfs_get_loaded_bytes(const struct SassVfs* vfs);

@@ -5,9 +5,11 @@ on Windows) uses this public API. See the [native runner guide](../Readme.md#nat
 
 Include `<sass/vfs.h>` or `<sass.h>`. `sass_vfs_create()` sets a 64 MiB payload
 limit and 1024 resident backings: bounded defaults suitable for ordinary Sass
-projects, not a process memory budget. `sass_vfs_create_with_limits` and
-`sass_vfs_create_with_options` accept explicit limits; zero means unlimited.
-Defaults are strict duplicates, no warning callback and disabled disk fallback.
+projects, not a process memory budget. Configure other values after creation
+with `sass_vfs_set_byte_limit`, `sass_vfs_set_file_limit`, `sass_vfs_set_base`,
+`sass_vfs_set_duplicate_policy`, `sass_vfs_set_warning`, and
+`sass_vfs_set_disk_fallback`; zero limits mean unlimited. Defaults are strict
+duplicates, no warning callback and disabled disk fallback.
 The captured base defaults to the current directory and is not a sandbox.
 Set the base before attaching a compiler: attachment captures it as the compiler's
 default work directory. Relative paths resolve against it. ASCII path letters compare case-insensitively
@@ -28,13 +30,33 @@ as needed. Getters for resident payload and backing count report current usage.
 it. A NULL loader reads the registered path from disk relative to the VFS base,
 independently of disk fallback. Missing/unreadable explicitly registered files
 return `SASS_VFS_LOAD_FAILED`; a registered failure never triggers fallback.
-The cookie is borrowed and must outlive the registration. The loader receives
-initially NULL/zero outputs. Any non-NULL output, on success *or failure*,
-transfers to the VFS and must be allocated by `sass_alloc_memory`; the VFS frees
-it with `sass_free_memory`, including on failure or cache rejection. On success
-the VFS retains the buffer without copying until eviction. Bytes need not be
-NUL-terminated and may contain NUL; NULL is allowed for empty output. A nonzero
-length with NULL is invalid. No separate releaser is used.
+The loader cookie is borrowed and must outlive the registration. A loader fills a
+`SassVfsBuffer` (`bytes`, `length`, `release`, `release_cookie`), initialized by
+the VFS to zero. Any non-NULL `bytes` output transfers to the VFS even when the
+loader returns an error or the cache rejects the result. It is released exactly
+once with the supplied per-buffer callback and cookie, or with
+`sass_free_memory` when `release` is NULL. This applies to failed callbacks as
+well as successful buffers evicted later. Do not retain or free a transferred
+buffer. The callback cookie belongs to that buffer; it is distinct from the
+borrowed loader cookie. Keep the release cookie valid until the VFS invokes
+its releaser. Bytes need not be NUL-terminated and may contain NUL; a NULL
+pointer is allowed for zero-length data, while nonzero length with NULL is
+invalid.
+
+`sass_vfs_register_copy(vfs, path, bytes, length, loader_cookie, loader)` copies
+exactly `length` bytes and leaves the caller's source untouched. With a loader,
+the copied bytes may be evicted and reloaded; without one, the initial copy stays
+resident and cannot be evicted or discarded. Such a permanent entry counts
+against both limits. If its size cannot fit, registration returns
+`SASS_VFS_LIMIT` without changing the cache.
+
+`sass_vfs_register_take(vfs, path, buffer, loader_cookie, loader)` has the same
+reload behavior but accepts an owned `SassVfsBuffer`. Ownership transfers only
+when registration returns `SASS_VFS_OK`; on any failure the caller retains the
+pointer and its release responsibility; keep its release cookie valid until
+that buffer is released. A successful no-loader take is permanent. Both
+registration calls preserve the input's exact byte length and support
+non-terminated and embedded-NUL content.
 
 `sass_vfs_mount_hrx(vfs, virtual_path, source_path, archive, cookie, loader,
 destroy)` registers archive members below the virtual path transactionally.
@@ -54,8 +76,11 @@ members share a pin count and LRU position. Discarding any member discards the
 whole unpinned archive; a pinned sibling prevents discard, eviction and
 replacement. An initial archive that cannot fit is immediately evicted; later
 acquisition fails if it still cannot fit. Otherwise the cache evicts the least
-recently used unpinned backing. Explicit registrations override cached disk
-fallback unless pinned. Enabling fallback applies only to unregistered misses.
+recently used unpinned reloadable backing. Permanent no-loader content cannot be
+evicted or discarded; discarding it returns `SASS_VFS_INVALID_ARGUMENT`, and a
+limit change that cannot fit it fails atomically with `SASS_VFS_LIMIT`. Explicit
+registrations override cached disk fallback unless pinned. Enabling fallback
+applies only to unregistered misses.
 
 Payload accounting sums file lengths and each archive's complete file content
 once, including shadowed members. The file limit and `sass_vfs_get_loaded_files`
