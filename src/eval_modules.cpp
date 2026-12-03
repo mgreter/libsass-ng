@@ -418,12 +418,45 @@ namespace Sass {
 
   }
 
+  void Eval::evaluateConfiguration(WithConfig* rule)
+  {
+    // Inspect the incoming configuration through this forward's filters and prefix,
+    // without consuming it before the target module declares its defaults.
+    WithConfig inherited(rule->parent, {}, false, rule->hasShowFilter,
+      rule->hasHideFilter, rule->varFilters, rule->callFilters, rule->prefix);
+    inherited.isolated = rule->isolated;
+    for (const EnvKey& key : rule->configOrder) {
+      WithConfigVar& variable = rule->config.at(key);
+      if (!variable.expression44) continue;
+      WithConfigVar* outer = variable.isGuarded41
+        ? inherited.getCfgVar(key, nullptr, false) : nullptr;
+      if (outer && outer->value33 && !outer->value33->isaNull()) {
+        variable.value33 = outer->value33;
+        variable.wasOverridden = true;
+      }
+      else {
+        variable.value33 = variable.expression44->accept(this);
+      }
+    }
+  }
+
   Value* Eval::visitForwardRule(ForwardRule* rule)
   {
     // Add this forward rule to the stack trace
     CallStackFrame callframe(logger, {
       rule->pstate(), Strings::forwardRule });
+    // Re-executing an import's explicit forward is rejected before evaluating
+    // its configuration again, unlike a distinct forward of a cached module.
+    if (rule->hasConfig && rule->wasExposed() && rule->root47() &&
+      rule->root47()->isCompiled)
+    {
+      throw Exception::ParserException(compiler,
+        "This module was already loaded, so it "
+        "can't be configured using \"with\".");
+    }
     LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
+    LocalOption<EnvKeyMap<WithConfigVar>> configuration(rule->config, rule->config);
+    evaluateConfiguration(rule);
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {
@@ -468,6 +501,8 @@ namespace Sass {
     CallStackFrame callframe(logger, {
       rule->pstate(), Strings::useRule });
     LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
+    LocalOption<EnvKeyMap<WithConfigVar>> configuration(rule->config, rule->config);
+    evaluateConfiguration(rule);
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {
@@ -838,11 +873,8 @@ namespace Sass {
   void Eval::exposeModule(Stylesheet* root)
   {
 
-    for (auto& var : compiler.getCurrentModule()->varIdxs) {
-      ValueObj& slot(compiler.varRoot.getModVar(var.second));
-      if (slot == nullptr) slot = SASS_MEMORY_NEW(Null, root->pstate());
-    }
-
+    // Unassigned caller slots must remain absent, rather than becoming Sass null.
+    // In particular, loading a module must not predeclare later !global variables.
     size_t i; // find amount of head comments
     for (i = 0; i < current->size(); i++) {
       CssComment* head = current->at(i)->isaCssComment();

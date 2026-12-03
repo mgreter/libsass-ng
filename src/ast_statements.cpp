@@ -33,6 +33,7 @@ namespace Sass {
     // Duplicate entries are overwritten
     for (const WithConfigVar& cfgvar : configs) {
       config[cfgvar.name] = cfgvar;
+      configOrder.emplace_back(cfgvar.name);
     }
   }
 
@@ -40,18 +41,19 @@ namespace Sass {
   {
     // Check if everything was consumed
     for (const auto& cfgvar : config) {
-      if (cfgvar.second.wasAssigned == false) {
-        if (cfgvar.second.isGuarded41 == false) {
-          CallStackFrame csf(logger, cfgvar.second.pstate);
-          throw Exception::RuntimeException(logger, "$" +
-            cfgvar.second.name + " was not declared "
-            "with !default in the @used module.");
-        }
+      if (!cfgvar.second.wasAssigned && !cfgvar.second.wasOverridden) {
+        CallStackFrame csf(logger, cfgvar.second.pstate);
+        // Map-based meta.load()/load-css() configurations identify their keys.
+        sass::string subject = cfgvar.second.expression44
+          ? "This variable" : "$" + cfgvar.second.name;
+        throw Exception::RuntimeException(logger,
+          subject + " was not declared with !default in the @used module.");
       }
     }
   }
 
-  WithConfigVar* WithConfig::getCfgVar(const EnvKey& name, EnvRefs** scope)
+  WithConfigVar* WithConfig::getCfgVar(const EnvKey& name, EnvRefs** scope,
+    bool markUsed)
   {
 
     EnvKey key(name);
@@ -63,7 +65,7 @@ namespace Sass {
         // Found an unguarded value
         if (!varcfg->second.isGuarded41) {
           if (!varcfg->second.isNull()) {
-            env_map_unordered_itval(varcfg).wasAssigned = true;
+            if (markUsed) env_map_unordered_itval(varcfg).wasAssigned = true;
             if (scope) *scope = withcfg->configScope;
             return &env_map_unordered_itval(varcfg);
           }
@@ -88,7 +90,7 @@ namespace Sass {
     while (withcfg) {
       auto varcfg = withcfg->config.find(key);
       if (varcfg != withcfg->config.end()) {
-        env_map_unordered_itval(varcfg).wasAssigned = true;
+        if (markUsed) env_map_unordered_itval(varcfg).wasAssigned = true;
         if (!guarded) {
           guarded = &env_map_unordered_itval(varcfg);
           if (scope) *scope = withcfg->configScope;

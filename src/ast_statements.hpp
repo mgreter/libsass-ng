@@ -33,6 +33,7 @@ namespace Sass {
     ExpressionObj expression44;
     bool isGuarded41 = false;
     bool wasAssigned = false;
+    bool wasOverridden = false;
     bool isNull() const {
       return (value33 && value33->isaNull()) ||
         (expression44 && expression44->isaNullExpression());
@@ -68,8 +69,9 @@ namespace Sass {
 
     sass::string prefix;
 
-    // Our configuration
+    // Our configuration, with source order preserved for expression evaluation.
     EnvKeyMap<WithConfigVar> config;
+    sass::vector<EnvKey> configOrder;
 
     // Value constructor
     WithConfig(
@@ -84,8 +86,9 @@ namespace Sass {
 
     void finalize(Logger& logger);
 
-    // Get value and mark it as used
-    WithConfigVar* getCfgVar(const EnvKey& name, EnvRefs** configScope = nullptr);
+    // Get value, optionally marking it as used.
+    WithConfigVar* getCfgVar(const EnvKey& name, EnvRefs** configScope = nullptr,
+      bool markUsed = true);
 
   };
 

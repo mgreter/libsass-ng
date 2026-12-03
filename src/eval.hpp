@@ -193,6 +193,7 @@ namespace Sass {
     void compileModule(Stylesheet* module);
     void visitStylesheet(Stylesheet* module);
     void exposeModule(Stylesheet* module);
+    void evaluateConfiguration(WithConfig* rule);
 
     sass::vector<WithConfigVar> toWithConfig(Map* withMap, const SourceSpan& pstate);
 

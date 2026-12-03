@@ -3563,13 +3563,54 @@ namespace Sass {
     return compiler.varRoot.getSlotValue(assigne);
   }
 
+  static bool hasRootDeclaration(const StatementVector& statements, const EnvKey& name)
+  {
+    for (const auto& statement : statements) {
+      if (AssignRule* assignment = dynamic_cast<AssignRule*>(statement.ptr())) {
+        if (assignment->ns().empty() && assignment->variable() == name) return true;
+      }
+      else if (IfRule* conditional = dynamic_cast<IfRule*>(statement.ptr())) {
+        if (hasRootDeclaration(conditional->elements(), name)) return true;
+        if (conditional->alternative() && hasRootDeclaration(conditional->alternative()->elements(), name)) return true;
+      }
+      else if (dynamic_cast<ForRule*>(statement.ptr()) ||
+        dynamic_cast<EachRule*>(statement.ptr()) || dynamic_cast<WhileRule*>(statement.ptr()))
+      {
+        if (hasRootDeclaration(static_cast<ParentStatement*>(statement.ptr())->elements(), name)) return true;
+      }
+    }
+    return false;
+  }
+
+  static bool hasDeclaredModuleVariable(const EnvRefs* scope, const EnvKey& name)
+  {
+    if (name.isPrivate()) return false;
+    if (scope->varIdxs.count(name)) return true;
+    if (!scope->module || scope->module->isBuiltIn) return false;
+    Stylesheet* sheet = static_cast<Stylesheet*>(scope->module);
+    if (hasRootDeclaration(sheet->elements(), name)) return true;
+    for (const auto& statement : sheet->elements()) {
+      ForwardRule* forward = dynamic_cast<ForwardRule*>(statement.ptr());
+      if (!forward || !forward->root47()) continue;
+      if (forward->hasHideFilter && forward->varFilters.count(name)) continue;
+      if (forward->hasShowFilter && !forward->varFilters.count(name)) continue;
+      sass::string unprefixed(name.norm());
+      if (!forward->prefix.empty()) {
+        if (unprefixed.compare(0, forward->prefix.size(), forward->prefix) != 0) continue;
+        unprefixed.erase(0, forward->prefix.size());
+      }
+      if (hasDeclaredModuleVariable(forward->root47()->idxs, EnvKey(unprefixed))) return true;
+    }
+    return false;
+  }
+
   Value* Eval::visitAssignRule(AssignRule* a)
   {
     //std::cerr << "visitAssignRule " << a->variable().norm() << "\n";
     // Optimize case where we know to what variable to assign to
     // This should potentially increase performance, but real-time
     // profiling only show a very minor increase (but keep anyway).
-    if (a->vidx().isValid()) {
+    if (a->vidx().isValid() && !a->is_global()) {
       assigne = compiler.varRoot.getVariableSlot(a->vidx());
       ValueObj result = a->value()->accept(this);
       compiler.varRoot.setVariable(a->vidx(),
@@ -3589,24 +3630,12 @@ namespace Sass {
       // If we have a config and the variable is already set
       // we still overwrite the variable beside being guarded
       WithConfigVar* wconf = nullptr;
-      EnvRefs* configScope = nullptr;
       if (wconfig && scope->isInternal53 && a->ns().empty()) {
-        wconf = wconfig->getCfgVar(vname, &configScope);
+        wconf = wconfig->getCfgVar(vname);
       }
       if (wconf) {
-        // Via load-css
-        if (wconf->value33) {
-          if (!wconf->value33->isaNull())
+        if (wconf->value33 && !wconf->value33->isaNull()) {
           result = wconf->value33;
-        }
-        // Via regular load
-        else if (wconf->expression44) {
-          if (!configScope) {
-            throw std::logic_error("Internal error: configuration has no defining scope");
-          }
-          LocalStack<EnvRefs*> definingScope(compiler.envstack, configScope);
-          ValueObj val = wconf->expression44->accept(this);
-          if (!val->isaNull()) result = val;
         }
         a->is_default(wconf->isGuarded41);
       }
@@ -3633,7 +3662,7 @@ namespace Sass {
         for (auto& fwds : rframe->forwards) {
           auto forwardedVar = fwds->varIdxs.find(a->variable());
           if (forwardedVar != fwds->varIdxs.end()) {
-            EnvRef vidx(forwardedVar->second);
+            EnvRef vidx(fwds, forwardedVar->second);
             auto& value = compiler.varRoot.getVariable(vidx);
             if (value != nullptr) hasVar = true;
           }
@@ -3649,10 +3678,21 @@ namespace Sass {
         }
       }
 
+      // Dart Sass treats a nested !global assignment to a declared global-module
+      // member differently from a root assignment that creates a new local slot.
+      if (!hasVar && compiler.getCurrentScope() != rframe) {
+        for (const EnvRefs* forwarded : rframe->forwards) {
+          if (hasDeclaredModuleVariable(forwarded, a->variable())) {
+            hasVar = true;
+            break;
+          }
+        }
+      }
+
       if (hasVar == false) {
 
-        // Check if we are at the global scope
-        if (compiler.envstack.size() == 1) {
+        // Module roots may have the importing stylesheet below them on the stack.
+        if (compiler.getCurrentScope() == rframe) {
           logger.addDeprecation(a->pstate(), Logger::WARN_GLOBAL_ASSIGN, []() {
             return "As of LibSass 5.0.0, !global assignments won't be able to declare new variables.\n"
               "\nSince this assignment is at the root of the stylesheet, the !global"
