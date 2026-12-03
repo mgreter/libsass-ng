@@ -63,6 +63,13 @@ extern "C" {
   ADDAPI void ADDCALL sass_getopt_populate_arguments(struct SassGetOpt* getopt);
 
   // Parse one config string at a time, as you would normally do with main `argv`.
+  // Short option arguments may be attached, e.g. `-j24`, `-vj24`, or
+  // `-j=24`. The remaining characters are the value, including any later
+  // `=` or `-`. For compatibility, a cluster containing only flags and
+  // optional-argument options is parsed as a cluster with defaults instead.
+  // To disambiguate an optional value, use `-x=value`. Values are trimmed
+  // as with other parser inputs. `--` is a positional value, not an end-of-
+  // options marker; callers that want that convention must handle it.
   ADDAPI void ADDCALL sass_getopt_parse(struct SassGetOpt* getopt, const char* arg);
 
   // Return string with the full help message describing all commands
@@ -81,9 +88,9 @@ extern "C" {
     const bool boolean,
     // Name of required argument
     const char* argument,
-    // Make argument optional. An optional argument is given either via
-    // `--name=value`, or as the next item if that is not an option (for
-    // enums only if it is a valid enum, otherwise it's a regular argument).
+    // Make argument optional. An optional argument may be attached as above,
+    // given via `--name=value`, or as the next item if that is not an option
+    // (for enums only if it is a valid enum, otherwise it's a regular argument).
     const bool optional,
     // Value passed to the callback if the optional argument is omitted
     // (an enum name for enum options). If NULL, a zeroed value is passed

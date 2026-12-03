@@ -503,6 +503,47 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
     getopt_check_required_option(getopt);
     sass::vector<const SassOption*> opts;
 
+    // Preserve clusters that were already valid when optional arguments
+    // defaulted between short options; otherwise the first argument wins.
+    if (arg[1] != '-' && arg.size() > 2) {
+      for (size_t i = 1; i < arg.size(); ++i) {
+        auto matches = find_short_options(getopt, arg[i]);
+        if (matches.size() != 1) break;
+        const SassOption* option = matches[0];
+        if (!option->argument) continue;
+        if (i + 1 == arg.size()) {
+          if (option->optional) break;
+          for (size_t j = 1; j <= i; ++j) {
+            sass::string short_option("-"); short_option += arg[j];
+            getopt_parse(getopt, short_option.c_str());
+            if (getopt->compiler.state) return;
+          }
+          return;
+        }
+        bool old_cluster = option->optional;
+        for (size_t j = i + 1; old_cluster && j < arg.size(); ++j) {
+          auto suffix = find_short_options(getopt, arg[j]);
+          if (suffix.size() > 1) break;
+          if (suffix.empty() || (suffix[0]->argument && !suffix[0]->optional))
+            old_cluster = false;
+        }
+        if (old_cluster) break;
+        for (size_t j = 1; j <= i; ++j) {
+          sass::string short_option("-"); short_option += arg[j];
+          getopt_parse(getopt, short_option.c_str());
+          if (getopt->compiler.state) return;
+        }
+        sass::string short_option("-"); short_option += arg[i];
+        size_t start = i + 1;
+        if (arg[start] == '=') ++start;
+        sass::string attached = arg.substr(start);
+        getopt->wasAssignment = short_option;
+        getopt_parse(getopt, attached.c_str());
+        getopt->wasAssignment.clear();
+        return;
+      }
+    }
+
     // Check if we have some assignment
     size_t assign = arg.find_first_of('=');
     if (assign != std::string::npos) {
