@@ -1,4 +1,5 @@
 #include "string_utils.hpp"
+#include "file.hpp"
 #include <sass.h>
 #include <cassert>
 #include <cstdio>
@@ -406,8 +407,59 @@ static void check_lookup_allocation_failures()
   }
 }
 
-int main()
+static void check_pwd_allocation_failures()
 {
+#if defined(TEST_API_995_STATIC_RUNTIME) && !defined(SASS_CUSTOM_ALLOCATOR)
+  const sass::string expected = Sass::get_pwd();
+  assert(!expected.empty() && expected.back() == '/');
+  allocation_count = 0;
+  fail_after = 1000000;
+  {
+    const sass::string result = Sass::get_pwd();
+    fail_after = -1;
+    assert(result == expected);
+  }
+  const size_t count = allocation_count;
+  if (count == 0) {
+    std::fputs("SKIP: current-directory path uses no intercepted allocations on this runtime\n", stderr);
+    return;
+  }
+  assert(count < 1000000);
+  for (size_t i = 0; i < count; ++i) {
+    const long live_before = live_allocations;
+    const size_t failed_before = failures;
+    bool caught = false;
+    fail_after = static_cast<long>(i);
+    try {
+      const sass::string result = Sass::get_pwd();
+      fail_after = -1;
+    }
+    catch (const std::bad_alloc&) {
+      fail_after = -1;
+      caught = true;
+    }
+    assert(caught && failures == failed_before + 1);
+    assert(live_allocations == live_before);
+    {
+      const sass::string recovered = Sass::get_pwd();
+      assert(recovered == expected);
+    }
+    assert(live_allocations == live_before);
+  }
+#else
+  std::fputs("SKIP: current-directory allocation sweep requires TEST_API_995_STATIC_RUNTIME and the standard allocator\n", stderr);
+#endif
+}
+
+int main(int argc, char** argv)
+{
+  // Run from an existing directory whose path fills the string capacity to
+  // exercise allocation while appending the normalized trailing slash.
+  if (argc == 2 && std::strcmp(argv[1], "--pwd-only") == 0) {
+    check_pwd_allocation_failures();
+    std::puts("Current-directory allocation cleanup passed");
+    return 0;
+  }
   check_ambiguous_option_allocation_failures(true);
   check_ambiguous_option_allocation_failures(false);
   check_lookup_allocation_failures();
