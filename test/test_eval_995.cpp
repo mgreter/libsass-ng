@@ -52,6 +52,32 @@ static void test_standalone_statement_errors()
   assert(caught);
 }
 
+static void test_mixin_callable_contract()
+{
+  SourceSpan span = SourceSpan::internal32("eval-995");
+  Compiler compiler;
+  Logger logger;
+  Eval eval(compiler, logger);
+  EnvKey name(sass::string("example"));
+  CallableSignatureObj signature = SASS_MEMORY_NEW(CallableSignature, span);
+  CallableArgumentsObj args = SASS_MEMORY_NEW(CallableArguments, span, ExpressionVector(), nullptr);
+  CallableDeclarationObj rule = SASS_MEMORY_NEW(FunctionRule, SourceSpan(span), name, signature.ptr());
+  UserDefinedCallableObj function = SASS_MEMORY_NEW(UserDefinedCallable, span, name, rule);
+  PlainCssCallableObj cssFunction = SASS_MEMORY_NEW(PlainCssCallable, span, name);
+  Callable* callables[] = { function.ptr(), cssFunction.ptr() };
+  const char* messages[] = { "Include doesn't reference a mixin!", "Mixin has no callable associated." };
+  for (size_t i = 0; i < 2; ++i) {
+    bool caught = false;
+    try { ValueObj result = eval.applyMixin(span, name, callables[i], nullptr, args); }
+    catch (const Exception::RuntimeException& error) {
+      caught = true;
+      assert(typeid(error) == typeid(Exception::RuntimeException));
+      assert(std::strcmp(error.what(), messages[i]) == 0);
+    }
+    assert(caught);
+  }
+}
+
 static void test_adjacent_calculation_contract()
 {
   SourceSpan span = SourceSpan::internal32("eval-995");
@@ -218,6 +244,7 @@ static void test_forward_already_loaded_with_config()
 int main()
 {
   test_standalone_statement_errors();
+  test_mixin_callable_contract();
   test_adjacent_calculation_contract();
   test_interpolated_values();
   test_forwarded_prefix_mismatch();
