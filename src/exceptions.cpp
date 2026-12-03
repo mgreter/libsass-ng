@@ -260,7 +260,7 @@ namespace Sass {
           superfluous.emplace_back(pair.first.orig());
         }
       }
-      return "No argument named " +
+      return "No " + pluralize("parameter", superfluous.size()) + " named " +
         toSentence(superfluous, "or", "$") + ".";
     }
 
