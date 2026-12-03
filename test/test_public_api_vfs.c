@@ -476,4 +476,17 @@ static void permanent_file_limit_is_atomic(void) {
   assert(sass_vfs_get_file_limit(v)==1 && sass_vfs_get_loaded_files(v)==1 && sass_vfs_get_loaded_bytes(v)==1);
   sass_vfs_delete(v);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); return TEST_END(); }
+static void failed_preload_does_not_evict(void) {
+  struct SassVfs* v=vfs_with_limits(3,2); CustomSource reload={"r",1,0,0,SASS_VFS_OK};
+  ReleaseCounter rejected={0}; struct SassVfsBuffer buffer=owned_buffer("zz",2,&rejected);
+  struct SassVfsView* view=NULL;
+  assert(v && sass_vfs_register_copy(v,"/permanent","pp",2,NULL,NULL)==SASS_VFS_OK);
+  assert(sass_vfs_register(v,"/reload",&reload,load_custom)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK); sass_vfs_release(view);
+  assert(sass_vfs_register_take(v,"/new",buffer,NULL,NULL)==SASS_VFS_LIMIT && rejected.releases==0);
+  assert(sass_vfs_get_loaded_bytes(v)==3 && sass_vfs_get_loaded_files(v)==2 && reload.releases==0);
+  assert(sass_vfs_acquire(v,"/reload",&view)==SASS_VFS_OK && reload.loads==1 && reload.releases==0);
+  sass_vfs_release(view); tracked_release(&rejected,buffer.bytes,buffer.length);
+  sass_vfs_delete(v); assert(rejected.releases==1 && reload.releases==1);
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); TEST_RUN(failed_preload_does_not_evict()); return TEST_END(); }
