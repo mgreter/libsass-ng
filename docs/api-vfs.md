@@ -58,6 +58,23 @@ that buffer is released. A successful no-loader take is permanent. Both
 registration calls preserve the input's exact byte length and support
 non-terminated and embedded-NUL content.
 
+`sass_vfs_file_borrow` registers caller-owned bytes without modification or
+release. They must remain valid and unchanged until eviction, replacement or
+VFS deletion, and until all views are released. Without a reload loader the
+backing is non-evictable and counts against byte and file limits. Pinned
+backings cannot be replaced or discarded. Failed registration retains no
+reference. The optional legacy reload loader provides owned output.
+
+`sass_vfs_register_content_loader` distinguishes `SASS_VFS_BUFFER_OWNED`
+from `SASS_VFS_BUFFER_BORROWED` for each output. Owned non-NULL output
+transfers even on loader failure and is released once with its callback or
+`sass_free_memory`; borrowed output is never released, including on failure.
+Successful borrowed output remains valid until eviction, replacement or VFS
+deletion and all views are released. An invalid ownership value is rejected
+without transfer. Reloading invokes the loader again. Release callbacks and
+cookies must remain valid until release; callbacks must not throw. Paths are
+copied; payloads are length-aware and may contain NUL.
+
 `sass_vfs_mount_hrx(vfs, virtual_path, source_path, archive, cookie, loader,
 destroy)` registers archive members below the virtual path transactionally.
 On success ownership of archive and cookie transfers to the VFS; on failure the

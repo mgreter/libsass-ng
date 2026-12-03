@@ -18,9 +18,12 @@ void release_buffer(char* bytes, size_t length, SassVfsBufferRelease release, vo
   if (!bytes) return;
   try { if (release) release(cookie, bytes, length); else sass_free_memory(bytes); } catch (...) {}
 }
+/* A borrowed buffer is never released by the VFS. */
+void ADDCALL retain_borrowed(void*, char*, size_t) {}
 struct Backing {
   void* cookie;
   SassVfsLoader loader;
+  SassVfsContentLoader content_loader;
   SassVfsHrxLoader hrx_loader;
   SassVfsDestroyCookie destroy;
   SassVfsBufferRelease release;
@@ -32,14 +35,14 @@ struct Backing {
   size_t pins, refs, size;
   bool loaded, disk, fallback, hrx, owned;
   std::list<Backing*>::iterator lru;
-  Backing() : cookie(NULL), loader(NULL), hrx_loader(NULL), destroy(NULL), release(NULL),
+  Backing() : cookie(NULL), loader(NULL), content_loader(NULL), hrx_loader(NULL), destroy(NULL), release(NULL),
     release_cookie(NULL), archive(NULL), bytes(NULL), pins(0), refs(0), size(0), loaded(false), disk(false), fallback(false), hrx(false), owned(false) {}
   ~Backing() {
     if (hrx) sass_hrx_delete(archive);
     else release_buffer(bytes, size, release, release_cookie);
     if (owned && destroy) { try { destroy(cookie); } catch (...) {} }
   }
-  bool reloadable() const { return hrx ? (hrx_loader != NULL || !disk_path.empty()) : (loader != NULL || disk); }
+  bool reloadable() const { return hrx ? (hrx_loader != NULL || !disk_path.empty()) : (loader != NULL || content_loader != NULL || disk); }
 };
 struct Entry {
   std::shared_ptr<Backing> backing;
@@ -294,14 +297,14 @@ const char* ADDCALL sass_vfs_get_base(const struct SassVfs* vfs) { return vfs ? 
 /* Release the owned object. */
 void ADDCALL sass_vfs_delete(struct SassVfs* vfs) { delete vfs; }
 /* Register a lazily loaded path. */
-enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path,
-  void* cookie, SassVfsLoader loader) {
+static enum SassVfsStatus register_loader(struct SassVfs* vfs, const char* path,
+  void* cookie, SassVfsLoader loader, SassVfsContentLoader content_loader) {
   if (!vfs || !path || !*path) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
     std::shared_ptr<Backing> backing(new Backing);
-    backing->cookie = cookie; backing->loader = loader; backing->refs = 1;
-    if (!loader) { backing->disk = true; backing->disk_path = resolved; }
+    backing->cookie = cookie; backing->loader = loader; backing->content_loader = content_loader; backing->refs = 1;
+    if (!loader && !content_loader) { backing->disk = true; backing->disk_path = resolved; }
     std::map<std::string, Entry>::iterator entry = vfs->entries.find(resolved);
     bool duplicate = entry != vfs->entries.end() && !entry->second.backing->fallback;
     if (duplicate && vfs->policy == SASS_VFS_DUPLICATE_STRICT) return SASS_VFS_EXISTS;
@@ -317,6 +320,15 @@ enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* pa
     }
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+}
+/* Register a lazily loaded path using the legacy owned loader contract. */
+enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path,
+  void* cookie, SassVfsLoader loader) { return register_loader(vfs, path, cookie, loader, NULL); }
+/* Register a loader with explicit ownership on each result. */
+enum SassVfsStatus ADDCALL sass_vfs_register_content_loader(struct SassVfs* vfs, const char* path,
+  void* cookie, SassVfsContentLoader loader) {
+  if (!loader) return SASS_VFS_INVALID_ARGUMENT;
+  return register_loader(vfs, path, cookie, NULL, loader);
 }
 /* Register a file copy; without a loader its backing is never evicted. */
 enum SassVfsStatus ADDCALL sass_vfs_file_copy(struct SassVfs* vfs, const char* path,
@@ -348,6 +360,16 @@ enum SassVfsStatus ADDCALL sass_vfs_file_take(struct SassVfs* vfs, const char* p
   catch (...) { if (!buffer.bytes) sass_free_memory(bytes); return SASS_VFS_INTERNAL_ERROR; }
   if (status != SASS_VFS_OK && !buffer.bytes) sass_free_memory(bytes);
   return status;
+}
+/* Register borrowed file data without transferring ownership. */
+enum SassVfsStatus ADDCALL sass_vfs_file_borrow(struct SassVfs* vfs, const char* path,
+  const void* bytes, size_t length, void* loader_cookie, SassVfsLoader loader) {
+  if (!vfs || !path || !*path || (!bytes && length)) return SASS_VFS_INVALID_ARGUMENT;
+  static const char empty = 0;
+  char* data = const_cast<char*>(bytes ? static_cast<const char*>(bytes) : &empty);
+  try { return register_owned(vfs, path, data, length, retain_borrowed, NULL, loader_cookie, loader); }
+  catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+  catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }
 /* Mount an owned archive under a virtual path. */
 enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* path,
@@ -464,6 +486,15 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
           if (!content.buffer.bytes) return SASS_VFS_OUT_OF_MEMORY;
           if (content.buffer.length) std::memcpy(content.buffer.bytes, disk_bytes.data(), content.buffer.length);
         }
+      } else if (backing->content_loader) {
+        SassVfsContent output = { NULL, 0, SASS_VFS_BUFFER_OWNED, NULL, NULL };
+        status = backing->content_loader(backing->cookie, &output);
+        if (output.ownership != SASS_VFS_BUFFER_OWNED && output.ownership != SASS_VFS_BUFFER_BORROWED)
+          return SASS_VFS_INVALID_ARGUMENT;
+        content.buffer.bytes = const_cast<char*>(output.bytes);
+        content.buffer.length = output.length;
+        content.buffer.release = output.ownership == SASS_VFS_BUFFER_BORROWED ? retain_borrowed : output.release;
+        content.buffer.release_cookie = output.release_cookie;
       } else status = backing->loader(backing->cookie, &content.buffer);
       if (status != SASS_VFS_OK) return status;
       if (!backing->hrx && !content.buffer.bytes && content.buffer.length) return SASS_VFS_LOAD_FAILED;

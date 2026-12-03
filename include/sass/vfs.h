@@ -26,6 +26,21 @@ struct SassVfsBuffer {
 /* Initialize outputs to zero. A non-NULL bytes output transfers to the VFS,
  * even on failure; it is released with the callback or sass_free_memory. */
 typedef enum SassVfsStatus (ADDCALL *SassVfsLoader)(void* cookie, struct SassVfsBuffer* buffer);
+/* Extended loader output distinguishes borrowed bytes from transferred bytes.
+ * OWNED with NULL release uses sass_free_memory. On any loader return, OWNED
+ * bytes transfer to the VFS; BORROWED bytes are never released or modified.
+ * Borrowed output must remain valid until its backing is discarded, replaced,
+ * or the VFS is deleted, and all views released. The cookie is borrowed.
+ * Invalid ownership values are rejected and transfer no ownership. */
+enum SassVfsBufferOwnership { SASS_VFS_BUFFER_OWNED = 0, SASS_VFS_BUFFER_BORROWED };
+struct SassVfsContent {
+  const char* bytes;
+  size_t length;
+  enum SassVfsBufferOwnership ownership;
+  SassBufferRelease release;
+  void* release_cookie;
+};
+typedef enum SassVfsStatus (ADDCALL *SassVfsContentLoader)(void* cookie, struct SassVfsContent* content);
 /* Any non-NULL archive output transfers to the VFS, even on failure. */
 typedef enum SassVfsStatus (ADDCALL *SassVfsHrxLoader)(void* cookie, struct SassHrx** archive);
 typedef void (ADDCALL *SassVfsDestroyCookie)(void* cookie);
@@ -62,6 +77,9 @@ ADDAPI enum SassVfsStatus ADDCALL sass_vfs_set_disk_fallback(struct SassVfs* vfs
 ADDAPI bool ADDCALL sass_vfs_get_disk_fallback(const struct SassVfs* vfs);
 /* NULL loader reads path from disk relative to base. Cookie is borrowed. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path, void* cookie, SassVfsLoader loader);
+/* Register a loader with explicit per-result ownership; loader is required. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_register_content_loader(struct SassVfs* vfs, const char* path,
+  void* cookie, SassVfsContentLoader loader);
 /* Register a copy of length bytes. The caller retains its source buffer. An
  * optional loader cookie is borrowed and loader-provided data uses the buffer
  * ownership contract above. Its release cookie must outlive the buffer.
@@ -75,6 +93,14 @@ ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_copy(struct SassVfs* vfs, const 
  * loader, this content has the same non-evictable lifetime as file_copy. */
 ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_take(struct SassVfs* vfs, const char* path,
   struct SassVfsBuffer buffer, void* loader_cookie, SassVfsLoader loader);
+/* Register borrowed bytes without copying, mutation or release. The bytes
+ * must remain valid and unchanged until eviction, replacement or VFS deletion,
+ * and until all views have been released. A loader enables eviction and uses
+ * the legacy owned-output contract; without one the backing is non-evictable.
+ * Borrowed bytes count toward limits. On failure no reference is retained.
+ * NULL bytes are allowed only for zero length. */
+ADDAPI enum SassVfsStatus ADDCALL sass_vfs_file_borrow(struct SassVfs* vfs, const char* path,
+  const void* bytes, size_t length, void* loader_cookie, SassVfsLoader loader);
 /* Mount under virtual_path. With NULL loader, reload from source_path on disk,
  * independently of virtual_path; source_path is required then. On success the
  * archive and cookie transfer; on failure neither does. destroy is optional.
