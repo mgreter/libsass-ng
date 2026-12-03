@@ -513,6 +513,97 @@ if the existing allocation tests do not establish this contract.
   canonical compiler version, and separate reasonable implementation differences
   from actual behavior bugs before changing expectations.
 
+## Further investigation handoff (2026-12-03, after second pass)
+
+This is the consolidated remaining inventory, not a new claim of discovered
+production failures. The previous fixes and their full-suite results remain
+valid. Keep reproduced differences, unsupported internal usage and suggested
+next experiments distinct. No further production investigation was performed
+while preparing this handoff.
+
+### Correctness and compatibility priorities
+
+1. **Generic pseudo identity, hashing and ordering (observed residual).** The
+   structural dispatch fix does not normalize equality for `:hover`/`:HOVER` or
+   argument-only nth selectors. Check selector equality, deduplication, extension
+   indexing and containment together. Establish public witnesses first; any
+   equality change must preserve equal-key hash and ordering invariants and must
+   not merge distinct vendor prefixes or case-sensitive argument contents.
+2. **Module forwarding/configuration (reproduced, still blocked).** Preserve
+   original lead 4 and its configuration-consumption reproducer. Separately
+   recover the diagnostic-priority probe before claiming it is reproduced.
+   Descriptive variable names must remain in errors. Do not retry the rejected
+   evaluator task or apply its incomplete patch through another route.
+3. **At-root retained contexts (reproduced, still blocked).** Original lead 5
+   records opposite-direction discrepancies for unknown at-rules and keyframes.
+   They need separate expected outcomes, not a blanket flag reset/reinstatement.
+   No evaluator fix was integrated.
+4. **Nested-import intermittency (historical, not currently reproduced).** Both
+   subsequent clean full spec runs pass the old fixture. This does not explain
+   the historical access violation. Preserve invocation/path evidence and do
+   not conflate an earlier runner failure with a proven lifetime root cause.
+5. **Pre-error warning ordering (measured compatibility difference).** The bounded
+   full-stderr audit found 12 differences out of 201 cases; all primary error
+   suffixes match. Dart agrees with some LibSass pre-error global warnings and
+   suppresses others. Compare argument-count/type validation versus deprecation
+   emission per builtin before choosing production changes or complete
+   implementation-specific fixtures. This remains separate from the blocked
+   evaluator work; no retry is implied by recording it.
+6. **Borrowed options and source-backed diagnostics (internal contract only).**
+   Direct temporary construction is rejected, but forwarding/conversions and
+   moved emitters still rely on owner lifetime. Source-less rendering remains
+   unsupported. A valid failing production caller is needed before an ownership
+   redesign; existing invalid test setups are not public API bug witnesses.
+7. **Broader color roundtrip matrix (proposed experiment, not a found bug).** The
+   new regression covers lightness 110%, selected missing channels, alpha and
+   expanded/compressed syntax. Extend to negative lightness, exact 0/100%
+   boundaries, missing lightness/alpha and combinations across Lab/LCH/OKLab/
+   OKLCH. Check channel/missingness preservation, not only that emitted CSS
+   reparses or contains relative syntax. Do not assume CSS clamping and Sass
+   normalization should be identical, or change intentional OK-space behavior
+   without differential evidence.
+
+### Persistent validation gaps worth addressing
+
+8. **Standalone sources are not all in the native Makefile.** A current inventory
+   finds 17 `test_*.cpp` sources whose names never appear in `test\Makefile`:
+   `test_btree_iterator`, `test_color_hex`, `test_compact_layout_state`,
+   `test_debugger_hex`, `test_enum_fallbacks`, `test_fast_float_features`,
+   `test_hash_seed`, `test_interface_destruction`, `test_logger_diagnostics`,
+   `test_map_iterator`, `test_module_comment_imports`, `test_ordered_hash_lookup`,
+   `test_rest_arguments`, `test_small_vector_capacity`, `test_string_insert`,
+   `test_superselector`, and `test_unicode`. All passed the manual standalone
+   sweep, but the normal native aggregate does not name them. Also check existing
+   named targets that are not aggregate prerequisites before wiring everything;
+   source counts and target counts are not interchangeable. This establishes a
+   native-Makefile discovery gap, not that every CI system omits these tests.
+9. **Make cross-configuration validation reproducible in the repository.** The
+   complete standalone sweep, 97-TU MSVC/ASAN build and nine-suite optimized
+   Release matrix are orchestrated by local session scripts, not a new committed
+   runner. Preserve their commands/inventory in supported tooling and confirm CI
+   discovery rather than relying on this machine's successful run. Keep test
+   assertions enabled when validating an NDEBUG production library. The broad
+   runtime suite currently selects JSON expectations using the test translation
+   unit's NDEBUG, which can disagree with the linked library; split or explicitly
+   describe library-mode expectations instead of disabling all test assertions.
+10. **Allocator and fault-injection configuration matrix.** The default GCC
+    standalone run skips the custom-allocator test; MSVC explicitly skips the
+    GNU-wrapper fault suite. Results do not establish the cross-product of
+    allocator enabled/disabled, static/dynamic runtime and compiler/platform.
+    Validate supported combinations before changing allocator/container ownership
+    or failure handling; do not mark unsupported interception as exercised.
+11. **Fresh coverage and diagnostic provenance.** The 99.28547% measurement
+    predates both fix rounds, and the 201-case complete-stderr audit is not a full
+    spec diagnostic audit. Remeasure only with matching clean sources, compiler
+    options, discovered tests and isolated counters. Preserve Debug/Release and
+    platform skip distinctions; passing all normal specs is not proof of complete
+    warning/trace equality.
+
+**Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
+benefit; the shadowed color branch and one-hot color flags are already resolved.
+Do not reopen fixed Boolean/quote/path/status/remainder defects merely because
+original historical descriptions remain earlier in this document.
+
 ## Remaining follow-up sequence
 
 1. Resume evaluator work only when the blocked investigation can be performed
