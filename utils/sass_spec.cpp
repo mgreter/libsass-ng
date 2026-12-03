@@ -8,6 +8,9 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <list>
+#include <memory>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -117,21 +120,43 @@ bool list_dir(const std::string& path, std::vector<DirItem>& items, std::string&
 std::string absolute_path(std::string path)
 {
   std::replace(path.begin(), path.end(), '\\', '/');
-  if (!path.empty() && (path[0] == '/' || (path.size() > 2 && path[1] == ':' && path[2] == '/'))) return path;
-  std::vector<char> cwd(1024);
-  while (true) {
+  if (path.empty() || !(path[0] == '/' || (path.size() > 2 && path[1] == ':' && path[2] == '/'))) {
+    std::vector<char> cwd(1024);
+    while (true) {
 #ifdef _WIN32
-    if (_getcwd(&cwd[0], static_cast<int>(cwd.size()))) break;
+      if (_getcwd(&cwd[0], static_cast<int>(cwd.size()))) break;
 #else
-    if (getcwd(&cwd[0], cwd.size())) break;
+      if (getcwd(&cwd[0], cwd.size())) break;
 #endif
-    if (errno != ERANGE || cwd.size() > 1024 * 1024) return std::string();
-    cwd.resize(cwd.size() * 2);
+      if (errno != ERANGE || cwd.size() > 1024 * 1024) return std::string();
+      cwd.resize(cwd.size() * 2);
+    }
+    std::string base(&cwd[0]);
+    std::replace(base.begin(), base.end(), '\\', '/');
+    path = base + "/" + path;
   }
-  std::string base(&cwd[0]);
-  std::replace(base.begin(), base.end(), '\\', '/');
-  return base + "/" + path;
+  std::string prefix;
+  size_t start;
+  if (path.size() > 2 && path[1] == ':') { prefix = path.substr(0, 3); start = 3; }
+  else if (path.size() > 1 && path[0] == '/' && path[1] == '/') { prefix = "//"; start = 2; }
+  else { prefix = "/"; start = 1; }
+  std::vector<std::string> components;
+  while (start <= path.size()) {
+    size_t end = path.find('/', start);
+    if (end == std::string::npos) end = path.size();
+    std::string component = path.substr(start, end - start);
+    if (component == "..") { if (!components.empty()) components.pop_back(); }
+    else if (!component.empty() && component != ".") components.push_back(component);
+    if (end == path.size()) break;
+    start = end + 1;
+  }
+  for (size_t i = 0; i < components.size(); ++i) {
+    if (prefix.back() != '/') prefix += '/';
+    prefix += components[i];
+  }
+  return prefix;
 }
+
 std::string trim(std::string s)
 {
   size_t first = s.find_first_not_of(" \t\r\n");
@@ -162,6 +187,12 @@ std::string normalized_diagnostic(std::string s, const std::string& work, const 
     size_t pos = 0;
     while (!paths[i].empty() && (pos = s.find(paths[i], pos)) != std::string::npos) {
       size_t end = pos + paths[i].size();
+      if (pos > 0) {
+        char before = s[pos - 1];
+        if ((before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z') ||
+            (before >= '0' && before <= '9') || before == '_' || before == '-' ||
+            before == '.' || before == '/' || before == '\\') { pos = end; continue; }
+      }
       if (end < s.size() && s[end] != '/' && s[end] != '\\' && s[end] != ':' && s[end] != '\n' && s[end] != ' ') { pos = end; continue; }
       s.replace(pos, paths[i].size(), virtual_root);
       pos += virtual_root.size();
@@ -242,60 +273,6 @@ bool discover(const std::string& root, const std::string& relative,
   }
   return true;
 }
-struct Snapshot {
-  std::string root;
-  std::vector<hrx_fs::CreatedPath> created;
-  std::set<std::string> directories;
-  unsigned long long bytes;
-  Snapshot(const std::string& path) : root(path), bytes(0) {}
-  bool directory(const std::string& relative, std::string& error) {
-    std::string path = root;
-    size_t pos = 0;
-    while (pos < relative.size()) {
-      size_t slash = relative.find('/', pos);
-      if (slash == std::string::npos) slash = relative.size();
-      std::string part = relative.substr(pos, slash - pos);
-      if (part.empty() || part == "." || part == ".." || !hrx_fs::safe_component(part)) { error = "unsafe snapshot path: " + relative; return false; }
-      path += "/" + part;
-      if (!directories.count(path)) {
-        if (created.size() >= 1000000u) { error = "snapshot entry limit exceeded at " + relative; return false; }
-        if (hrx_fs::create_dir(path) != 0) { error = "snapshot directory collision: " + path; return false; }
-        created.push_back(hrx_fs::CreatedPath{path, true});
-        directories.insert(path);
-      }
-      pos = slash + 1;
-    }
-    return true;
-  }
-  bool file(const std::string& relative, const char* data, size_t length, std::string& error) {
-    size_t slash = relative.find_last_of('/');
-    const std::string parent = slash == std::string::npos ? "" : relative.substr(0, slash);
-    const std::string leaf = slash == std::string::npos ? relative : relative.substr(slash + 1);
-    if (leaf.empty() || leaf == "." || leaf == ".." || !hrx_fs::safe_component(leaf) || !directory(parent, error)) {
-      if (error.empty()) error = "unsafe snapshot file: " + relative;
-      return false;
-    }
-    if (length > 64u * 1024u * 1024u || bytes + length > 4ull * 1024ull * 1024ull * 1024ull || created.size() >= 1000000u) {
-      error = "snapshot resource limit exceeded at " + relative; return false;
-    }
-    const std::string path = root + "/" + relative;
-    int fd = hrx_fs::create_file(path);
-    if (fd < 0) { error = "snapshot file collision or creation failure: " + path; return false; }
-    created.push_back(hrx_fs::CreatedPath{path, false});
-    size_t written = 0;
-    bool ok = true;
-    while (written < length) {
-      unsigned int nbytes = static_cast<unsigned int>(std::min(length - written, static_cast<size_t>(65536)));
-      int n = hrx_fs::write_fd(fd, data + written, nbytes);
-      if (n <= 0) { ok = false; break; }
-      written += static_cast<size_t>(n);
-    }
-    if (hrx_fs::close_fd(fd) != 0) ok = false;
-    if (!ok) { error = "cannot write snapshot file: " + path; return false; }
-    bytes += length;
-    return true;
-  }
-};
 
 bool inventory(const std::string& root, const std::string& relative, std::vector<std::string>& dirs,
                std::vector<std::string>& files, std::vector<std::string>& archives, std::string& error)
@@ -314,38 +291,85 @@ bool inventory(const std::string& root, const std::string& relative, std::vector
   return true;
 }
 
-bool build_snapshot(Snapshot& snapshot, const std::string& source, const std::vector<std::string>& dirs,
-                    const std::vector<std::string>& files, const std::vector<std::string>& archives, std::string& error)
+struct VfsFixture {
+  std::string disk_path;
+  SassHrx* archive;
+  size_t index;
+};
+enum SassVfsStatus ADDCALL load_fixture(void* opaque, const char** bytes, size_t* length)
 {
-  if (hrx_fs::create_dir(snapshot.root) != 0) { error = "cannot create new work directory " + snapshot.root; return false; }
-  snapshot.created.push_back(hrx_fs::CreatedPath{snapshot.root, true});
-  snapshot.directories.insert(snapshot.root);
-  for (size_t i = 0; i < dirs.size(); ++i) if (!snapshot.directory(dirs[i], error)) return false;
-  for (size_t i = 0; i < files.size(); ++i) {
-    std::string data;
-    if (!read_file(source + "/" + files[i], data)) { error = "cannot read snapshot file or file exceeds 64 MiB: " + files[i]; return false; }
-    if (!snapshot.file(files[i], data.data(), data.size(), error)) return false;
-  }
-  for (size_t i = 0; i < archives.size(); ++i) {
-    std::string data;
-    if (!read_file(source + "/" + archives[i], data)) { error = "cannot read archive or archive exceeds 64 MiB: " + archives[i]; return false; }
-    SassHrx* hrx = NULL; size_t offset = 0;
-    SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &hrx, &offset);
-    if (status != SASS_HRX_OK) { std::ostringstream msg; msg << archives[i] << ": " << sass_hrx_status_message(status) << " at " << offset; error = msg.str(); return false; }
-    const std::string base = archives[i].substr(0, archives[i].size() - 4);
-    bool ok = snapshot.directory(base, error);
-    for (size_t j = 0; ok && j < sass_hrx_count(hrx); ++j) {
-      const std::string path = base + "/" + sass_hrx_path(hrx, j);
-      if (sass_hrx_is_directory(hrx, j)) ok = snapshot.directory(path, error);
-      else { size_t n = 0; const char* content = sass_hrx_content(hrx, j, &n); ok = snapshot.file(path, content, n, error); }
+  VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
+  try {
+    if (fixture->archive) {
+      *bytes = sass_hrx_content(fixture->archive, fixture->index, length);
+      return *bytes ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
     }
-    sass_hrx_delete(hrx);
-    if (!ok) return false;
+    std::string content;
+    if (!read_file(fixture->disk_path, content)) return SASS_VFS_LOAD_FAILED;
+    char* copy = static_cast<char*>(std::malloc(content.empty() ? 1 : content.size()));
+    if (!copy) return SASS_VFS_OUT_OF_MEMORY;
+    if (!content.empty()) std::memcpy(copy, content.data(), content.size());
+    *bytes = copy; *length = content.size();
+    return SASS_VFS_OK;
+  } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+    catch (...) { return SASS_VFS_LOAD_FAILED; }
+}
+void ADDCALL release_fixture(void* opaque, const char* bytes, size_t)
+{
+  VfsFixture* fixture = static_cast<VfsFixture*>(opaque);
+  if (!fixture->archive) std::free(const_cast<char*>(bytes));
+}
+struct FixtureVfs {
+  SassVfs* vfs;
+  std::list<VfsFixture> fixtures;
+  std::vector<SassHrx*> archives;
+  FixtureVfs() : vfs(sass_vfs_create(64u * 1024u * 1024u, 2048)) {}
+  ~FixtureVfs() {
+    sass_vfs_delete(vfs);
+    for (size_t i = 0; i < archives.size(); ++i) sass_hrx_delete(archives[i]);
   }
+  bool add(const std::string& path, const std::string& disk, SassHrx* archive, size_t index, std::string& error) {
+    fixtures.push_back(VfsFixture{disk, archive, index});
+    SassVfsStatus status = sass_vfs_register(vfs, path.c_str(), &fixtures.back(), load_fixture, release_fixture);
+    if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+    return true;
+  }
+  bool initialize(const std::string& root, std::string& error) {
+    if (!vfs) { error = "cannot allocate VFS"; return false; }
+    std::vector<std::string> dirs, files, names;
+    if (!inventory(root, "", dirs, files, names, error)) return false;
+    for (size_t i = 0; i < files.size(); ++i)
+      if (!add(root + "/" + files[i], root + "/" + files[i], NULL, 0, error)) return false;
+    for (size_t i = 0; i < names.size(); ++i) {
+      std::string data;
+      if (!read_file(root + "/" + names[i], data)) { error = "cannot read archive " + names[i]; return false; }
+      SassHrx* archive = NULL; size_t offset = 0;
+      SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive, &offset);
+      if (status != SASS_HRX_OK) {
+        std::ostringstream msg; msg << names[i] << ": " << sass_hrx_status_message(status) << " at " << offset; error = msg.str(); return false;
+      }
+      try { archives.push_back(archive); } catch (...) { sass_hrx_delete(archive); throw; }
+      std::string base = root + "/" + names[i].substr(0, names[i].size() - 4);
+      for (size_t j = 0; j < sass_hrx_count(archive); ++j)
+        if (!sass_hrx_is_directory(archive, j) && !add(base + "/" + sass_hrx_path(archive, j), "", archive, j, error)) return false;
+    }
+    return true;
+  }
+};
+bool vfs_text(SassVfs* vfs, const std::string& path, std::string& text, bool& present, std::string& error)
+{
+  SassVfsStatus status = sass_vfs_exists(vfs, path.c_str(), &present);
+  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+  if (!present) return true;
+  SassVfsView* view = NULL;
+  status = sass_vfs_acquire(vfs, path.c_str(), &view);
+  if (status != SASS_VFS_OK) { error = path + ": " + sass_vfs_status_message(status); return false; }
+  struct Release { SassVfsView* view; ~Release() { sass_vfs_release(view); } } release{view};
+  text.assign(sass_vfs_view_data(view), sass_vfs_view_length(view));
   return true;
 }
 
-Result run_case(const Case& test, const std::string& spec_root)
+Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
 {
   Result r; r.name = make_name(test.archive->path, test.dir);
   if (!test.unsupported.empty()) { r.kind = Result::UNSUPPORTED; r.detail = test.unsupported; return r; }
@@ -361,6 +385,10 @@ Result run_case(const Case& test, const std::string& spec_root)
     if (compiler) sass_delete_compiler(compiler);
     r.kind = Result::FAIL; r.detail = "cannot allocate compiler or input";
   } else {
+    if (sass_compiler_set_vfs(compiler, vfs) != SASS_VFS_OK) {
+      sass_delete_import(input); sass_delete_compiler(compiler);
+      r.kind = Result::FAIL; r.detail = "cannot attach VFS"; return r;
+    }
     sass_compiler_set_suppress_stderr(compiler, true);
     sass_compiler_set_logger_colors(compiler, false);
     sass_compiler_set_logger_unicode(compiler, false);
@@ -372,13 +400,18 @@ Result run_case(const Case& test, const std::string& spec_root)
     sass_delete_import(input);
     sass_compiler_parse(compiler); sass_compiler_compile(compiler); sass_compiler_render(compiler);
     const bool failed = sass_compiler_get_status(compiler) != 0;
-    const std::string prefix = test.dir.empty() ? "" : test.dir + "/";
-    const std::string* output = find(*test.archive, prefix + "output-libsass.css");
-    const std::string* expected_error = output ? NULL : find(*test.archive, prefix + "error-libsass");
-    if (!output && !expected_error) output = find(*test.archive, prefix + "output.css");
-    if (!output && !expected_error) expected_error = find(*test.archive, prefix + "error");
-    const std::string* warning = find(*test.archive, prefix + "warning-libsass");
-    if (!warning) warning = find(*test.archive, prefix + "warning");
+    const char* names[] = { "output-libsass.css", "error-libsass", "output.css", "error", "warning-libsass", "warning" };
+    std::string values[6], read_error; bool present[6] = {false, false, false, false, false, false};
+    for (size_t i = 0; i < 6; ++i) {
+      if (!vfs_text(vfs, case_root + "/" + names[i], values[i], present[i], read_error)) {
+        sass_delete_compiler(compiler); r.kind = Result::FAIL; r.detail = read_error; return r;
+      }
+    }
+    const std::string* output = present[0] ? &values[0] : NULL;
+    const std::string* expected_error = !output && present[1] ? &values[1] : NULL;
+    if (!output && !expected_error && present[2]) output = &values[2];
+    if (!output && !expected_error && present[3]) expected_error = &values[3];
+    const std::string* warning = present[4] ? &values[4] : present[5] ? &values[5] : NULL;
     const std::string virtual_root = "/sass/spec/" + (test.archive->physical_dir.empty() ? test.archive->path.substr(0, test.archive->path.size() - 4) : test.archive->path);
     const char* actual_output = sass_compiler_get_output_string(compiler);
     const char* actual_warning = sass_compiler_get_warn_string(compiler);
@@ -421,20 +454,12 @@ FILE* open_binary(const std::string& path, bool write) {
 #endif
 }
 bool write_case(FILE* f, const Case& c) {
-  const char* names[] = { "output-libsass.css", "output.css", "error-libsass", "error", "warning-libsass", "warning" };
-  if (!write_string(f, c.archive->path) || !write_number(f, c.archive->physical_dir.empty() ? 0u : 1u) ||
-      !write_string(f, c.dir) || !write_string(f, c.input) || !write_string(f, c.unsupported) ||
-      std::fwrite(&c.options.precision, sizeof(c.options.precision), 1, f) != 1 || !write_number(f, static_cast<unsigned int>(c.options.style)) ||
-      !write_number(f, c.options.skip ? 1u : 0u) || !write_number(f, c.options.warning_todo ? 1u : 0u)) return false;
-  std::string prefix = c.dir.empty() ? "" : c.dir + "/";
-  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-    const std::string* value = find(*c.archive, prefix + names[i]);
-    if (!write_number(f, value ? 1u : 0u) || (value && !write_string(f, *value))) return false;
-  }
-  return true;
+  return write_string(f, c.archive->path) && write_number(f, c.archive->physical_dir.empty() ? 0u : 1u) &&
+      write_string(f, c.dir) && write_string(f, c.input) && write_string(f, c.unsupported) &&
+      std::fwrite(&c.options.precision, sizeof(c.options.precision), 1, f) == 1 && write_number(f, static_cast<unsigned int>(c.options.style)) &&
+      write_number(f, c.options.skip ? 1u : 0u) && write_number(f, c.options.warning_todo ? 1u : 0u);
 }
 bool read_case(FILE* f, Case& c, Archive& archive) {
-  const char* names[] = { "output-libsass.css", "output.css", "error-libsass", "error", "warning-libsass", "warning" };
   unsigned int physical, style, skip, warning;
   archive.hrx = NULL; c.archive = &archive;
   if (!read_string(f, archive.path) || !read_number(f, physical) || !read_string(f, c.dir) || !read_string(f, c.input) ||
@@ -442,26 +467,22 @@ bool read_case(FILE* f, Case& c, Archive& archive) {
   if (physical) archive.physical_dir = ".";
   c.options.style = static_cast<SassOutputStyle>(style);
   c.options.skip = skip != 0; c.options.warning_todo = warning != 0;
-  std::string prefix = c.dir.empty() ? "" : c.dir + "/";
-  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
-    unsigned int present;
-    if (!read_number(f, present)) return false;
-    if (present && !read_string(f, archive.files[prefix + names[i]])) return false;
-  }
   return true;
 }
 int worker_main(const std::string& work, unsigned int index, unsigned int count) {
   FILE* in = open_binary(work + "/manifest", false);
   std::ostringstream result_name; result_name << work << "/result-" << index;
   FILE* out = open_binary(result_name.str(), true);
-  unsigned int total = 0;
-  bool ok = in && out && read_number(in, total);
+  unsigned int total = 0; std::string root, error;
+  bool ok = in && out && read_string(in, root) && read_number(in, total);
+  FixtureVfs fixtures;
+  if (ok && !fixtures.initialize(root, error)) { std::cerr << error << "\n"; ok = false; }
   for (unsigned int i = 0; ok && i < total; ++i) {
     Archive archive; Case c;
     ok = read_case(in, c, archive);
     if (!ok || i % count != index) continue;
     Result r;
-    try { r = run_case(c, work + "/spec"); }
+    try { r = run_case(c, root, fixtures.vfs); }
     catch (const std::exception& e) { r.kind = Result::FAIL; r.detail = std::string("runner exception: ") + e.what(); }
     catch (...) { r.kind = Result::FAIL; r.detail = "unknown runner exception"; }
     ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail);
@@ -531,6 +552,15 @@ int main(int argc, char** argv)
   root = absolute_path(root);
   work = absolute_path(work);
   if (root.empty() || work.empty()) { std::cerr << "cannot resolve working directory\n"; return 2; }
+  std::string root_check = root, work_check = work;
+#ifdef _WIN32
+  root_check = lower(root_check); work_check = lower(work_check);
+#endif
+  if (work_check == root_check || (work_check.size() > root_check.size() &&
+      work_check.compare(0, root_check.size(), root_check) == 0 &&
+      (root_check.back() == '/' || work_check[root_check.size()] == '/'))) {
+    std::cerr << "work directory must be outside spec root\n"; return 2;
+  }
   if (paths.empty()) paths.push_back("");
   std::vector<Selected> selections;
   for (size_t i = 0; i < paths.size(); ++i) {
@@ -619,19 +649,8 @@ int main(int argc, char** argv)
     std::cerr << snapshot_error << "\n"; return 2;
   }
   if (hrx_fs::create_dir(work) != 0) { std::cerr << "cannot create new work directory " << work << "\n"; return 2; }
-  Snapshot snapshot(work + "/spec");
-  snapshot.created.push_back(hrx_fs::CreatedPath{work, true});
-  try {
-    if (!build_snapshot(snapshot, root, snapshot_dirs, snapshot_files, snapshot_archives, snapshot_error)) {
-      std::cerr << snapshot_error << "\n";
-      if (!hrx_fs::cleanup(snapshot.created)) std::cerr << "snapshot cleanup failed\n";
-      return 2;
-    }
-  } catch (const std::exception& e) {
-    std::cerr << "snapshot exception: " << e.what() << "\n";
-    if (!hrx_fs::cleanup(snapshot.created)) std::cerr << "snapshot cleanup failed\n";
-    return 2;
-  }
+  std::vector<hrx_fs::CreatedPath> created;
+  created.push_back(hrx_fs::CreatedPath{work, true});
   std::vector<Result> results(cases.size());
   for (size_t i = 0; i < cases.size(); ++i) {
     results[i].name = make_name(cases[i].archive->path, cases[i].dir);
@@ -640,23 +659,23 @@ int main(int argc, char** argv)
   jobs = static_cast<unsigned int>(std::min(static_cast<size_t>(jobs), cases.size()));
   const std::string manifest = work + "/manifest";
   int fd = hrx_fs::create_file(manifest);
-  if (fd < 0) { std::cerr << "cannot create manifest\n"; hrx_fs::cleanup(snapshot.created); return 2; }
-  snapshot.created.push_back(hrx_fs::CreatedPath{manifest, false});
+  if (fd < 0) { std::cerr << "cannot create manifest\n"; hrx_fs::cleanup(created); return 2; }
+  created.push_back(hrx_fs::CreatedPath{manifest, false});
   bool setup_ok = hrx_fs::close_fd(fd) == 0;
   FILE* mf = setup_ok ? open_binary(manifest, true) : NULL;
-  setup_ok = mf && cases.size() <= 1000000u && write_number(mf, static_cast<unsigned int>(cases.size()));
+  setup_ok = mf && cases.size() <= 1000000u && write_string(mf, root) && write_number(mf, static_cast<unsigned int>(cases.size()));
   for (size_t i = 0; setup_ok && i < cases.size(); ++i) setup_ok = write_case(mf, cases[i]);
   if (mf && std::fclose(mf) != 0) setup_ok = false;
   for (unsigned int j = 0; setup_ok && j < jobs; ++j) {
     std::ostringstream name; name << work << "/result-" << j;
     int result_fd = hrx_fs::create_file(name.str());
     if (result_fd < 0) { setup_ok = false; break; }
-    snapshot.created.push_back(hrx_fs::CreatedPath{name.str(), false});
+    created.push_back(hrx_fs::CreatedPath{name.str(), false});
     if (hrx_fs::close_fd(result_fd) != 0) setup_ok = false;
   }
   if (!setup_ok) {
     std::cerr << "cannot create worker control files\n";
-    if (!hrx_fs::cleanup(snapshot.created)) std::cerr << "snapshot cleanup failed\n";
+    if (!hrx_fs::cleanup(created)) std::cerr << "work directory cleanup failed\n";
     return 2;
   }
   std::atomic<size_t> active(0), peak(0);
@@ -697,7 +716,7 @@ int main(int argc, char** argv)
     if (r.kind == Result::PASS) ++passed; else if (r.kind == Result::FAIL) ++failed; else if (r.kind == Result::SKIP) ++skipped; else ++unsupported;
     std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
-  if (!hrx_fs::cleanup(snapshot.created)) { std::cerr << "could not remove owned snapshot " << work << "\n"; ++failed; }
+  if (!hrx_fs::cleanup(created)) { std::cerr << "could not remove owned work directory " << work << "\n"; ++failed; }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];
   std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " peak-workers=" << peak.load() << "\n";
   return failed || unsupported || cases.empty() ? 1 : 0;

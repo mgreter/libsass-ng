@@ -2,25 +2,24 @@
 #include "../utils/sass_spec.cpp"
 #undef main
 
+static SassVfsStatus ADDCALL load_test_string(void* cookie, const char** bytes, size_t* length)
+{
+  const std::string* value = static_cast<const std::string*>(cookie);
+  *bytes = value->data(); *length = value->size(); return SASS_VFS_OK;
+}
 static void escaped_css_mismatch_is_not_hidden()
 {
-  Snapshot snapshot("spec-runner-negative");
-  assert(hrx_fs::create_dir(snapshot.root) == 0);
-  snapshot.created.push_back(hrx_fs::CreatedPath{snapshot.root, true});
-  snapshot.directories.insert(snapshot.root);
-  const std::string input = "a {x: \"a\\\\b\"}\n";
-  std::string error;
-  assert(snapshot.file("input.scss", input.data(), input.size(), error));
-  Archive archive;
-  archive.hrx = NULL;
-  archive.path = snapshot.root;
-  archive.physical_dir = ".";
-  archive.files["output.css"] = "a {\n  x: \"a//b\";\n}\n";
-  Case test;
-  test.archive = &archive;
-  test.input = "input.scss";
-  Result result = run_case(test, ".");
-  assert(hrx_fs::cleanup(snapshot.created));
+  const std::string root = absolute_path(".");
+  std::string input = "a {x: \"a\\\\b\"}\n";
+  std::string expected = "a {\n  x: \"a//b\";\n}\n";
+  SassVfs* vfs = sass_vfs_create(0, 0);
+  assert(vfs);
+  assert(sass_vfs_register(vfs, (root + "/negative/input.scss").c_str(), &input, load_test_string, NULL) == SASS_VFS_OK);
+  assert(sass_vfs_register(vfs, (root + "/negative/output.css").c_str(), &expected, load_test_string, NULL) == SASS_VFS_OK);
+  Archive archive; archive.hrx = NULL; archive.path = "negative"; archive.physical_dir = ".";
+  Case test; test.archive = &archive; test.input = "input.scss";
+  Result result = run_case(test, root, vfs);
+  sass_vfs_delete(vfs);
   assert(result.kind == Result::FAIL);
   assert(result.detail.find("CSS mismatch") != std::string::npos);
   assert(result.detail.find("a//b") != std::string::npos);
@@ -34,6 +33,7 @@ static void diagnostic_normalization_preserves_escapes()
   assert(normalized_diagnostic(original, "C:/work/root", "/sass/spec/example") == expected);
   assert(normalized_text("a\\b\r\n") != normalized_text("a/b\n"));
   assert(normalized_diagnostic("C:/work/rooted/a", "C:/work/root", "/spec") == "C:/work/rooted/a");
+  assert(normalized_diagnostic("differentC:/work/root/a", "C:/work/root", "/spec") == "differentC:/work/root/a");
 }
 
 static void end_version_is_unsupported()

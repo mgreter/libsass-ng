@@ -104,16 +104,17 @@ During the 2026-12-03 migration, Windows prevented renaming the original
 additions were copied to `libsass\sass-spec`; the original was retained as a
 non-authoritative backup, not removed. The unrelated `old-sass-spec` was untouched.
 
-The work directory must not already exist, and its parent and the source spec
-checkout must not be writable by untrusted users. The runner copies the entire
-spec tree into its own workspace and extracts each HRX beside its original
-location, so imports from physical files, the same archive, and other archives
-use their original relative layout without modifying the checkout. The snapshot
-is shared read-only by compiler workers. Colliding files, unsafe host names,
-symlinks and reparse points are reported as setup errors. Snapshot limits are
-64 MiB per file or archive, 4 GiB of extracted contents and one million paths.
-Only files and directories created by the runner are removed. A crash or forced
-termination may leave its new work directory behind for manual inspection.
+The work directory must not already exist and must be outside the spec root;
+its parent and the source spec checkout must not be writable by untrusted users.
+Each isolated worker registers physical files and HRX members with a VFS, preserving
+relative paths for imports and modules across archives without extracting files.
+Payloads are loaded on demand, with a 64 MiB/2048-file least-recently-used cache
+per worker. HRX parsing currently retains eagerly parsed archive contents outside
+that cache; compiler-owned source copies also do not count toward the cache limit.
+The inventory rejects colliding paths, symlinks, and reparse points; file and
+archive reads are limited to 64 MiB and the inventory to one million paths. Only
+worker control files created by the runner are removed. A crash or forced
+termination may leave the work directory behind for manual inspection.
 
 Run `--help` for selection and filtering options. Selectors are relative to
 `--root`; with none, discovery is recursive. `--jobs` bounds isolated compiler
@@ -135,9 +136,8 @@ A full Windows run on 2026-12-03 exercised 15,341 cases with one and 24 workers:
 15,218 passed and 123 differed in complete diagnostics (115 errors, eight
 warnings). No CSS differences were reported in that run. These are recorded
 failures, not skipped cases or a claim that the full suite passes. Canonical
-expectations were not changed. In-memory compilation across `@use` modules
-remains future work because the existing public importer is not invoked there;
-the owned snapshot is the current fallback.
+expectations were not changed. These results predate the VFS runner; they are
+not a current VFS baseline.
 
 Building
 --------
