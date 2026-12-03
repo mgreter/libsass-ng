@@ -1575,11 +1575,6 @@ namespace Sass {
     append_string(")");
   }
 
-  bool Emitter::isInspect() const
-  {
-    return false;
-  }
-
   bool Emitter::isRelativeColor(const Color* color) const
   {
     const ColorSpace& space = color->space();

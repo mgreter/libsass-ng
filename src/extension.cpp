@@ -77,20 +77,6 @@ namespace Sass {
     //std::cerr << "CREATED COPY " << this << "\n";
   }
 
-  Extension::Extension() :
-    pstate(SourceSpan::internal32("Ext")),
-    extender(SourceSpan::internal32("Ext"), {}, 0, false),
-    target({}),
-    specificity(0),
-    isOptional(false),
-    isOriginal(false),
-    isConsumed(false),
-    mediaContext({}),
-    merged({})
-  {
-    // std::cerr << "CREATED NEW " << this << "\n";
-  }
-
   //Extension& Extension::operator=(const Extension& other)
   //{
   //  pstate = other.pstate;

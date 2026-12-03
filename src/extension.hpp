@@ -116,9 +116,6 @@ namespace Sass {
     // Copy constructor
     Extension(const Extension& extension);
 
-    // Default constructor
-    Extension();
-
     // Copy assignment operator
     // Extension& operator=(const Extension& other);
 
