@@ -89,8 +89,18 @@ test_interactive:
 
 endif
 
+EXTRA_PROGRAMS = hrx sass-spec-native
+hrx_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
+hrx_LDADD = src/libsass.la
+sass_spec_native_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp
+sass_spec_native_LDADD = src/libsass.la -pthread
+sass_spec_native_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+
 EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \
+  test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
+  test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \
+  test/spec-runner-fixtures/loose/_other.scss test/spec-runner-fixtures/loose/output.css \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/test_*.c $(srcdir)/test/test_*.cpp)) \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/module-comment-fixtures/*.scss))
 

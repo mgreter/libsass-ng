@@ -105,6 +105,9 @@
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\getopt.h">
       <Filter>API Includes</Filter>
     </ClInclude>
+    <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\hrx.h">
+      <Filter>API Includes</Filter>
+    </ClInclude>
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\import.h">
       <Filter>API Includes</Filter>
     </ClInclude>
@@ -227,6 +230,9 @@
       <Filter>CAPI Sources</Filter>
     </ClCompile>
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_getopt.cpp">
+      <Filter>CAPI Sources</Filter>
+    </ClCompile>
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_hrx.cpp">
       <Filter>CAPI Sources</Filter>
     </ClCompile>
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_traces.cpp">

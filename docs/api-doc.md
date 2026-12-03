@@ -22,6 +22,23 @@ The API has been split into a few categories which come with their own documenta
 - [Sass Traces](api-traces.md) - Access to traces for debug information
 - [Sass Error](api-error.md) - Access to errors for debug information
 
+### HRX archives
+
+`sass_hrx_parse` parses a UTF-8 [HRX](https://github.com/google/hrx) archive
+from a byte buffer without touching the filesystem. Check its status and byte
+error offset before accessing the returned handle. The archive owns the paths
+and contents returned by the indexed accessors; content lengths are explicit
+and may include NUL bytes. Directories are separate entries, and comments are
+not returned. Release the handle with `sass_hrx_delete`. Create an empty handle
+by parsing an empty input, add validated entries with `sass_hrx_add`, and write
+an archive with `sass_hrx_serialize`. Serialization chooses a collision-free
+boundary and preserves file bytes, but does not preserve comments. Release the
+serialized buffer with `sass_free_memory`.
+
+The API does not extract files or apply host-specific filesystem safety rules;
+consumers that write entries must also defend against symlinks, existing files
+and platform path aliases.
+
 ### Basic usage
 
 First you will need to include the header file!

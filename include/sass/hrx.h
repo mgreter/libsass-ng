@@ -1,0 +1,68 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef SASS_HRX_H
+#define SASS_HRX_H
+
+#include <sass/base.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* HRX is a UTF-8 text archive: https://github.com/google/hrx.
+ * Parsing never accesses the filesystem. Input is copied and may contain NUL
+ * bytes in file contents. Paths are validated according to the HRX grammar,
+ * not according to the potentially stricter rules of any host filesystem.
+ */
+struct SassHrx;
+
+enum SassHrxStatus {
+  SASS_HRX_OK = 0,
+  SASS_HRX_INVALID_ARGUMENT,
+  SASS_HRX_INVALID_UTF8,
+  SASS_HRX_INVALID_ARCHIVE,
+  SASS_HRX_OUT_OF_MEMORY,
+  SASS_HRX_INTERNAL_ERROR
+};
+
+/* On success, *archive is owned by the caller and must be released with
+ * sass_hrx_delete. On failure it is NULL; *error_offset, if supplied, is the
+ * byte offset associated with the error (or zero for non-syntax errors).
+ * data may be NULL only if length is zero. Empty archives are valid.
+ */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
+  struct SassHrx** archive, size_t* error_offset);
+ADDAPI void ADDCALL sass_hrx_delete(struct SassHrx* archive);
+ADDAPI const char* ADDCALL sass_hrx_status_message(enum SassHrxStatus status);
+
+/* Append an entry to an archive created by parse. Directory paths have no
+ * trailing slash and content must be NULL with length zero. File data may be
+ * NULL only for zero length. Strings and bytes are copied. The entire entry
+ * must be valid UTF-8 and follow HRX path/uniqueness rules. On failure the
+ * archive is unchanged. Existing accessor pointers may be invalidated by a
+ * successful append. NULL archive or path is invalid.
+ */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive,
+  const char* path, bool directory, const char* content, size_t length);
+
+/* Serialize entries, choosing a boundary that cannot conflict with contents.
+ * Comments are not retained. The allocated buffer is NUL-terminated but may
+ * contain embedded NUL; use *length. Free it with sass_free_memory. On error
+ * *data is NULL and *length is zero. Both output pointers are required.
+ */
+ADDAPI enum SassHrxStatus ADDCALL sass_hrx_serialize(const struct SassHrx* archive,
+  char** data, size_t* length);
+
+/* Accessors return borrowed data valid until a successful append or deletion.
+ * Invalid indexes return NULL (or zero/false). File content has an explicit
+ * byte length and a trailing NUL for convenience; it need not be NUL-free.
+ * Directory names omit the trailing slash. Comments are not entries.
+ */
+ADDAPI size_t ADDCALL sass_hrx_count(const struct SassHrx* archive);
+ADDAPI const char* ADDCALL sass_hrx_path(const struct SassHrx* archive, size_t index);
+ADDAPI bool ADDCALL sass_hrx_is_directory(const struct SassHrx* archive, size_t index);
+ADDAPI const char* ADDCALL sass_hrx_content(const struct SassHrx* archive, size_t index, size_t* length);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

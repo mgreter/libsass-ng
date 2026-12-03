@@ -1,0 +1,48 @@
+<===> success/input.scss
+a {b: c}
+
+<===> success/output.css
+a {
+  b: c;
+}
+
+<===> module/input.scss
+@use "other";
+a {b: other.$value}
+
+<===> module/_other.scss
+$value: c;
+
+<===> module/output.css
+a {
+  b: c;
+}
+
+<===> external/input.scss
+@use "../../shared" as physical;
+@use "../../shared-archive/shared" as archive;
+a {b: physical.$value; c: archive.$value}
+
+<===> external/output.css
+a {
+  b: physical;
+  c: archive;
+}
+
+<===> compressed/options.yml
+:output_style: compressed
+
+<===> compressed/input.scss
+a {b: c}
+
+<===> compressed/output.css
+a{b:c}
+
+<===> skipped/options.yml
+:todo:
+- libsass
+
+<===> skipped/input.scss
+this would not compile
+
+<===> skipped/output.css

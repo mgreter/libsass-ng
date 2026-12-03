@@ -11,6 +11,7 @@
 #include <sass/version.h>
 #include <sass/error.h>
 #include <sass/getopt.h>
+#include <sass/hrx.h>
 #include <sass/traces.h>
 #include <sass/values.h>
 #include <sass/import.h>

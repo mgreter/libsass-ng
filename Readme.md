@@ -70,6 +70,75 @@ developing, you can run `./script/spec`. This will clone SassC and Sass-Spec und
 then run the Sass-Spec test suite. You may want to update the clones to ensure you have the latest version.
 Note that the scripts in the `./script` folder are mainly intended for our CI needs.
 
+### HRX utility
+
+`make hrx` builds the optional `lib/hrx` executable (`lib/hrx.exe` on Windows).
+`hrx list archive.hrx` lists entries, `hrx cat archive.hrx path` writes one
+file to standard output, and `hrx pack path source [path source ...]` writes
+an archive to standard output. Redirect output as needed. Pack accepts UTF-8
+text and does not infer directory entries; it rejects invalid or duplicate HRX
+paths. `hrx unpack archive.hrx new-directory` requires a destination that does
+not already exist, and never overwrites existing files. Use a parent directory
+that is not writable by untrusted users: extraction does not defend against an
+attacker concurrently replacing its directories. Failures can leave a partial
+new directory for inspection.
+
+### Native Sass spec runner
+
+`make spec-native` builds `lib/sass-spec-native` (`.exe` on Windows), an
+optional runner using only LibSass's public C API. `make test-spec-native`
+runs its small self-test; it does not run the full Sass spec suite. Set
+`SASS_SPEC_PATH` to the Sass spec checkout (default: `sass-spec` under the
+LibSass directory), or supply `--root` with the checkout's `spec` directory.
+The spec checkout is a LibSass-owned submodule. From a standalone checkout,
+run `git submodule update --init sass-spec`; from the Perl parent, initialize
+submodules recursively. For example, from LibSass on Windows:
+
+```text
+gmake -j24 spec-native
+lib\sass-spec-native.exe --work-dir native-spec-work --jobs 24 libsass\precision
+```
+
+During the 2026-12-03 migration, Windows prevented renaming the original
+`t\sass-spec` directory. Its complete checkout, Git metadata and local untracked
+additions were copied to `libsass\sass-spec`; the original was retained as a
+non-authoritative backup, not removed. The unrelated `old-sass-spec` was untouched.
+
+The work directory must not already exist, and its parent and the source spec
+checkout must not be writable by untrusted users. The runner copies the entire
+spec tree into its own workspace and extracts each HRX beside its original
+location, so imports from physical files, the same archive, and other archives
+use their original relative layout without modifying the checkout. The snapshot
+is shared read-only by compiler workers. Colliding files, unsafe host names,
+symlinks and reparse points are reported as setup errors. Snapshot limits are
+64 MiB per file or archive, 4 GiB of extracted contents and one million paths.
+Only files and directories created by the runner are removed. A crash or forced
+termination may leave its new work directory behind for manual inspection.
+
+Run `--help` for selection and filtering options. Selectors are relative to
+`--root`; with none, discovery is recursive. `--jobs` bounds isolated compiler
+processes to 1–256; this prevents unsafe cross-thread compiler state sharing.
+The runner compares complete warnings and errors (including warnings
+before an error), normalizing line endings and trailing newlines; this is
+stricter than matching warning identifiers alone. It uses LibSass-specific
+expectations when present. Its deliberately limited metadata reader supports
+`:precision`, `:output_style`, `:start_version`, `:todo`, `:ignore_for`, and
+`:warning_todo`, not arbitrary YAML or all Perl runner options. In common
+with the Perl runner, `:start_version` is compared numerically with 3.4;
+`:end_version` is explicitly unsupported rather than silently ignored.
+Unsupported metadata is reported as `UNSUPPORTED` with a nonzero
+exit, not ignored. The exit status is 0 for passing or skipped cases, 1 for
+failures or unsupported cases, and 2 for invocation/setup errors. This runner
+is not a full replacement for the Perl or upstream Sass spec runners.
+
+A full Windows run on 2026-12-03 exercised 15,341 cases with one and 24 workers:
+15,218 passed and 123 differed in complete diagnostics (115 errors, eight
+warnings). No CSS differences were reported in that run. These are recorded
+failures, not skipped cases or a claim that the full suite passes. Canonical
+expectations were not changed. In-memory compilation across `@use` modules
+remains future work because the existing public importer is not invoked there;
+the owned snapshot is the current fallback.
+
 Building
 --------
 

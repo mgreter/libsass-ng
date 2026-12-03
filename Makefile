@@ -319,6 +319,7 @@ install-headers: $(DESTDIR)$(PREFIX)/include/sass.h \
                  $(DESTDIR)$(PREFIX)/include/sass/error.h \
                  $(DESTDIR)$(PREFIX)/include/sass/function.h \
                  $(DESTDIR)$(PREFIX)/include/sass/fwdecl.h \
+                 $(DESTDIR)$(PREFIX)/include/sass/hrx.h \
                  $(DESTDIR)$(PREFIX)/include/sass/import.h \
                  $(DESTDIR)$(PREFIX)/include/sass/importer.h \
                  $(DESTDIR)$(PREFIX)/include/sass/traces.h \
@@ -356,6 +357,19 @@ sassc: $(SASSC_BIN)
 
 version: $(SASSC_BIN)
 	$(SASSC_BIN) -v
+
+HRX_EXE := lib/hrx$(if $(filter Windows,$(UNAME)),.exe,)
+$(HRX_EXE): utils/hrx.cpp utils/hrx_filesystem.hpp lib/libsass.a
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a $(LDLIBS)
+hrx: $(HRX_EXE)
+
+SPEC_NATIVE_EXE := lib/sass-spec-native$(if $(filter Windows,$(UNAME)),.exe,)
+CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
+$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp lib/libsass.a
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
+spec-native: $(SPEC_NATIVE_EXE)
+test-spec-native: $(SPEC_NATIVE_EXE)
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --work-dir test/native-spec-work --jobs 4
 
 # Native C/C++ tests only. Spec suites remain explicit opt-in targets below.
 test: test-native
@@ -407,14 +421,14 @@ lib-opts-static:
 lib-opts-shared:
 	@echo -L"$(SASS_LIBSASS_PATH)/lib -lsass"
 
-.PHONY: all static shared sassc \
+.PHONY: all static shared sassc hrx spec-native \
         version install-headers \
         clean clean-all clean-objects \
         debug debug-static debug-shared \
         install install-static install-shared \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
-        test test-native test_build test_full test_probe
+        test test-native test-spec-native test_build test_full test_probe
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 
