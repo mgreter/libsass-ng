@@ -440,16 +440,6 @@ namespace Sass {
                   "More info: https://sass-lang.com/d/bogus-combinators";
               });
           }
-          else {
-            logger.addDeprecation(complex->pstate(),
-              Logger::WARN_SEL_BOGUS, [complex]() {
-                return "The selector \"" + complex + "\" "
-                  "is only valid for nesting\nIt shouldn't "
-                  "have children other than style rules.\n"
-                  "This will be an error in LibSass 5.0.0.\n\n"
-                  "More info: https://sass-lang.com/d/bogus-combinators";
-              });
-          }
 
         }
       }

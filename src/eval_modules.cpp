@@ -734,33 +734,27 @@ namespace Sass {
     RAII_PTR(WithConfig, wconfig, &configs);
 
     sass::string prev(pstate.getAbsPath());
-    if (Stylesheet* sheet = loadModule(
-      prev, url->value(), false))
-    {
-      if (!sheet->isCompiled) {
-        ImportStackFrame iframe(compiler, sheet->import);
-        LocalOption<bool> haswith(compiler.hasWithConfig,
-          compiler.hasWithConfig || hasWith);
-        // Only a `$with` creates a (new) configuration
-        size_t origin = hasWith ? ++compiler.cfgSerial : 0;
-        RAII_SIZE(cfgOrigin, origin);
-        sheet->cfgOrigin = origin;
-        RAII_FLAG(plainCss, true);
-        compileModule(sheet);
-        wconfig->finalize(compiler);
-      }
-      else if (compiler.hasWithConfig || hasWith) {
-        ImportStackFrame iframe(compiler, sheet->import);
-        throw Exception::ParserException(compiler,
-          sass::string(sheet->pstate().getImpPath())
-          + " was already loaded, so it "
-          "can't be configured using \"with\".");
-      }
-      return sheet;
+    Stylesheet* sheet = loadModule(prev, url->value(), false);
+    if (!sheet->isCompiled) {
+      ImportStackFrame iframe(compiler, sheet->import);
+      LocalOption<bool> haswith(compiler.hasWithConfig,
+        compiler.hasWithConfig || hasWith);
+      // Only a `$with` creates a (new) configuration
+      size_t origin = hasWith ? ++compiler.cfgSerial : 0;
+      RAII_SIZE(cfgOrigin, origin);
+      sheet->cfgOrigin = origin;
+      RAII_FLAG(plainCss, true);
+      compileModule(sheet);
+      wconfig->finalize(compiler);
     }
-
-    return nullptr;
-
+    else if (compiler.hasWithConfig || hasWith) {
+      ImportStackFrame iframe(compiler, sheet->import);
+      throw Exception::ParserException(compiler,
+        sass::string(sheet->pstate().getImpPath())
+        + " was already loaded, so it "
+        "can't be configured using \"with\".");
+    }
+    return sheet;
   }
 
 
