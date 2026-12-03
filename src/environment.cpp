@@ -853,7 +853,10 @@ namespace Sass {
   void EnvRoot::findVarIdxs(sass::vector<EnvRef>& vidxs, const EnvKey& name) const
   {
     if (compiler.envstack.empty()) return;
-    compiler.envstack.back()->findVarIdxs(vidxs, name);
+    const EnvRefs* scope = compiler.envstack.back();
+    // Configuration expressions are evaluated at a module root but belong
+    // to the loading scope. Callable and nested scopes stop at their root.
+    scope->findVarIdxs(vidxs, name, !scope->isInternal53);
   }
 
   /////////////////////////////////////////////////////////////////////////
