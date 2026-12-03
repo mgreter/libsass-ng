@@ -43,11 +43,8 @@ namespace Sass {
     for (const auto& cfgvar : config) {
       if (!cfgvar.second.wasAssigned && !cfgvar.second.wasOverridden) {
         CallStackFrame csf(logger, cfgvar.second.pstate);
-        // Map-based meta.load()/load-css() configurations identify their keys.
-        sass::string subject = cfgvar.second.expression44
-          ? "This variable" : "$" + cfgvar.second.name;
-        throw Exception::RuntimeException(logger,
-          subject + " was not declared with !default in the @used module.");
+        throw Exception::RuntimeException(logger, "$" + cfgvar.second.name +
+          " was not declared with !default in the @used module.");
       }
     }
   }
