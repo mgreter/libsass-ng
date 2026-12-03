@@ -572,17 +572,7 @@ namespace Sass {
         continue;
       }
 
-      bool first = false, containsExtension =
-        ObjEqualityFn(selectors.front(), extender.selector);
-
       for (auto& complex : selectors) {
-
-        // If the output contains the original complex
-        // selector, there's no need to recreate it.
-        if (containsExtension && first) {
-          first = false;
-          continue;
-        }
 
         ExtensionObj withExtender =
           extension->withExtender(complex);
