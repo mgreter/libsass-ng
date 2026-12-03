@@ -614,6 +614,9 @@ namespace Sass {
     // are both non-`null`, the selector follows the argument.
     ADD_CONSTREF(sass::string, argument);
 
+    // Whether the pseudo was written with empty parentheses.
+    ADD_CONSTREF(bool, hasEmptyArguments);
+
     // The selector argument passed to this selector. This is `null`
     // if there's no selector. If [argument] and [selector] are
     // both non-`null`, the selector follows the argument.

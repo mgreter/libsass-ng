@@ -311,6 +311,7 @@ namespace Sass {
     bool element) :
     SimpleSelector(pstate, std::move(name)),
     argument_(),
+    hasEmptyArguments_(false),
     selector_(),
     isSyntacticClass_(!element),
     isClass_(!element && !isFakePseudoElement(normalized()))
@@ -320,6 +321,7 @@ namespace Sass {
     const PseudoSelector* ptr) :
     SimpleSelector(ptr),
     argument_(ptr->argument()),
+    hasEmptyArguments_(ptr->hasEmptyArguments()),
     selector_(ptr->selector()),
     isSyntacticClass_(ptr->isSyntacticClass()),
     isClass_(ptr->isClass())
@@ -1287,6 +1289,14 @@ namespace Sass {
               TypeSelector* simple_front = front->isaTypeSelector();
               // If they are type/simple selectors ...
               if (simple_front && simple_back) {
+                PseudoSelector* pseudo = simple_back->isaPseudoSelector();
+                if (simple_back->isaAttributeSelector() || simple_back->isUniversal() ||
+                    (pseudo && (pseudo->selector() || !pseudo->argument().empty() ||
+                      pseudo->hasEmptyArguments()))) {
+                  CallStackFrame frame(traces, simple_back->pstate());
+                  throw Exception::RuntimeException(traces,
+                    "Selector \"" + simple_back->inspect() + "\" can't have a suffix");
+                }
                 // ... we can combine the names into one
                 simple_back = SASS_MEMORY_COPY(simple_back);
                 sass::string name(simple_back->name());

@@ -265,8 +265,8 @@ namespace Sass {
     #endif
       if (hash() != rhs.hash()) return false;
     // Check if prefix is different (without isSyntacticClass)
-    if (std::tie(rhs.name_, rhs.argument_, rhs.isClass_) != 
-      std::tie(name_, argument_, isClass_)) return false;
+    if (std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) !=
+      std::tie(name_, argument_, hasEmptyArguments_, isClass_)) return false;
     // Prefix proved to be equal, now go for the tie
     return ObjEqualityFn(selector(), rhs.selector());
   }
@@ -276,12 +276,12 @@ namespace Sass {
     // Do simple pointer compare first
     if (&rhs == this) return false;
     // Check if prefix is less than right hand
-    if (std::tie(name_, argument_, isClass_) <
-      std::tie(rhs.name_, rhs.argument_, rhs.isClass_)) return true;
+    if (std::tie(name_, argument_, hasEmptyArguments_, isClass_) <
+      std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_)) return true;
     // Check if prefix is equal to right hand
     // We already know it is now less than ...
-    if (std::tie(rhs.name_, rhs.argument_, rhs.isClass_) <
-      std::tie(name_, argument_, isClass_)) return false;
+    if (std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) <
+      std::tie(name_, argument_, hasEmptyArguments_, isClass_)) return false;
     // Prefix proved to be equal, now go for the tie
     return ObjLessThanFn(selector_, rhs.selector_);
   }
@@ -292,6 +292,7 @@ namespace Sass {
       hash_start(hash_, typeid(this).hash_code());
       hash_combine(hash_, name_);
       hash_combine(hash_, argument_);
+      hash_combine(hash_, hasEmptyArguments_);
       hash_combine(hash_, isClass_);
       if (selector_) hash_combine(
         hash_, selector_->hash());

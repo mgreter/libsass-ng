@@ -1002,7 +1002,7 @@ namespace Sass {
       }
       append_token(pseudo->name(), pseudo);
       // this whole logic can be done simpler!? copy object?
-      if (pseudo->selector() || !pseudo->argument().empty()) {
+      if (pseudo->selector() || !pseudo->argument().empty() || pseudo->hasEmptyArguments()) {
         append_string("(");
         parentheses_opened = true;
         append_string(pseudo->argument());

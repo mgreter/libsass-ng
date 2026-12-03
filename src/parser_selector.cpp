@@ -547,6 +547,7 @@ namespace Sass {
       scanner.rawSpanFrom(start),
       std::move(name), element != 0);
     if (!selector->empty()) pseudo->selector(selector);
+    pseudo->hasEmptyArguments(selector->empty() && argument.empty());
     pseudo->argument(std::move(argument));
     return pseudo;
 
