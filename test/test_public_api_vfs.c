@@ -259,4 +259,24 @@ static void archive_limits_and_replacement(void) {
     assert(first.destroys==2 && second.destroys==1);
   }
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); return TEST_END(); }
+static void filesystem_roots(void) {
+  ArchiveSource archive_source={"<=> member\nx",0,0,SASS_VFS_OK};
+  Source file={"y",1,0,0,SASS_VFS_OK}; bool exists=false;
+  struct SassVfsView* view=NULL; struct SassHrx* archive=make_archive(archive_source.text);
+  struct SassVfs* v=sass_vfs_create_with_options(0,0,"/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
+  assert(v && sass_vfs_register(v,"relative",&file,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_exists(v,"/relative",&exists)==SASS_VFS_OK && exists);
+  assert(sass_vfs_mount_hrx(v,"/",archive,&archive_source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/member",&view)==SASS_VFS_OK && sass_vfs_view_data(view)[0]=='x');
+  sass_vfs_release(view); sass_vfs_delete(v); assert(archive_source.destroys==1);
+#ifdef _WIN32
+  v=sass_vfs_create_with_options(0,0,"C:/",SASS_VFS_DUPLICATE_STRICT,NULL,NULL,false);
+  archive=make_archive(archive_source.text);
+  assert(v && sass_vfs_register(v,"relative",&file,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_exists(v,"C:/relative",&exists)==SASS_VFS_OK && exists);
+  assert(sass_vfs_mount_hrx(v,"C:/",archive,&archive_source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"C:/member",&view)==SASS_VFS_OK && sass_vfs_view_data(view)[0]=='x');
+  sass_vfs_release(view); sass_vfs_delete(v); assert(archive_source.destroys==2);
+#endif
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); return TEST_END(); }

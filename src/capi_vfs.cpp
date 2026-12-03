@@ -87,8 +87,11 @@ struct SassVfs {
 };
 struct SassVfsView { std::shared_ptr<Backing> backing; const char* data; size_t length; };
 namespace {
+std::string append_path(const std::string& base, const char* path) {
+  return base + (!base.empty() && base[base.size() - 1] == '/' ? "" : "/") + path;
+}
 std::string resolve(const SassVfs* vfs, const char* path) {
-  return key(Sass::File::is_absolute_path(path) ? path : (vfs->base + "/" + path).c_str());
+  return key(Sass::File::is_absolute_path(path) ? path : append_path(vfs->base, path).c_str());
 }
 bool disk_exists(const std::string& path, const std::string& base) {
   sass::cachemap::str<sass::string, bool> cache;
@@ -213,7 +216,7 @@ enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* p
       const bool directory = sass_hrx_is_directory(archive, i);
       backing->manifest.push_back(std::make_pair(std::string(name), directory));
       if (directory) continue;
-      Member member; member.path = key((root + "/" + name).c_str()); member.index = i;
+      Member member; member.path = key(append_path(root, name).c_str()); member.index = i;
       if (!seen.emplace(member.path, true).second) return SASS_VFS_EXISTS;
       member.entry = vfs->entries.find(member.path);
       member.duplicate = member.entry != vfs->entries.end() && !member.entry->second.backing->disk;
