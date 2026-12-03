@@ -178,7 +178,8 @@ namespace Sass {
   SimpleSelectors PseudoSelector::unify(
     const SimpleSelectors& others)
   {
-    if (name_ == "host" || name_ == "host-context") {
+    if (StringUtils::equalsIgnoreCase(name_, "host", 4) ||
+        StringUtils::equalsIgnoreCase(name_, "host-context", 12)) {
       for (const SimpleSelector* simple : others) {
         const PseudoSelector* pseudo =
           simple->isaPseudoSelector();

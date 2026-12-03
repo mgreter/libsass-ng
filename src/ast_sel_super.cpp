@@ -274,7 +274,8 @@ namespace Sass {
     else if (name == "nth-child" || name == "nth-last-child") {
       for (auto& simple2 : compound2) {
         if (const PseudoSelector* pseudo2 = simple2->isaPseudoSelector()) {
-          if (pseudo1->name() != pseudo2->name()) continue;
+          if (!pseudo2->isClass() || !pseudo2->selector()) continue;
+          if (!StringUtils::equalsIgnoreCase(pseudo1->name(), pseudo2->name())) continue;
           if (pseudo1->argument() != pseudo2->argument()) continue;
           if (pseudo1->selector()->isSuperselectorOf(pseudo2->selector())) return true;
         }
@@ -753,8 +754,8 @@ namespace Sass {
     if (auto pseudo = other->isaPseudoSelector()) {
       if (isElement() &&
         pseudo->isElement() &&
-        normalized() == "slotted" &&
-        pseudo->name_ == name_)
+        StringUtils::equalsIgnoreCase(normalized(), "slotted", 7) &&
+        StringUtils::equalsIgnoreCase(pseudo->name_, name_))
       {
         if (pseudo->selector() == nullptr) return false;
         return selector->isSuperselectorOf(pseudo->selector());
@@ -772,8 +773,8 @@ namespace Sass {
     if (other->isaPseudoSelector() &&
       isElement() &&
       other->isElement() &&
-      normalized() == "slotted" &&
-      other->name_ == name_)
+      StringUtils::equalsIgnoreCase(normalized(), "slotted", 7) &&
+      StringUtils::equalsIgnoreCase(other->name_, name_))
     {
       // Fall back to the logic defined in functions.dart, which knows how to
       // compare selector pseudoclasses against raw selectors.

@@ -500,7 +500,8 @@ namespace Sass {
         complex->chroots(true);
       }
     }
-    else if (unvendored == "nth-child" || unvendored == "nth-last-child") {
+    else if (StringUtils::equalsIgnoreCase(unvendored, "nth-child", 9) ||
+      StringUtils::equalsIgnoreCase(unvendored, "nth-last-child", 14)) {
       argument = readAnPlusB();
       scanWhitespace(true);
       if (isWhitespace(scanner.peekChar(-1)) && scanner.peekChar() != $rparen) {

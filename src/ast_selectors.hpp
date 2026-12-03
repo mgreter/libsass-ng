@@ -678,7 +678,7 @@ namespace Sass {
     // This is `true` if and only if [isSyntacticClass] is `false`.
     bool isSyntacticElement() const { return !isSyntacticClass(); }
 
-    bool isHost() const { return isClass_ && name_ == "host"; }
+    bool isHost() const { return isClass_ && StringUtils::equalsIgnoreCase(name_, "host", 4); }
 
     bool isHostContext() const;
 

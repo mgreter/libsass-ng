@@ -13,10 +13,10 @@ namespace Sass {
     for (const SimpleSelector* simple : compound->elements()) {
       if (const PseudoSelector* pseudo = simple->isaPseudoSelector()) {
         if (pseudo->isClass()) {
-          if (pseudo->normalized() == "root") return true;
-          if (pseudo->normalized() == "scope") return true;
-          if (pseudo->normalized() == "host") return true;
-          if (pseudo->normalized() == "host-context") return true;
+          if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "root", 4)) return true;
+          if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "scope", 5)) return true;
+          if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "host", 4)) return true;
+          if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "host-context", 12)) return true;
         }
       }
     }

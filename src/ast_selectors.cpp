@@ -323,7 +323,8 @@ namespace Sass {
 
   bool PseudoSelector::hasInvisible() const
   {
-    return selector() && selector()->empty() && name() != "not";
+    return selector() && selector()->empty() &&
+      !StringUtils::equalsIgnoreCase(name(), "not", 3);
   }
 
   // Implement for cleanup phase
@@ -335,7 +336,7 @@ namespace Sass {
   }
 
   bool PseudoSelector::isHostContext() const {
-    return isClass_ && name_ == "host-context" &&
+    return isClass_ && StringUtils::equalsIgnoreCase(name_, "host-context", 12) &&
       selector_ != nullptr; // && !selector_->empty();
   }
 
