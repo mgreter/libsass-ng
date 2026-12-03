@@ -175,11 +175,6 @@ std::string trim(std::string s)
 }
 bool ends(const std::string& s, const std::string& suffix)
 { return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0; }
-std::string lower(std::string s)
-{
-  for (size_t i = 0; i < s.size(); ++i) if (s[i] >= 'A' && s[i] <= 'Z') s[i] += 'a' - 'A';
-  return s;
-}
 std::string normalized_text(std::string s)
 {
   size_t pos = 0;
@@ -211,6 +206,119 @@ std::string normalized_diagnostic(std::string s, const std::string& work, const 
   }
   return s;
 }
+// Parse the supported single-line YAML subset without treating comments as data.
+bool yaml_parts(const std::string& text, char delimiter, std::vector<std::string>& parts)
+{
+  size_t start = 0;
+  char quote = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    char c = text[i];
+    if (quote) {
+      if (quote == '"' && c == '\\') { if (++i == text.size()) return false; }
+      else if (c == quote) {
+        if (quote == '\'' && i + 1 < text.size() && text[i + 1] == '\'') ++i;
+        else quote = 0;
+      }
+    } else if ((c == '\'' || c == '"') &&
+               (i == start || text[i - 1] == ' ' || text[i - 1] == '\t' ||
+                text[i - 1] == '[' || text[i - 1] == ':')) quote = c;
+    else if (c == '#' && (i == 0 || text[i - 1] == ' ' || text[i - 1] == '\t')) {
+      parts.push_back(trim(text.substr(start, i - start))); return true;
+    } else if (delimiter && c == delimiter) {
+      parts.push_back(trim(text.substr(start, i - start))); start = i + 1;
+    }
+  }
+  if (quote) return false;
+  parts.push_back(trim(text.substr(start)));
+  return true;
+}
+bool yaml_codepoint(std::string& value, unsigned int code)
+{
+  if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return false;
+  if (code < 0x80) value += static_cast<char>(code);
+  else if (code < 0x800) {
+    value += static_cast<char>(0xc0 | (code >> 6));
+    value += static_cast<char>(0x80 | (code & 0x3f));
+  } else if (code < 0x10000) {
+    value += static_cast<char>(0xe0 | (code >> 12));
+    value += static_cast<char>(0x80 | ((code >> 6) & 0x3f));
+    value += static_cast<char>(0x80 | (code & 0x3f));
+  } else {
+    value += static_cast<char>(0xf0 | (code >> 18));
+    value += static_cast<char>(0x80 | ((code >> 12) & 0x3f));
+    value += static_cast<char>(0x80 | ((code >> 6) & 0x3f));
+    value += static_cast<char>(0x80 | (code & 0x3f));
+  }
+  return true;
+}
+bool yaml_string(const std::string& token, std::string& value)
+{
+  value.clear();
+  if (token.empty()) return false;
+  if (token[0] == '\'' || token[0] == '"') {
+    char quote = token[0];
+    if (token.size() < 2 || token[token.size() - 1] != quote) return false;
+    for (size_t i = 1; i + 1 < token.size(); ++i) {
+      char c = token[i];
+      if (quote == '\'' && c == '\'') {
+        if (i + 2 >= token.size() || token[i + 1] != '\'') return false;
+        ++i;
+      } else if (quote == '"' && c == '\\') {
+        if (++i + 1 >= token.size()) return false;
+        c = token[i];
+        unsigned int code = 0;
+        if (c == 'x' || c == 'u' || c == 'U') {
+          const size_t digits = c == 'x' ? 2 : c == 'u' ? 4 : 8;
+          if (digits >= token.size() - i - 1) return false;
+          for (size_t j = 0; j < digits; ++j) {
+            char hex = token[++i];
+            unsigned int n = hex >= '0' && hex <= '9' ? hex - '0' :
+              hex >= 'a' && hex <= 'f' ? hex - 'a' + 10 :
+              hex >= 'A' && hex <= 'F' ? hex - 'A' + 10 : 16;
+            if (n == 16 || code > 0x10ffffu / 16) return false;
+            code = code * 16 + n;
+          }
+        } else {
+          switch (c) {
+            case '0': code = 0; break; case 'a': code = 7; break;
+            case 'b': code = 8; break; case 't': case '\t': code = 9; break;
+            case 'n': code = 10; break; case 'v': code = 11; break;
+            case 'f': code = 12; break; case 'r': code = 13; break;
+            case 'e': code = 27; break; case ' ': code = 32; break;
+            case '"': code = 34; break; case '/': code = 47; break;
+            case '\\': code = 92; break; case 'N': code = 0x85; break;
+            case '_': code = 0xa0; break; case 'L': code = 0x2028; break;
+            case 'P': code = 0x2029; break; default: return false;
+          }
+        }
+        if (!yaml_codepoint(value, code)) return false;
+        continue;
+      } else if (c == quote) return false;
+      value += c;
+    }
+    return true;
+  }
+  // Reject YAML collections, tags, aliases and non-string scalars in this subset.
+  if (token.find_first_of("[]{}\"'") != std::string::npos ||
+      token[0] == '&' || token[0] == '*' || token[0] == '!' || token[0] == '|' || token[0] == '>' ||
+      token == "null" || token == "Null" || token == "NULL" || token == "~" ||
+      token == "true" || token == "True" || token == "TRUE" ||
+      token == "false" || token == "False" || token == "FALSE") return false;
+  value = token;
+  return true;
+}
+bool option_sequence_item(const std::string& token, const std::string& key, Options& out)
+{
+  std::string value;
+  if (!yaml_string(token, value)) return false;
+  // Upstream uses case-sensitive String.includes on each YAML sequence item.
+  if (value.find("libsass") != std::string::npos) {
+    if (key == "warning_todo") out.warning_todo = true;
+    else if (key == "todo") out.todo = true;
+    else out.skip = true;
+  }
+  return true;
+}
 /* Deliberately support only the common scalar and sequence subset of YAML.
  * Unknown constructs are reported instead of being silently ignored. */
 bool options(const std::string& text, Options& out, std::string& error)
@@ -218,14 +326,13 @@ bool options(const std::string& text, Options& out, std::string& error)
   std::istringstream input(text);
   std::string line, sequence;
   while (std::getline(input, line)) {
-    line = trim(line);
-    if (line.empty() || line == "---" || line == "{}" || line[0] == '#') continue;
-    if (line.size() > 2 && line[0] == '-' && line[1] == ' ') {
-      if (sequence.empty()) { error = "unexpected YAML sequence"; return false; }
-      if (lower(line).find("libsass") != std::string::npos) {
-        if (sequence == "warning_todo") out.warning_todo = true;
-        else if (sequence == "todo") out.todo = true;
-        else out.skip = true;
+    std::vector<std::string> uncommented;
+    if (!yaml_parts(line, 0, uncommented)) { error = "unsupported YAML: " + line; return false; }
+    line = uncommented[0];
+    if (line.empty() || line == "---" || line == "{}") continue;
+    if (line.size() > 2 && line[0] == '-' && (line[1] == ' ' || line[1] == '\t')) {
+      if (sequence.empty() || !option_sequence_item(trim(line.substr(2)), sequence, out)) {
+        error = "unsupported YAML sequence: " + line; return false;
       }
       continue;
     }
@@ -236,11 +343,12 @@ bool options(const std::string& text, Options& out, std::string& error)
     sequence.clear();
     if (key == "todo" || key == "ignore_for" || key == "warning_todo") {
       if (value.empty()) sequence = key;
-      else if (value[0] == '[' && value[value.size() - 1] == ']') {
-        if (lower(value).find("libsass") != std::string::npos) {
-          if (key == "warning_todo") out.warning_todo = true;
-          else if (key == "todo") out.todo = true;
-          else out.skip = true;
+      else if (value.size() >= 2 && value[0] == '[' && value[value.size() - 1] == ']') {
+        std::vector<std::string> items;
+        if (!yaml_parts(value.substr(1, value.size() - 2), ',', items)) { error = "unsupported YAML sequence: " + line; return false; }
+        for (size_t i = 0; i < items.size(); ++i) {
+          if (items[i].empty() && (items.size() == 1 || i + 1 == items.size())) continue;
+          if (!option_sequence_item(items[i], key, out)) { error = "unsupported YAML sequence: " + line; return false; }
         }
       } else { error = "unsupported YAML sequence: " + line; return false; }
     } else if (key == "precision") {
@@ -249,10 +357,12 @@ bool options(const std::string& text, Options& out, std::string& error)
       if (value.empty() || *end || errno == ERANGE || n < INT_MIN || n > INT_MAX) { error = "invalid precision: " + value; return false; }
       out.precision = static_cast<int>(n);
     } else if (key == "output_style") {
-      if (value == "expanded") out.style = SASS_STYLE_EXPANDED;
-      else if (value == "compressed") out.style = SASS_STYLE_COMPRESSED;
-      else if (value == "nested") out.style = SASS_STYLE_NESTED;
-      else if (value == "compact") out.style = SASS_STYLE_COMPACT;
+      std::string style;
+      if (!yaml_string(value, style)) { error = "invalid output style: " + value; return false; }
+      if (style == "expanded") out.style = SASS_STYLE_EXPANDED;
+      else if (style == "compressed") out.style = SASS_STYLE_COMPRESSED;
+      else if (style == "nested") out.style = SASS_STYLE_NESTED;
+      else if (style == "compact") out.style = SASS_STYLE_COMPACT;
       else { error = "invalid output style: " + value; return false; }
     } else if (key == "start_version") {
       char* end = NULL; double version = std::strtod(value.c_str(), &end);

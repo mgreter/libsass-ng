@@ -51,6 +51,29 @@ static void end_version_is_unsupported()
   assert(opt.skip);
 }
 
+static void metadata_yaml_values()
+{
+  Options opt;
+  std::string error;
+  assert(options(":todo: [dart-sass] # libsass\n:ignore_for:\n  - LibSass # libsass\n:warning_todo: [LIBSASS]\n:precision: 8 # libsass\n:output_style: 'compressed' # comment\n", opt, error));
+  assert(!opt.todo && !opt.skip && !opt.warning_todo);
+  assert(opt.precision == 8 && opt.style == SASS_STYLE_COMPRESSED);
+  assert(options(":todo: [\"x,libsass\", other]\n:ignore_for:\n  - 'a#libsass' # comment\n:warning_todo: [foo-libsass-bar]\n", opt, error));
+  assert(opt.todo && opt.skip && opt.warning_todo);
+  Options quoted;
+  assert(options(":todo: ['lib''sass', \"lib\\\"sass\", 'dart#libsass']\n", quoted, error));
+  assert(quoted.todo);
+  Options escaped;
+  assert(options(":todo: [\"lib\\u0073ass\"]\n:warning_todo: [\"lib\\x73ass\"]\n", escaped, error));
+  assert(escaped.todo && escaped.warning_todo);
+  Options empty;
+  assert(options(":todo: [] # libsass\n:warning_todo: [dart-sass,]\n", empty, error));
+  assert(!empty.todo && !empty.warning_todo);
+  assert(!options(":todo: [dart-sass, [libsass]]\n", empty, error));
+  assert(!options(":todo: [\"lib\\qass\"]\n", empty, error));
+  assert(!options(":todo: [dart-sass,,libsass]\n", empty, error));
+}
+
 static std::string test_executable;
 
 FILE* open_binary(const std::string& path, bool write) {
@@ -278,6 +301,7 @@ int main(int argc, char** argv)
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(end_version_is_unsupported());
+  TEST_RUN(metadata_yaml_values());
   TEST_RUN(cli_subprocess_output());
   TEST_RUN(cli_todo_modes());
   return TEST_END();
