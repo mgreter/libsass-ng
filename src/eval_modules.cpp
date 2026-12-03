@@ -645,13 +645,16 @@ namespace Sass {
         {
           RAII_PTR(Stylesheet, _stylesheet, root);
           ImportStackFrame iframe(compiler, root->import);
-          EnvScope envscope(compiler.varRoot, root->idxs);
-          // Imports only pass implicit configurations
-          RAII_SIZE(cfgOrigin, 0);
+          // Expose declarations into the active parent frame before entering
+          // the imported frame, so its stack slots remain contiguous and are
+          // not truncated when the imported scope exits.
           {
             RAII_OBJ(CssParentNode, current, css);
             exposeImpRule1(rule); // May also be outside
           }
+          EnvScope envscope(compiler.varRoot, root->idxs);
+          // Imports only pass implicit configurations
+          RAII_SIZE(cfgOrigin, 0);
           for (auto& item : root->elements()) {
             RAII_OBJ(CssParentNode, current, css);
             ValueObj child = item->accept(this);

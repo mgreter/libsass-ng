@@ -1045,8 +1045,7 @@ namespace Sass {
     // Meaning it no scoped items at all
     if (idxs == nullptr) return;
 
-    //if (!idxs->isInternal53)
-    {
+    if (!idxs->isInternal53) {
 
       // Check if we have scoped variables
       if (idxs->varIdxs.size() != 0) {
