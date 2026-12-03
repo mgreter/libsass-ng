@@ -53,10 +53,6 @@ namespace Sass {
     // Throws if not everything is consumed
     CompoundSelector* parseCompoundSelector();
 
-    // Parse content into simple selector
-    // Throws if not everything is consumed
-    SimpleSelector* parseSimpleSelector();
-
   private:
 
     // Consumes a selector list.

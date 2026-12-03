@@ -43,19 +43,6 @@ namespace Sass {
   }
   // EO parseCompoundSelector
 
-  // Parse content into simple selector
-  // Throws if not everything is consumed
-  SimpleSelector* SelectorParser::parseSimpleSelector()
-  {
-    SimpleSelectorObj simple(readSimpleSelector(allowParent));
-    if (!scanner.isDone()) {
-      error("unexpected token.",
-        scanner.relevantSpan());
-    }
-    return simple.detach();
-  }
-  // EO parseSimpleSelector
-
   // Consumes a selector list.
   SelectorList* SelectorParser::readSelectorList()
   {
