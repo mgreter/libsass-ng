@@ -139,6 +139,87 @@ preserve the separate command/result records. Production and test hashes were
 checked against the final worktree after validation; only this outcome document
 changed afterward.
 
+## Second investigation pass (2026-12-03)
+
+This section supersedes the first-pass remaining-work descriptions where noted.
+Production/test inputs and command results are frozen under
+`D:\cv-followup-round2-20261203`; no new coverage percentage is claimed.
+
+### Additional fixes and controls
+
+- `d477e72c`: saturate list/map iterator advancement before offset addition can
+  wrap, and leave singleton iterators unchanged for `+= 0`. The new bounds test
+  failed against the previous archive and passes against the fixed library.
+  This is an internal iterator-contract fix, not a demonstrated public Sass
+  output failure.
+- `8076906f`: add 21 C99 public compiler cases for deep map removal: root/deep
+  removal, absent and splatted keys, empty containers, scalar/list stops and
+  null/false/numeric keys. All outputs match Dart Sass with empty stderr. The
+  proposed deep-remove tail cleanup is unnecessary and remains unapplied.
+- `f2874e68`: fix a supported color serialization bug found while investigating
+  lead 14. Out-of-range Lab/LCH lightness with a missing non-lightness channel
+  must use relative color syntax to preserve the value on CSS roundtrip.
+  Expanded/compressed output, alpha, normal-range and OKLab/OKLCH controls agree
+  with Dart. The new regression fails against the old archive and passes after
+  the fix. Negative-chroma construction still normalizes chroma and rotates hue;
+  the shadowed serializer check had no supported witness and was removed. Replace
+  the three one-hot component-update flags with an explicit operation enum.
+- `32ef7053`: extend case-insensitive semantic dispatch to nth parsing, slotted
+  and nth containment, host handling and root-like weaving, preserving source
+  spelling and vendor identity. Exact CSS/error and specificity controls cover
+  the change. Dart's parser still rejects some uppercase extension targets;
+  LibSass intentionally retains CSS-case-insensitive behavior.
+- `653aba67`: add static temporary-option construction controls plus source-backed
+  debug, warning, deprecation and stack-trace tests, including diagnostics after
+  the caller releases its source handle. No supported failing forwarding path
+  was found, so no ownership or ABI redesign was introduced.
+- `bd702ee7`: include iterator, public map and color regressions in the native
+  aggregate; existing selector and diagnostic suites already run there.
+
+### Residual limitations and historical diagnostics
+
+- Evaluator leads 1, 4 and 5 remain open and were not retried. The incomplete
+  service-rejected patch remains excluded.
+- Generic pseudo identity is still case-sensitive (`:hover` versus `:HOVER`,
+  including argument-only nth selectors). Correcting equality requires matching
+  hash and ordering changes; the bounded dispatch fix does not claim to solve it.
+- Borrowed output owners must outlive emitters, including moved emitters.
+  Arbitrary forwarding/conversion wrappers can hide temporary options. Rendering
+  source-less diagnostic spans remains unsupported. Tests enforce the supported
+  contract rather than inventing a public failure or a success-shaped fallback.
+- Complete stderr audit: 201 cases in 26 older archives, no skipped cases. Twelve
+  fixture differences are solely extra pre-error warnings: five `color-opacity`
+  and seven `global-builtin`. Every error suffix matches exactly after CRLF and
+  trailing-newline normalization. The previous and final clean compilers produce
+  the same counts. Fresh Dart controls suppress alpha/opacity invalid-type and
+  darken invalid-arity warnings, but do emit a global-builtin warning for the
+  invalid-color darken case. Thus these are not twelve new output regressions or
+  a uniform Dart incompatibility. Canonical fixtures were left unchanged;
+  warning-order compatibility remains a separate evaluator/function-call concern.
+
+### Clean second-pass verification
+
+- Clean GCC C++11 instrumented library/CLI build passed.
+- All 59 native aggregate targets executed; one custom-allocator test explicitly
+  skipped because that allocator is disabled in this GCC configuration.
+- Standalone sweep: 81 programs passed, one custom-allocator program skipped;
+  all 82 sources compiled.
+- Clean MSVC Debug/AddressSanitizer: 97 production translation units and 41
+  regression programs completed; the GNU-only fault suite explicitly skipped.
+- Optimized `-O2 -DNDEBUG` production library plus nine assertion-enabled native
+  suites passed, including color, iterator, map, selector and diagnostic controls.
+  Initial validation setup omitted the empty CLI output directory; recreating it
+  repaired the link. A Debug-only JSON exception assertion in the broad runtime
+  suite is incompatible with a Release library, so that suite is not counted in
+  this Release matrix. The dedicated JSON Release suite verifies replacement
+  behavior instead; the broad runtime suite passed against the Debug library.
+- Full isolated LibSass spec run: **15,341 runs, 15,341 passing, zero failures or
+  errors**, completed in 559.125 seconds. This normal-runner result is distinct
+  from the complete-stderr comparison above.
+- Four CLI stream tests, both Unicode-working-directory fixtures and the Visual
+  Studio solution build passed. Snapshot hashes matched final production/tests;
+  the authoritative spec revision and fixtures were not modified.
+
 ## Original inventory: public behavior and recurring failures
 
 ### 1. Nested-import runner failure and a separate intermittent crash
@@ -440,9 +521,12 @@ if the existing allocation tests do not establish this contract.
    them. Do not apply the incomplete saved patch as a shortcut.
 2. Design and verify module-configuration and at-root semantic fixes; retain
    descriptive variable names and full differential diagnostics.
-3. Clarify the intended negative-chroma serializer fallback and broader uppercase
-   parser policy. Preserve the supported public normalization/extension controls.
+3. Address generic pseudo equality only together with consistent hashing and
+   ordering; preserve the now-tested case-insensitive parser/semantic dispatch.
 4. Consider stronger enforcement of source-backed diagnostic spans and borrowed
-   option lifetimes through forwarding wrappers, without inventing public bugs.
-5. Treat historical diagnostic drift and optional cleanup proposals independently.
-   Remeasure coverage only from a new documented clean snapshot.
+   option lifetimes through arbitrary forwarding wrappers only when a supported
+   failing caller justifies the ownership change.
+5. Keep historical pre-error warning drift separate from new failures and from
+   optional cleanup. The color serializer lead is resolved by the second-pass
+   roundtrip fix; map cleanup is not needed. Remeasure coverage only from a new
+   documented clean snapshot.
