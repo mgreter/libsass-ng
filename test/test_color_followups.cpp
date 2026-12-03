@@ -38,6 +38,22 @@ static void expect(const std::string& output, const char* expected)
   TEST_REQUIRE(output.find(expected) != std::string::npos, expected);
 }
 
+static std::string compile_error(const std::string& source)
+{
+  SassCompiler* compiler = sass_make_compiler();
+  SassImport* input = test_content_import(source.c_str(), "color-error.scss");
+  TEST_REQUIRE(compiler != NULL && input != NULL, "compiler and input allocated");
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
+  sass_compiler_parse(compiler);
+  if (!sass_compiler_get_status(compiler)) sass_compiler_compile(compiler);
+  TEST_REQUIRE(sass_compiler_get_status(compiler) != 0, "expected compilation error");
+  std::string error(sass_error_get_string(sass_compiler_get_error(compiler)));
+  sass_delete_compiler(compiler);
+  return error;
+}
+
 int main()
 {
   TEST_BEGIN();
@@ -84,6 +100,19 @@ int main()
       SASS_STYLE_COMPRESSED);
     expect(compressed, "lab(from red 110 20 none)");
     expect(compressed, "lch(from red 110 none 30)");
+  });
+  TEST_CASE("rectangular interpolation errors use normalized hue methods", [&] {
+    const char* methods[] = {"shorter", "LONGER", "increasing", "decreasing"};
+    const char* normalized[] = {"shorter", "longer", "increasing", "decreasing"};
+    for (size_t i = 0; i < 4; ++i) {
+      std::string input = "@use \"sass:color\"; a {b: color.mix(red, blue, $method: srgb ";
+      input += methods[i];
+      input += " hue)}";
+      std::string expected = "$method: Hue interpolation method \"HueInterpolationMethod.";
+      expected += normalized[i];
+      expected += " hue\" may not be set for rectangular color space srgb.";
+      expect(compile_error(input), expected.c_str());
+    }
   });
   return TEST_END();
 }

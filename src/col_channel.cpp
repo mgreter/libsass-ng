@@ -188,7 +188,8 @@ namespace Sass {
       }
       if (!space.isPolar()) {
         throw Exception::SassScriptException(logger, value->pstate(),
-          "Hue interpolation method \"" + list[1]->toString() + " hue\" may not be"
+          "Hue interpolation method \"HueInterpolationMethod." +
+          StringUtils::toLowerCase(list[1]->toString()) + " hue\" may not be"
           " set for rectangular color space " + space.name() + ".",
           name);
       }
