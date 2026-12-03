@@ -224,8 +224,18 @@ Production/test inputs and command results are frozen under
 
 ### 1. Nested-import runner failure and a separate intermittent crash
 
-**Status: repeated runner failure; historical intermittent access violation;
-common root cause unproven.**
+**Update (2026-12-04):** the seeded native-runner access violation was fixed in
+`559d6459` and `f8a80bab`. Dynamic import exposure must allocate callable slots
+without moving the active frame base; internal scopes must not allocate slots
+whose teardown deliberately does not pop them. The original crash reproduced
+against the baseline archive; the expanded function/mixin HRX regression passed
+12 seeded repetitions after the fix, and all 112 import cases passed with seed
+12345 and 24 workers. Dart Sass matched all four expanded cases. This resolves
+the reproduced callable-slot crash, not every possible historical runner failure.
+The original evidence below is retained for provenance.
+
+**Historical status: repeated runner failure; intermittent access violation;
+common root cause then unproven.**
 
 The official `spec\directives\import\nested_functions_coverage` fixture failed
 in both full runs. Both the old baseline and current compiler fail through the
