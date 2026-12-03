@@ -646,6 +646,13 @@ The descriptions below retain the original inventory for provenance:
     legitimately expensive case. Earlier passing isolated or parallel runs do
     not invalidate this report. This is a recorded follow-up, not an investigation
     or fix performed while adding the note.
+14. **Quieter default native-test output with opt-in verbosity (user request).**
+    Reduce routine output from `make test` while providing an explicit option
+    to enable verbose/debug output when wanted. Keep failures, explicit skips
+    and a useful result summary visible; preserve detailed logs for diagnosis.
+    Apply the behavior consistently to cmd and POSIX runners without changing
+    exit status or make-controlled parallelism. The option name and output
+    format remain to be designed; this note does not implement the change.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
