@@ -3495,14 +3495,6 @@ namespace Sass {
     return nullptr;
   }
 
-
-  CssMediaQueryVector* Eval::evalMediaQueries(Interpolation* itpl)
-  {
-    SourceDataObj synthetic = interpolationToSource(itpl, true);
-    MediaQueryParser parser(compiler, synthetic);
-    return parser.parse();
-  }
-
   void Eval::acceptStaticCssImport(StaticImport* rule)
   {
     // Create new CssImport object
@@ -3546,8 +3538,6 @@ namespace Sass {
     //  import->supports()->text("supports(" + import->supports()->text() + ")");
     //
     //}
-    //if (rule->media()) {
-    //  import->media(evalMediaQueries(rule->media()));
     }
     // append new css import to result
 //    current->append(import.ptr());

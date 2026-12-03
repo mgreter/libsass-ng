@@ -572,7 +572,6 @@ public:
 
 
 
-    CssMediaQueryVector* evalMediaQueries(Interpolation* itpl);
     // Like dart-sass: all previous sources, the current queries and
     // the new [parsed] queries (only if the queries could be merged)
     void collectMediaQuerySources(CssMediaQueryVector& uses,
