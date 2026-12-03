@@ -96,6 +96,9 @@ namespace Sass {
       return space_;
     }
 
+    // C API setters can mutate a color after its cached hash was computed.
+    void invalidateHash() { hash_ = 0; }
+
     bool hasMissingChannels() const {
       return !c0_.has_value()
         || !c1_.has_value()

@@ -7,6 +7,8 @@
 #include "exceptions.hpp"
 #include "ast_colors.hpp"
 
+#include <limits>
+
 extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
@@ -35,7 +37,7 @@ extern "C" {
   static Number* getNumber(struct SassValue* value) { return Value::unwrap(value).isaNumber(); }
   static String* getString(struct SassValue* value) { return Value::unwrap(value).isaString(); }
   static Boolean* getBoolean(struct SassValue* value) { return Value::unwrap(value).isaBoolean(); }
-  // static ColorRgba* getTerm(struct SassValue* value) { return Value::unwrap(value).isaColorRgba(); }
+  static Color* getColor(struct SassValue* value) { return Value::unwrap(value).isaColor(); }
   static CustomError* getError(struct SassValue* value) { return Value::unwrap(value).isaCustomError(); }
   static CustomWarning* getWarning(struct SassValue* value) { return Value::unwrap(value).isaCustomWarning(); }
 
@@ -54,7 +56,7 @@ extern "C" {
   bool ADDCALL sass_value_is_number(struct SassValue* value) { return getNumber(value) != nullptr; }
   bool ADDCALL sass_value_is_string(struct SassValue* value) { return getString(value) != nullptr; }
   bool ADDCALL sass_value_is_boolean(struct SassValue* value) { return getBoolean(value) != nullptr; }
-  bool ADDCALL sass_value_is_color(struct SassValue* value) { return false; }
+  bool ADDCALL sass_value_is_color(struct SassValue* value) { return getColor(value) != nullptr; }
   bool ADDCALL sass_value_is_list(struct SassValue* value) { return getList(value) != nullptr; }
   bool ADDCALL sass_value_is_map(struct SassValue* value) { return getMap(value) != nullptr; }
   bool ADDCALL sass_value_is_error(struct SassValue* value) { return getError(value) != nullptr; }
@@ -92,15 +94,51 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
+  // RGB channels use the legacy 0-255 scale, irrespective of the stored space.
+  static double getColorChannel(struct SassValue* value, int channel)
+  {
+    const Color* color = getColor(value);
+    if (color->space() == ColorSpaces::rgb) return color->getChannel(channel);
+    ColorObj rgb = color->toSpace(ColorSpaces::rgb, color->pstate(), false);
+    return rgb->getChannel(channel);
+  }
+
+  static void setColorChannel(struct SassValue* value, int channel, double component)
+  {
+    Color* color = getColor(value);
+    if (color->space() == ColorSpaces::rgb) {
+      if (channel == 0) color->c0(component);
+      else if (channel == 1) color->c1(component);
+      else color->c2(component);
+    }
+    else {
+      // Work on a copy: conversion may fail and must not partially mutate the input.
+      const Color* original = color;
+      ColorObj rgb = original->toSpace(ColorSpaces::rgb, color->pstate());
+      if (channel == 0) rgb->c0(component);
+      else if (channel == 1) rgb->c1(component);
+      else rgb->c2(component);
+      ColorObj converted = rgb->toSpace(color->space(), color->pstate());
+      color->c0(converted->c0());
+      color->c1(converted->c1());
+      color->c2(converted->c2());
+    }
+    color->invalidateHash();
+    color->disp("");
+    color->parsed(false);
+  }
+
   // Getters and setters for Sass_Color (UB if `sass_value_is_color` is false)
-  double ADDCALL sass_color_get_r(struct SassValue* color) { return 1.0; }
-  void ADDCALL sass_color_set_r(struct SassValue* color, double r) { }
-  double ADDCALL sass_color_get_g(struct SassValue* color) { return 1.0; }
-  void ADDCALL sass_color_set_g(struct SassValue* color, double g) { }
-  double ADDCALL sass_color_get_b(struct SassValue* color) { return 1.0; }
-  void ADDCALL sass_color_set_b(struct SassValue* color, double b) { }
-  double ADDCALL sass_color_get_a(struct SassValue* color) { return 1.0; }
-  void ADDCALL sass_color_set_a(struct SassValue* color, double a) { }
+  double ADDCALL sass_color_get_r(struct SassValue* color) { return capiGuard<double>(__func__, std::numeric_limits<double>::quiet_NaN(), [&]() { return getColorChannel(color, 0); }); }
+  void ADDCALL sass_color_set_r(struct SassValue* color, double r) { capiGuardVoid(__func__, [&]() { setColorChannel(color, 0, r); }); }
+  double ADDCALL sass_color_get_g(struct SassValue* color) { return capiGuard<double>(__func__, std::numeric_limits<double>::quiet_NaN(), [&]() { return getColorChannel(color, 1); }); }
+  void ADDCALL sass_color_set_g(struct SassValue* color, double g) { capiGuardVoid(__func__, [&]() { setColorChannel(color, 1, g); }); }
+  double ADDCALL sass_color_get_b(struct SassValue* color) { return capiGuard<double>(__func__, std::numeric_limits<double>::quiet_NaN(), [&]() { return getColorChannel(color, 2); }); }
+  void ADDCALL sass_color_set_b(struct SassValue* color, double b) { capiGuardVoid(__func__, [&]() { setColorChannel(color, 2, b); }); }
+  double ADDCALL sass_color_get_a(struct SassValue* color) { return getColor(color)->getAlpha(); }
+  void ADDCALL sass_color_set_a(struct SassValue* color, double a) {
+    capiGuardVoid(__func__, [&]() { Color* value = getColor(color); value->alpha(a); value->invalidateHash(); value->disp(""); value->parsed(false); });
+  }
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
@@ -260,9 +298,7 @@ extern "C" {
   struct SassValue* ADDCALL sass_make_color(double r, double g, double b, double a)
   {
     return capiGuard<struct SassValue*>(__func__, nullptr, [&]() {
-      return newSassValue(SASS_MEMORY_NEW(Null, SourceSpan::internal32("sass://color"))); });
-    // return newSassValue(SASS_MEMORY_NEW(
-    //   Color, SourceSpan::internal32("sass://color"), r, g, b, a));
+      return newSassValue(Color::rgb(SourceSpan::internal32("sass://color"), r, g, b, a)); });
   }
 
   struct SassValue* ADDCALL sass_make_string(const char* value, bool is_quoted)

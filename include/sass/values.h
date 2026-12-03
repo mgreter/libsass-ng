@@ -39,8 +39,8 @@
 //   it (e.g. via `sass_list_at`) is detected and handled, but other borrowed
 //   values (e.g. from `sass_env_get_global`) must be cloned before returning.
 // - Arguments passed to custom functions are borrowed and released by LibSass.
-
-// ToDo: how should we handle sass colors now that we have RGBA, HSLA and HWBA format?
+// - Do not mutate a value while it is a map key, including any nested values
+//   making up a key. Clone it before mutation.
 
 #ifdef __cplusplus
 extern "C" {
@@ -156,6 +156,12 @@ extern "C" {
   ADDAPI bool ADDCALL sass_boolean_get_value(struct SassValue* v);
   ADDAPI void ADDCALL sass_boolean_set_value(struct SassValue* v, bool value);
 
+  // RGB components use the legacy 0-255 scale; alpha uses the 0-1 scale.
+  // Values are not clamped. Missing RGB or alpha channels read as zero.
+  // Other colors convert to RGB before reading; missing source channels may
+  // affect all converted components. RGB setters convert back to the original
+  // space, potentially changing other channels or their missing status.
+  // Conversion failures are reported on stderr; RGB getters return NaN.
   // Getters and setters for Sass_Color
   ADDAPI double ADDCALL sass_color_get_r(struct SassValue* v);
   ADDAPI void ADDCALL sass_color_set_r(struct SassValue* v, double r);

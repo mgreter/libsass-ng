@@ -38,6 +38,21 @@ while (!sass_map_iterator_exhausted(it)) {
 sass_map_delete_iterator(it);
 ```
 
+### Colors
+
+`sass_make_color` creates a legacy RGB color. RGB components use the 0-255
+scale and alpha uses the 0-1 scale; the C API does not clamp these values.
+The channel getters and setters also accept colors from Sass in other color
+spaces. RGB access converts to legacy RGB; an RGB setter converts the result
+back to the original space, which can change other channels or their missing
+status. Missing RGB or alpha channels read as zero; a missing channel in
+another space may affect all components during conversion. The alpha setter
+changes only alpha. Conversion failures are reported to stderr; RGB getters
+return NaN on failure.
+
+Values must not be mutated while they are map keys, including nested values
+within a key. Clone a key before changing it.
+
 ### Errors and warnings
 
 Custom functions may fail for any reason and in order to communicate this state
