@@ -457,6 +457,10 @@ namespace Sass {
     LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
     LocalOption<EnvKeyMap<WithConfigVar>> configuration(rule->config, rule->config);
     evaluateConfiguration(rule);
+    if (rule->hasConfig && rule->module32() && rule->module32()->isBuiltIn) {
+      throw Exception::RuntimeException(compiler,
+        "Built-in modules can't be configured.");
+    }
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {
@@ -503,6 +507,10 @@ namespace Sass {
     LocalOption<EnvRefs*> configScope(rule->configScope, compiler.getCurrentScope());
     LocalOption<EnvKeyMap<WithConfigVar>> configuration(rule->config, rule->config);
     evaluateConfiguration(rule);
+    if (rule->hasConfig && rule->module32() && rule->module32()->isBuiltIn) {
+      throw Exception::RuntimeException(compiler,
+        "Built-in modules can't be configured.");
+    }
     // Now load (and parse) the module (to eval)
     if (Stylesheet* root = loadModRule(rule))
     {

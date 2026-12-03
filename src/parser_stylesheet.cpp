@@ -1502,24 +1502,12 @@ namespace Sass {
     // Support internal modules first
     if (startsWithIgnoreCase(url, "sass:", 5)) {
 
-      if (hasWith) {
-        CallStackFrame csf(compiler, rule->pstate());
-        throw Exception::RuntimeException(compiler,
-          "Built-in modules can't be configured.");
-      }
-
       sass::string name(url.substr(5));
       if (ns.empty()) ns = name;
       rule->ns(ns == "*" ? "" : ns);
 
       BuiltInMod* module(compiler.getModule24(name));
-
-      if (module == nullptr) {
-        CallStackFrame csf(compiler, rule->pstate());
-        throw Exception::RuntimeException(compiler,
-          "Invalid internal module requested.");
-      }
-
+      // Unknown modules are resolved at runtime, after configuration expressions.
       rule->module32(module);
 
       return rule.detach();
@@ -1602,21 +1590,10 @@ namespace Sass {
 
     if (startsWithIgnoreCase(url, "sass:", 5)) {
 
-      if (hasWith) {
-        CallStackFrame csf(compiler, rule->pstate());
-        throw Exception::RuntimeException(compiler,
-          "Built-in modules can't be configured.");
-      }
-
       sass::string name(url.substr(5));
       if (BuiltInMod* module = compiler.getModule24(name)) {
         rule->module32(module);
         rule->root47(nullptr);
-      }
-      else {
-        CallStackFrame csf(compiler, rule->pstate());
-        throw Exception::RuntimeException(compiler,
-          "Invalid internal module requested.");
       }
 
     }
