@@ -2678,14 +2678,10 @@ namespace Sass {
         nullptr : SASS_MEMORY_RESECT(included.front());
       // if (innerCopy) innerCopy->clear();
       CssParentNode* outerCopy = innerCopy;
-      auto it = included.begin();
-      // Included is not empty
-      if (it != included.end()) {
-        if (++it != included.end()) {
-          auto copy = SASS_MEMORY_RESECT(*it);
-          copy->addChildAt(outerCopy, false);
-          outerCopy = copy;
-        }
+      for (size_t i = 1; i < included.size(); ++i) {
+        auto copy = SASS_MEMORY_RESECT(included[i]);
+        copy->addChildAt(outerCopy, false);
+        outerCopy = copy;
       }
 
       if (outerCopy != nullptr) {
