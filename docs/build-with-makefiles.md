@@ -71,16 +71,17 @@ a different shell. No test framework package is downloaded. From the LibSass
 repository root:
 
 ```bash
-make -j1 test                       # build the static library and run native tests
-make -j4 test                       # same suites; at most four make jobs
+make -j1 test-native                # build the static library and run native tests
+make -j4 test-native                # same suites; at most four make jobs
 make -C test list                   # exact suite inventory, without executing tests
 make -C test -j4 test_hash_mutation test_public_api_values
 make -C test clean                  # remove only test/build/native by default
 ```
 
-`make test` in SassC delegates to this same native aggregate. Neither command
-runs Sass specs, Python/Go tests, benchmarks, or package installers. The native
-aggregate discovers every `test/test_*.c` and `test/test_*.cpp`; `plugin_fixture.c`
+`make test-native` in SassC delegates to this same native aggregate. It does not
+run Sass specs, Python/Go tests, benchmarks, or package installers. `make test`
+runs native tests followed by the included Sass specs. The native aggregate
+discovers every `test/test_*.c` and `test/test_*.cpp`; `plugin_fixture.c`
 is a shared-library fixture, not a standalone suite. The C and C++ external
 callable tests have separate targets (`test_external_callable_c` and
 `test_external_callable`). Both standalone and library-linked JSON tests run;
@@ -182,15 +183,22 @@ Do not force a global static C++ runtime for allocation-wrapping tests: exceptio
 runtime allocations can then be intercepted along with the intended library calls.
 
 With Autotools, configure with `--enable-tests --enable-static`; generated
-`make test` also delegates to the native harness, using that configured archive
-and a build-tree-specific test directory. `make check` retains its existing spec
-runner behavior. Native tests do not support cross-compiling without a runnable
-host target.
+`make test-native` delegates to the native harness using that configured archive
+and a build-tree-specific test directory. `make test-specs` runs the native spec
+runner, and `make test` runs both. `make check` retains its existing spec runner
+behavior. Native tests do not support cross-compiling without a runnable host target.
 
-### Run the separate spec test-suite
+### Run the spec test-suite
 
-The existing opt-in spec targets still require Node.js/npm and a Sass spec
-checkout. They are intentionally not prerequisites of `make test`:
+Initialize the included checkout with `git submodule update --init sass-spec`.
+From LibSass or SassC, use `make -j24 test-specs` for the native spec runner or
+`make -j24 test` for both native and spec tests. Spec workers follow the numeric
+make job limit (one by default); `SASS_SPEC_JOBS` overrides it. `SASS_SPEC_ARGS`
+passes runner options, such as `SASS_SPEC_ARGS="--filter precision --verbose"`.
+Known complete-diagnostic mismatches currently make the full spec run fail;
+they are not suppressed by the aggregate.
+
+The legacy Node.js/npm spec targets remain separately available:
 
 ```bash
 make -C libsass -j5 test_build SASS_SPEC_PATH=/absolute/path/to/sass-spec

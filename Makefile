@@ -372,8 +372,15 @@ spec spec-native: $(SPEC_NATIVE_EXE)
 test-spec-native: $(SPEC_NATIVE_EXE)
 	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --jobs 4
 
-# Native C/C++ tests only. Spec suites remain explicit opt-in targets below.
+SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
+SASS_SPEC_ARGS ?=
+test-specs: $(SPEC_NATIVE_EXE)
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_ARGS)
+
+# Sequence the aggregates so recursive native builds cannot rewrite the archive
+# while the spec executable is linking.
 test: test-native
+	+$(MAKE) test-specs SHELL="$(SHELL)" .SHELLFLAGS="$(.SHELLFLAGS)"
 
 test-native: $(if $(LIBSASS_TEST_LIB),,$(if $(filter 1,$(DEBUG)),debug-static,static))
 	+$(MAKE) -C test test LIBSASS_TEST_READY=1 SHELL="$(SHELL)" .SHELLFLAGS="$(.SHELLFLAGS)"
@@ -429,7 +436,7 @@ lib-opts-shared:
         install install-static install-shared \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
-        test test-native test-spec-native test_build test_full test_probe
+        test test-native test-specs test-spec-native test_build test_full test_probe
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 

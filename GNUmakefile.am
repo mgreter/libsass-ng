@@ -28,7 +28,6 @@ TEST_EXTENSIONS = .ts
 if ENABLE_TESTS
 
 SASS_SASSC_PATH ?= $(abs_top_srcdir)/sassc
-SASS_SPEC_PATH ?= $(abs_top_srcdir)/sass-spec
 SASS_SPEC_ROOT ?= $(abs_top_srcdir)/sass-spec
 
 noinst_PROGRAMS = tester
@@ -56,6 +55,7 @@ AM_TESTS_ENVIRONMENT = TEST_FLAGS='$(SASS_TEST_FLAGS)'
 SASS_TESTER = $(NPM) --prefix $(SASS_SPEC_PATH)
 
 test: test-native
+	+$(MAKE) test-specs
 
 test-native:
 	+$(MAKE) -C src libsass.la
@@ -99,7 +99,12 @@ lib/sass-spec$(EXEEXT): | lib
 lib:
 	$(MKDIR_P) $@
 spec spec-native: lib/sass-spec$(EXEEXT)
-.PHONY: spec spec-native
+SASS_SPEC_PATH ?= $(abs_top_srcdir)/sass-spec
+SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
+SASS_SPEC_ARGS ?=
+test-specs: lib/sass-spec$(EXEEXT)
+	./lib/sass-spec$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_ARGS)
+.PHONY: spec spec-native test-specs
 
 EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \

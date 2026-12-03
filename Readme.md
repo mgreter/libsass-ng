@@ -70,6 +70,17 @@ developing, you can run `./script/spec`. This will clone SassC and Sass-Spec und
 then run the Sass-Spec test suite. You may want to update the clones to ensure you have the latest version.
 Note that the scripts in the `./script` folder are mainly intended for our CI needs.
 
+`make test-native` runs the native C/C++ suites. `make test-specs` builds the
+native spec runner and runs the included `sass-spec/spec` suite. `make test`
+runs both aggregates, native tests first. The same targets are available from
+SassC. Initialize the spec submodule before running spec tests; no npm install
+is needed. Known spec diagnostic differences currently make the full aggregate
+return a failure status.
+
+With `make -j24 test-specs`, the runner uses up to 24 workers (one by default).
+Override this with `SASS_SPEC_JOBS`; pass runner selection/output options through
+`SASS_SPEC_ARGS` (for example, `SASS_SPEC_ARGS="--filter precision --verbose"`).
+
 ### HRX utility
 
 `make hrx` builds the optional `lib/hrx` executable (`lib/hrx.exe` on Windows).
