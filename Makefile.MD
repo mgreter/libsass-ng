@@ -139,6 +139,9 @@ facility; that target explicitly reports a skip there. Both modes assert that
 allocation failures occurred and that subsequent successful operations recover.
 The AST suites exercise value and selector operations directly; the diagnostic
 and built-in suites check internal helper behavior as well as compiler output.
+`test_builtin_internal_states` covers callable/calculation metadata and guarded
+missing associations. `test_public_api_callback_exceptions` checks C++ exceptions
+raised by public callbacks, including subsequent compiler recovery.
 `test_runtime_helpers` checks terminal formatting, source positions, source-map
 composition, interpolated diagnostic lines, scanner failures and utility helpers.
 `test_plugin_loading` builds C shared-library fixtures in

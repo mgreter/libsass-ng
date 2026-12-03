@@ -29,13 +29,21 @@ PLUGIN_LIBS :=
 endif
 endif
 
-test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_json_library
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_json_library test_builtin_internal_states test_public_api_callback_exceptions
 
 test_parser_eval_reachability: build/test_parser_eval_reachability
 	build/test_parser_eval_reachability
 
 test_builtin_reachability: build/test_builtin_reachability
 	build/test_builtin_reachability
+
+test_builtin_internal_states: build/test_builtin_internal_states
+	build/test_builtin_internal_states
+
+test_public_api_callback_exceptions: build/test_public_api_callback_exceptions
+	build/test_public_api_callback_exceptions
+
+.PHONY: test_builtin_internal_states test_public_api_callback_exceptions
 
 test_visitor_reachability: build/test_visitor_reachability
 	build/test_visitor_reachability
@@ -279,6 +287,12 @@ build/test_runtime_helpers: test_runtime_helpers.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_builtin_reachability: test_builtin_reachability.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_builtin_internal_states: test_builtin_internal_states.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+
+build/test_public_api_callback_exceptions: test_public_api_callback_exceptions.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_visitor_reachability: test_visitor_reachability.cpp $(LIBSASS_TEST_LIB) | build
