@@ -388,21 +388,21 @@ test-native: $(if $(LIBSASS_TEST_LIB),,$(if $(filter 1,$(DEBUG)),debug-static,st
 $(SASS_SPEC_PATH):
 	git clone https://github.com/mgreter/sass-spec-ng --branch libsass-ng $(SASS_SPEC_PATH)
 
-test_build: $(SASSC_BIN) $(SASS_SPEC_PATH)
+test-build: $(SASSC_BIN) $(SASS_SPEC_PATH)
 	npm ci --prefix $(SASS_SPEC_PATH)
 	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
 	-- --command $(SASSC_BIN_PATH) --impl libsass \
 	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
 	$(SASS_SPEC_SPEC_DIR)
 
-test_full: $(SASSC_BIN) $(SASS_SPEC_PATH)
+test-full: $(SASSC_BIN) $(SASS_SPEC_PATH)
 	npm ci --prefix $(SASS_SPEC_PATH)
 	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
 	-- --command $(SASSC_BIN_PATH) --impl libsass \
 	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
 	--run-todo $(SASS_SPEC_SPEC_DIR)
 
-test_probe: $(SASSC_BIN) $(SASS_SPEC_PATH)
+test-probe: $(SASSC_BIN) $(SASS_SPEC_PATH)
 	npm ci --prefix $(SASS_SPEC_PATH)
 	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
 	-- --command $(SASSC_BIN_PATH) --impl libsass \
@@ -436,7 +436,7 @@ lib-opts-shared:
         install install-static install-shared \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
-        test test-native test-specs test-spec-native test_build test_full test_probe
+        test test-native test-specs test-spec-native test-build test-full test-probe
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 

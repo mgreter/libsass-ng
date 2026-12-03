@@ -133,7 +133,7 @@ then
       git checkout -b libsass-ng mgreter/libsass-ng
     fi
     cd ..
-    make $MAKE_OPTS test_probe
+    make $MAKE_OPTS test-probe
 
   else
 
@@ -156,11 +156,11 @@ then
       echo "Fetching Sass Spec PR $SPEC_PR"
       git -C sass-spec fetch -u origin pull/$SPEC_PR/head:ci-spec-pr-$SPEC_PR
       git -C sass-spec checkout --force ci-spec-pr-$SPEC_PR
-      make $MAKE_OPTS test_probe
+      make $MAKE_OPTS test-probe
     else
-      make $MAKE_OPTS test_probe
+      make $MAKE_OPTS test-probe
     fi
   fi
 else
-  make $MAKE_OPTS test_probe
+  make $MAKE_OPTS test-probe
 fi

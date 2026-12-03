@@ -198,8 +198,9 @@ passes runner options, such as `SASS_SPEC_ARGS="--filter precision --verbose"`.
 Known complete-diagnostic mismatches currently make the full spec run fail;
 they are not suppressed by the aggregate.
 
-The legacy Node.js/npm spec targets remain separately available:
+The legacy Node.js/npm spec targets use hyphens (`test-build`, `test-full`,
+`test-probe`, and Autotools' `test-interactive`), valid on all supported platforms:
 
 ```bash
-make -C libsass -j5 test_build SASS_SPEC_PATH=/absolute/path/to/sass-spec
+make -C libsass -j5 test-build SASS_SPEC_PATH=/absolute/path/to/sass-spec
 ```

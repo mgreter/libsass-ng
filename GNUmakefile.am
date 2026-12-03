@@ -69,23 +69,23 @@ test-native:
 	  CFLAGS='$(CFLAGS) $(AM_CFLAGS)' CXXFLAGS='$(CXXFLAGS) $(AM_CXXFLAGS)' \
 	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)'
 
-test_build:
+test-build:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- $(SASS_TEST_FLAGS)
 
-test_full:
+test-full:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --run-todo $(SASS_TEST_FLAGS)
 
-test_probe:
+test-probe:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --probe-todo $(SASS_TEST_FLAGS)
 
-test_interactive:
+test-interactive:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
-.PHONY: test test-native test_build test_full test_probe
+.PHONY: test test-native test-build test-full test-probe test-interactive
 
 endif
 
