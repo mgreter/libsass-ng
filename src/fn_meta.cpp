@@ -201,6 +201,21 @@ namespace Sass {
 
       /*******************************************************************/
 
+      static EnvRef moduleMember(const ModuleArg& module, const EnvKey& name,
+        VidxEnvKeyMap EnvRefs::*local, VidxEnvKeyMap Module::*forwarded)
+      {
+        if (name.isPrivate()) return nullidx;
+        const auto& members = module.refs->*local;
+        auto it = members.find(name);
+        if (it != members.end()) return { module.refs, it->second };
+        if (module.module) {
+          const auto& membersForwarded = module.module->*forwarded;
+          auto found = membersForwarded.find(name);
+          if (found != membersForwarded.end()) return EnvRef(found->second);
+        }
+        return nullidx;
+      }
+
       static BUILT_IN_FN(globalVariableExists)
       {
         String* variable = arguments[0]->assertString(compiler, Sass::Strings::name);
@@ -209,7 +224,7 @@ namespace Sass {
         ModuleArg plugin;
         if (getNullableModule(compiler, arguments[1], plugin)) {
           return SASS_MEMORY_NEW(Boolean, pstate,
-            plugin.refs->varIdxs.count(name) != 0);
+            moduleMember(plugin, name, &EnvRefs::varIdxs, &Module::mergedFwdVar).isValid());
         }
         bool hasVar = false;
         for (auto& forwardedModule : parent->forwards) {
@@ -273,7 +288,7 @@ namespace Sass {
         ModuleArg plugin;
         if (getNullableModule(compiler, arguments[1], plugin)) {
           return SASS_MEMORY_NEW(Boolean, pstate,
-            plugin.refs->fnIdxs.count(name) != 0);
+            moduleMember(plugin, name, &EnvRefs::fnIdxs, &Module::mergedFwdFn).isValid());
         }
         bool hasFn = false;
         for (auto& forwardedModule : parent->forwards) {
@@ -301,7 +316,7 @@ namespace Sass {
         ModuleArg plugin;
         if (getNullableModule(compiler, arguments[1], plugin)) {
           return SASS_MEMORY_NEW(Boolean, pstate,
-            plugin.refs->mixIdxs.count(name) != 0);
+            moduleMember(plugin, name, &EnvRefs::mixIdxs, &Module::mergedFwdMix).isValid());
         }
         bool hasFn = false;
         for (auto& forwardedModule : parent->forwards) {
@@ -480,6 +495,7 @@ namespace Sass {
           EnvRefs* refs = arg.refs;
           Module* root = arg.sheet;
           for (auto& entry : refs->varIdxs) {
+            if (entry.first.isPrivate()) continue;
             String* name = SASS_MEMORY_NEW(String, pstate,
               sass::string(entry.first.norm()), true);
             EnvRef vidx(refs, entry.second);
@@ -508,6 +524,7 @@ namespace Sass {
           EnvRefs* refs = arg.refs;
           Module* root = arg.sheet;
           for (const auto& entry : refs->mixIdxs) {
+            if (entry.first.isPrivate()) continue;
             String* name = SASS_MEMORY_NEW(String, pstate,
               sass::string(entry.first.norm()), true);
             EnvRef fidx(refs, entry.second);
@@ -536,6 +553,7 @@ namespace Sass {
           EnvRefs* refs = arg.refs;
           Module* root = arg.sheet;
           for (const auto& entry : refs->fnIdxs) {
+            if (entry.first.isPrivate()) continue;
             String* name = SASS_MEMORY_NEW(String, pstate,
               sass::string(entry.first.norm()), true);
             EnvRef fidx(refs, entry.second);
@@ -598,12 +616,8 @@ namespace Sass {
         auto parent = compiler.getCurrentModule();
 
         if (hasModule) {
-          EnvRefs* module = plugin.refs;
-          auto it = module->fnIdxs.find(varkey);
-          if (it != module->fnIdxs.end()) {
-            EnvRef fidx({ module, it->second });
-            callable = compiler.varRoot.getFunction(fidx);
-          }
+          EnvRef fidx = moduleMember(plugin, varkey, &EnvRefs::fnIdxs, &Module::mergedFwdFn);
+          if (fidx.isValid()) callable = compiler.varRoot.getFunction(fidx);
         }
         else {
 
@@ -655,12 +669,8 @@ namespace Sass {
         auto parent = compiler.getCurrentModule();
 
         if (hasModule) {
-          EnvRefs* module = plugin.refs;
-          auto it = module->mixIdxs.find(varkey);
-          if (it != module->mixIdxs.end()) {
-            EnvRef fidx({ module, it->second });
-            callable = compiler.varRoot.getMixin(fidx);
-          }
+          EnvRef fidx = moduleMember(plugin, varkey, &EnvRefs::mixIdxs, &Module::mergedFwdMix);
+          if (fidx.isValid()) callable = compiler.varRoot.getMixin(fidx);
         }
         else {
 
