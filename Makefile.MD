@@ -121,6 +121,9 @@ make test_ast_value_operations test_ast_selector_operations
 make test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors
 make test_parser_eval_reachability test_builtin_reachability
 make test_visitor_reachability test_public_api_failures
+make test_eval_public_reachability test_parser_public_reachability
+make test_selector_public_reachability test_internal_public_reachability
+make test_api_public_reachability test_runtime_public_reachability
 ```
 
 `make test` runs the shared-pointer, memory-allocator, compiled utility,
@@ -142,8 +145,18 @@ and built-in suites check internal helper behavior as well as compiler output.
 `test_builtin_internal_states` covers callable/calculation metadata and guarded
 missing associations. `test_public_api_callback_exceptions` checks C++ exceptions
 raised by public callbacks, including subsequent compiler recovery.
+The public-reachability suites add module configuration, C99 parser diagnostics,
+selector extension/unification, and internal AST/environment/visitor cases.
+`test_api_public_reachability` sweeps real public compiler allocation failures,
+checks importer ownership and recovery, and uses GNU `realloc` wrapping to verify
+error-JSON fallback/recovery. That last case explicitly skips without linker
+wrapping support; the ordinary compiler failure sweeps still run.
 `test_runtime_helpers` checks terminal formatting, source positions, source-map
 composition, interpolated diagnostic lines, scanner failures and utility helpers.
+`test_runtime_public_reachability` adds malformed JSON/Unicode, quoted scanner
+errors, relative paths and Windows console/sparse-file/plugin-filename cases.
+Windows tests use inactive, process-local console handles and owned temporary
+files; unavailable console or filesystem facilities report explicit skips.
 `test_plugin_loading` builds C shared-library fixtures in
 `test/build/plugin-fixtures` and checks null/incompatible version rejection,
 initialization, missing version exports, missing libraries and invalid Windows
