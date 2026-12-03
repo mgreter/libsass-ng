@@ -202,3 +202,7 @@ show Dart Sass differences. These were excluded from conformance claims rather
 than encoded as newly correct behavior. Details remain in
 `D:\cv-100-eval\baseline-gap-analysis.txt` and `D:\cv-995-eval\evidence.txt`.
 No source changes were made to address those semantic discrepancies in this pass.
+
+The durable [investigation follow-up inventory](coverage-investigation-followups.md)
+records these and other coverage-discovered leads, fresh differential controls,
+uncertainty/reachability limits, and test-infrastructure follow-ups.
