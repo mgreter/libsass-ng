@@ -162,6 +162,14 @@ static void check_validation_failures()
   assert(std::strcmp(message, "key contains invalid UTF-8") == 0);
   child->key[0] = 'k';
   assert(json_check(object.get(), message));
+  JsonNodeOwner text(json_mkstring("value"));
+  assert(text && text->string_);
+  char* contents = text->string_;
+  text->string_ = nullptr;
+  assert(!json_check(text.get(), message));
+  assert(std::strcmp(message, "string_ is NULL") == 0);
+  text->string_ = contents;
+  assert(json_check(text.get(), message));
 #ifdef _WIN32
   sass::cachemap::str<sass::string, bool> cache;
   const Sass::StringVector paths{sass::string(1, static_cast<char>(0x80))};
@@ -187,6 +195,23 @@ static void check_missing_source_remapping()
   assert(rejected);
   remap[7] = 0;
   assert(map.render(remap) == "AAAA");
+
+  OutputBuffer prefix(true);
+  prefix.srcmap->append(Offset::init(1, 0));
+  prefix.srcmap->addOpenMapping(&node, false);
+  OutputBuffer inconsistent(true);
+  inconsistent.srcmap->prepend(prefix);
+  SourceMap checked;
+  rejected = false;
+  try { checked.prepend(inconsistent); }
+  catch (const std::runtime_error& error) {
+    rejected = std::strcmp(error.what(), "prepend sourcemap has illegal line") == 0;
+  }
+  assert(rejected && checked.render(remap).empty());
+  inconsistent.buffer = "\n";
+  inconsistent.srcmap->append(Offset::init(1, 0));
+  checked.prepend(inconsistent);
+  assert(checked.render(remap) == ";AAAA");
 }
 
 int main()
