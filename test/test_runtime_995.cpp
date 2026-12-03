@@ -4,6 +4,9 @@
 #include "logger.hpp"
 #include "json.hpp"
 #include "utf8/checked.h"
+#include "source_map.hpp"
+#include "sources.hpp"
+#include "ast_values.hpp"
 
 #include <cassert>
 #include <cerrno>
@@ -152,10 +155,28 @@ static void check_validation_failures()
 #endif
 }
 
+static void check_missing_source_remapping()
+{
+  using namespace Sass;
+  SourceDataObj source = SASS_MEMORY_NEW(SourceString, "input.scss", sass::string("1"));
+  source->setSrcIdx(7);
+  Number node(SourceSpan(source), 1);
+  SourceMap map;
+  map.addOpenMapping(&node, false);
+  STD_UNSORTED_STL_MAP<size_t, size_t> remap;
+  bool rejected = false;
+  try { map.render(remap); }
+  catch (const std::out_of_range&) { rejected = true; }
+  assert(rejected);
+  remap[7] = 0;
+  assert(map.render(remap) == "AAAA");
+}
+
 int main()
 {
   check_warning_identifiers();
   check_validation_failures();
+  check_missing_source_remapping();
 #if defined(_WIN32) && defined(TEST_RUNTIME_WIN_FAILURES)
   check_file_failures();
 #else
