@@ -6,6 +6,8 @@
 #include "logger.hpp"
 #include "exceptions.hpp"
 #include "import.hpp"
+#include "compiler.hpp"
+#include "plugins.hpp"
 
 #include <cassert>
 #include <cstdlib>
@@ -153,6 +155,53 @@ public:
   sass::string path() const { return Sass::Unicode::utf16to8(sass::wstring(name_)); }
 };
 
+class PluginDirectory {
+  sass::wstring directory_;
+  sass::wstring entry_;
+  bool created_entry_ = false;
+public:
+  PluginDirectory()
+  {
+    wchar_t temporary[MAX_PATH];
+    wchar_t name[MAX_PATH];
+    const DWORD length = GetTempPathW(MAX_PATH, temporary);
+    assert(length && length < MAX_PATH);
+    assert(GetTempFileNameW(temporary, L"lsp", 0, name));
+    assert(DeleteFileW(name));
+    assert(CreateDirectoryW(name, nullptr));
+    directory_ = name;
+    entry_ = directory_ + L"\\" + static_cast<wchar_t>(0xD800) + L".dll";
+    HANDLE handle = CreateFileW(entry_.c_str(), GENERIC_WRITE, 0, nullptr,
+      CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+    created_entry_ = handle != INVALID_HANDLE_VALUE;
+    if (created_entry_) assert(CloseHandle(handle));
+  }
+  ~PluginDirectory()
+  {
+    if (created_entry_) assert(DeleteFileW(entry_.c_str()));
+    assert(RemoveDirectoryW(directory_.c_str()));
+  }
+  bool created() const { return created_entry_; }
+  sass::string path() const { return Sass::Unicode::utf16to8(directory_) + "/"; }
+};
+
+static void check_plugin_filename()
+{
+  PluginDirectory directory;
+  if (!directory.created()) {
+    std::cerr << "SKIP filesystem rejected an unpaired-surrogate filename\n";
+    return;
+  }
+  Sass::Compiler compiler;
+  Sass::Plugins plugins(compiler);
+  std::ostringstream errors;
+  std::streambuf* previous = std::cerr.rdbuf(errors.rdbuf());
+  const size_t loaded = plugins.load_plugins(directory.path());
+  std::cerr.rdbuf(previous);
+  assert(loaded == 0);
+  assert(errors.str() == "filename in plugin path has invalid utf8?\n");
+}
+
 static void check_sparse_file_limit()
 {
   SparseFile file;
@@ -178,7 +227,12 @@ int main()
 #ifdef _WIN32
   check_console();
   check_sparse_file_limit();
+  check_plugin_filename();
   const sass::wstring input = L"\u00e9\u20ac\U0001f600";
   assert(Sass::Unicode::utf16to8(input) == "\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80");
+  bool rejected = false;
+  try { Sass::Unicode::utf16to8(sass::wstring(1, static_cast<wchar_t>(0xD800))); }
+  catch (const utf8::invalid_utf16&) { rejected = true; }
+  assert(rejected);
 #endif
 }
