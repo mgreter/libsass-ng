@@ -243,13 +243,11 @@ namespace Sass {
   {
     switch (type) {
     case MapIterator:
-      cur = std::min(cur + offset, last);
-      break;
     case ListIterator:
-      cur = std::min(cur + offset, last);
+      cur += std::min(offset, last - cur);
       break;
     case SingleIterator:
-      cur = 1;
+      if (offset != 0) cur = 1;
       break;
     case NullPtrIterator:
       break;
