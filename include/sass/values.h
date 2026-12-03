@@ -39,8 +39,8 @@
 //   it (e.g. via `sass_list_at`) is detected and handled, but other borrowed
 //   values (e.g. from `sass_env_get_global`) must be cloned before returning.
 // - Arguments passed to custom functions are borrowed and released by LibSass.
-// - Do not mutate a value while it is a map key, including any nested values
-//   making up a key. Clone it before mutation.
+// - Do not mutate a value or its nested values after it has been used as a map
+//   key, even after removal: cached hashes can persist. Create a new key instead.
 
 #ifdef __cplusplus
 extern "C" {

@@ -50,8 +50,8 @@ another space may affect all components during conversion. The alpha setter
 changes only alpha. Conversion failures are reported to stderr; RGB getters
 return NaN on failure.
 
-Values must not be mutated while they are map keys, including nested values
-within a key. Clone a key before changing it.
+Do not mutate a value or its nested values after it has been used as a map key,
+even after removal: cached hashes can persist. Create a new key instead.
 
 ### Errors and warnings
 
