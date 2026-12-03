@@ -108,6 +108,18 @@ static void cli_subprocess_output()
   assert(cli_run(common + "good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "-f good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run("-rrunner-cli-fixture -wrunner-cli-work -j24 -fgood", out) == 0);
+  assert(out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run("-rrunner-cli-fixture -wrunner-cli-work -vj2 -fgood", out) == 0);
+  assert(out.find("PASS good") != std::string::npos);
+  assert(cli_run(common + "-vj 2 -fgood", out) == 0 && out.find("PASS good") != std::string::npos);
+  assert(cli_run(common + "-j=2 -fgood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run("-vh", out) == 0 && out.find("usage: sass-spec") != std::string::npos);
+  assert(cli_run(common + "-j-1", out) != 0 && out.find("1 to 256") != std::string::npos);
+  assert(cli_run(common + "-j0", out) != 0 && out.find("1 to 256") != std::string::npos);
+  assert(cli_run(common + "-xj24", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  assert(cli_run(common + "-j --", out) != 0 && out.find("requires an argument") != std::string::npos);
+  assert(cli_run(common + "-v -- -dash", out) == 0 && out.find("PASS -dash") != std::string::npos);
   assert(cli_run(common + "--unpack-once", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(hrx_fs::cleanup(created));
 }

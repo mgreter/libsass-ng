@@ -127,8 +127,10 @@ carriage-return progress; redirected output contains failures and the final
 summary only. A single positional value that is not an existing selector is a
 literal case-name substring filter, similar to the Perl runner; Perl extraction
 flags are not supported. Selectors are relative to
-`--root`; with none, discovery is recursive. `--jobs` bounds isolated compiler
-processes to 1–256; this prevents unsafe cross-thread compiler state sharing.
+`--root`; with none, discovery is recursive. Short options accepting values may
+be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-wDIR`, `-fTEXT`);
+`--` ends option parsing. `--jobs` bounds isolated compiler processes to
+1–256; this prevents unsafe cross-thread compiler state sharing.
 The runner compares complete warnings and errors (including warnings
 before an error), normalizing line endings and trailing newlines; this is
 stricter than matching warning identifiers alone. It uses LibSass-specific

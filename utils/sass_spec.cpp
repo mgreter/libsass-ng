@@ -577,8 +577,33 @@ int main(int argc, char** argv)
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
   int end_options = argc;
   for (int i = 1; i < argc; ++i) {
-    if (std::string(argv[i]) == "--") { end_options = i; break; }
-    sass_getopt_parse(parser, argv[i]);
+    const std::string arg(argv[i]);
+    if (arg == "--") { end_options = i; break; }
+    if (arg.size() <= 2 || arg[0] != '-' || arg[1] == '-') {
+      sass_getopt_parse(parser, argv[i]);
+      continue;
+    }
+    // GetOpt doesn't consume attached short arguments; translate only known
+    // flags and stop at the first option that takes a value.
+    for (size_t j = 1; j < arg.size(); ++j) {
+      const char option = arg[j];
+      if (option == 'v' || option == 'h') {
+        std::string short_option = "-"; short_option += option;
+        sass_getopt_parse(parser, short_option.c_str());
+      } else if (option == 'j' || option == 'r' || option == 'w' || option == 'f') {
+        std::string short_option = "-"; short_option += option;
+        if (j + 1 < arg.size()) {
+          if (arg[j + 1] != '=') short_option += '=';
+          short_option += arg.substr(j + 1);
+        }
+        sass_getopt_parse(parser, short_option.c_str());
+        break;
+      } else {
+        const std::string unknown = "-" + arg.substr(j);
+        sass_getopt_parse(parser, unknown.c_str());
+        break;
+      }
+    }
   }
   char* help = cli.help ? sass_getopt_get_help(parser) : NULL;
   sass_delete_getopt(parser);
@@ -594,7 +619,8 @@ int main(int argc, char** argv)
     std::cout << "usage: sass-spec --work-dir NEW_DIR [OPTIONS] [PATH ... | FILTER]\n"
       << "PATH selects a directory or HRX archive relative to --root; a single\n"
       << "nonexistent PATH is a literal case-name filter, like the Perl runner.\n"
-      << "Use -- to end options. This runner does not implement Perl unpack flags.\n";
+      << "Short options accept attached values (e.g. -j24); use -- to end options.\n"
+      << "This runner does not implement Perl unpack flags.\n";
     if (help) { std::cout << help; sass_free_c_string(help); }
     return 0;
   }
