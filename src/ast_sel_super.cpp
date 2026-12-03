@@ -46,7 +46,7 @@ namespace Sass {
     for (const SimpleSelectorObj& sel : compound) {
       if (const PseudoSelectorObj& pseudo = sel->isaPseudoSelector()) {
         if (pseudo->isClass() == isClass && pseudo->selector()) {
-          if (sel->name() == name) {
+          if (StringUtils::equalsIgnoreCase(sel->name(), name)) {
             rv.emplace_back(pseudo);
           }
         }
@@ -75,21 +75,20 @@ namespace Sass {
     if (PtrObjEqualityFn(simple1, simple2)) {
       return true;
     }
-    // Some selector pseudo-classes can match normal selectors.
+    // Every alternative must constrain its subject to match simple1.
     if (const PseudoSelector* pseudo = simple2->isaPseudoSelector()) {
-      if (pseudo->selector() && isSubselectorPseudo(pseudo->normalized())) {
-        for (auto& complex : pseudo->selector()->elements()) {
-          // Make sure we have exactly one items
-          if (complex->size() != 1) {
-            return false;
+      if (pseudo->isClass() && pseudo->selector() &&
+          !pseudo->selector()->empty() && isSubselectorPseudo(pseudo->normalized())) {
+        for (const auto& complex : pseudo->selector()->elements()) {
+          if (complex->empty() || !complex->last()->selector()) return false;
+          bool matches = false;
+          for (const auto& simple : complex->last()->selector()->elements()) {
+            if (simpleIsSuperselector(simple1, simple)) {
+              matches = true;
+              break;
+            }
           }
-          // That items must be a compound selector
-//          if (auto compound = complex->at(0)->isaCompoundSelector()) {
-//            // It must contain the lhs simple selector
-//            if (!compound->contains(simple1)) { 
-//              return false;
-//            }
-//          }
+          if (!matches) return false;
         }
         return true;
       }
@@ -157,7 +156,7 @@ namespace Sass {
   )
   {
     if (!pseudo2->selector()) return false;
-    if (pseudo1->name() == pseudo2->name()) {
+    if (StringUtils::equalsIgnoreCase(pseudo1->name(), pseudo2->name())) {
       const SelectorList* list = pseudo2->selector();
       return listIsSuperslector(list->elements(), { parent });
     }
@@ -214,8 +213,9 @@ namespace Sass {
       throw ("Selector $pseudo1 must have a selector argument.");
     }
 
-    // ToDo: move normalization function
-    sass::string_view name = StringUtils::unvendorView(pseudo1->normalized());
+    sass::string_view normalized = pseudo1->normalized();
+    sass::string name(normalized.begin(), normalized.end());
+    StringUtils::makeLowerCase(name);
 
     if (name == "is" || name == "matches" || name == "any" || name == "where") {
 
@@ -713,14 +713,17 @@ namespace Sass {
       if (pseudo->isClass()) {
         const auto& list = pseudo->selector();
         if (list == nullptr) return false;
-        if (isSubselectorPseudo(pseudo->normalized())) {
-          for (auto& complex : list->elements()) {
-            if (complex->empty()) continue;
-            for (auto& simple : complex->last()->selector()->elements()) {
-              if (!isSuperselectorAF(simple)) {
-                return false;
+        if (!list->empty() && isSubselectorPseudo(pseudo->normalized())) {
+          for (const auto& complex : list->elements()) {
+            if (complex->empty() || !complex->last()->selector()) return false;
+            bool matches = false;
+            for (const auto& simple : complex->last()->selector()->elements()) {
+              if (isSuperselectorAF(simple)) {
+                matches = true;
+                break;
               }
             }
+            if (!matches) return false;
           }
           return true;
         }
@@ -746,7 +749,7 @@ namespace Sass {
   bool PseudoSelector::isSuperselectorAF(SimpleSelector* other) const
   {
     const auto& selector = this->selector();
-    if (selector == nullptr) return PtrObjEqualityFn((SimpleSelector*)this, other);
+    if (selector == nullptr) return SimpleSelector::isSuperselectorAF(other);
     if (auto pseudo = other->isaPseudoSelector()) {
       if (isElement() &&
         pseudo->isElement() &&

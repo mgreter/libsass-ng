@@ -1704,7 +1704,9 @@ namespace Sass {
     if (innerPseudo == nullptr) { return { complex }; }
     if (!innerPseudo->selector()) { return { complex }; }
 
-    sass::string_view name = pseudo->normalized();
+    sass::string_view normalized = pseudo->normalized();
+    sass::string name(normalized.begin(), normalized.end());
+    StringUtils::makeLowerCase(name);
 
     if (name == "not") {
       // In theory, if there's a `:not` nested within another `:not`, the
@@ -1713,16 +1715,17 @@ namespace Sass {
       // become `.foo:not(.bar)`. However, this is a narrow edge case and
       // supporting it properly would make this code and the code calling it
       // a lot more complicated, so it's not supported for now.
-      if (innerPseudo->normalized() != "matches" &&
-        innerPseudo->normalized() != "where" &&
-        innerPseudo->normalized() != "is") return {};
+      sass::string_view innerName = innerPseudo->normalized();
+      if (!StringUtils::equalsIgnoreCase(innerName, "matches", 7) &&
+        !StringUtils::equalsIgnoreCase(innerName, "where", 5) &&
+        !StringUtils::equalsIgnoreCase(innerName, "is", 2)) return {};
       return innerPseudo->selector()->elements();
     }
     else if (isSubselectorPseudo(name) || name == "current") {
       // As above, we could theoretically support :not within :matches, but
       // doing so would require this method and its callers to handle much
       // more complex cases that likely aren't worth the pain.
-      if (innerPseudo->name() != pseudo->name()) return {};
+      if (!StringUtils::equalsIgnoreCase(innerPseudo->name(), pseudo->name())) return {};
       if (innerPseudo->argument() != pseudo->argument()) return {};
       return innerPseudo->selector()->elements();
     }
@@ -1762,7 +1765,7 @@ namespace Sass {
     // either way we aren't breaking anything that isn't already broken.
     ComplexSelectors complexes = extended->elements();
 
-    if (pseudo->normalized() == "not") {
+    if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "not", 3)) {
       if (!hasAny(pseudo->selector()->elements(), hasMoreThanOne)) {
         if (hasAny(extended->elements(), hasExactlyOne)) {
           complexes.clear();
@@ -1782,7 +1785,7 @@ namespace Sass {
     // Older browsers support `:not`, but only with a single complex selector.
     // In order to support those browsers, we break up the contents of a `:not`
     // unless it originally contained a selector list.
-    if (pseudo->normalized() == "not") {
+    if (StringUtils::equalsIgnoreCase(pseudo->normalized(), "not", 3)) {
       if (pseudo->selector()->size() == 1) {
         PseudoSelectors pseudos;
         for (size_t i = 0; i < expanded.size(); i += 1) {

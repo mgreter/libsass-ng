@@ -345,12 +345,15 @@ namespace Sass {
     sass::string_view norm = normalized();
     if (isPseudoElement()) return Constants::Specificity::Element;
     if (selector_.isNull() || selector_->empty()) return Constants::Specificity::Pseudo;
-    if (norm == "where") return 0;
-    if (norm == "is" || norm == "not" ||
-      norm == "has" || norm == "matches") {
+    if (StringUtils::equalsIgnoreCase(norm, "where", 5)) return 0;
+    if (StringUtils::equalsIgnoreCase(norm, "is", 2) ||
+      StringUtils::equalsIgnoreCase(norm, "not", 3) ||
+      StringUtils::equalsIgnoreCase(norm, "has", 3) ||
+      StringUtils::equalsIgnoreCase(norm, "matches", 7)) {
       return selector_->maxSpecificity();
     }
-    if (norm == "nth-child" || norm == "nth-last-child") {
+    if (StringUtils::equalsIgnoreCase(norm, "nth-child", 9) ||
+      StringUtils::equalsIgnoreCase(norm, "nth-last-child", 14)) {
       return Constants::Specificity::Pseudo + selector_->maxSpecificity();
     }
     return Constants::Specificity::Pseudo;
