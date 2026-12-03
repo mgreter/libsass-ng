@@ -629,6 +629,13 @@ The descriptions below retain the original inventory for provenance:
     options, discovered tests and isolated counters. Preserve Debug/Release and
     platform skip distinctions; passing all normal specs is not proof of complete
     warning/trace equality.
+12. **Investigate older make compatibility (user-requested follow-up).** Check
+    whether the LibSass, SassC and native-test Makefiles can support older GNU
+    make versions, including the installed UnxUtils GNU make 3.78.1. Inventory
+    version-dependent features such as `$(file ...)` and `.RECIPEPREFIX`, assess
+    practical alternatives, and verify cmd/POSIX recipes and parallel scheduling
+    before lowering the current GNU make 4.0 minimum. This records an investigation
+    request, not a promise of compatibility or a request to implement it now.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
