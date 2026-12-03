@@ -119,6 +119,8 @@ make test_public_api_options test_public_api_callbacks test_public_api_lifecycle
 make test_json_tree test_runtime_helpers test_plugin_loading
 make test_ast_value_operations test_ast_selector_operations
 make test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors
+make test_parser_eval_reachability test_builtin_reachability
+make test_visitor_reachability test_public_api_failures
 ```
 
 `make test` runs the shared-pointer, memory-allocator, compiled utility,
