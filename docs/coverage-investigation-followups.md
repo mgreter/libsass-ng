@@ -663,6 +663,16 @@ The descriptions below retain the original inventory for provenance:
     require deferred mounting, whereas already parsed archives do not. Keep
     current behavior unchanged until the user finishes considering the design;
     this is a TODO, not approval to implement the suggested mode.
+16. **Thorough native-test versus HRX-spec audit (user-requested follow-up).**
+    Review the entire native C/C++ suite for Sass-language behavior that belongs
+    in feature-oriented HRX specs instead. The focused 2026-12-03 review covered
+    only recent content-ownership tests and found no obvious migration candidates;
+    it does not establish that the broader suite is appropriately partitioned.
+    Keep API-specific ownership, allocation failure, callback, pinning and lifetime
+    assertions native, including CSS output used as an API-behavior witness.
+    Move genuinely language-only cases without losing their assertions, validate
+    with Dart Sass and LibSass, and preserve complete implementation-specific
+    diagnostics where needed. This note requests a future audit, not work now.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
