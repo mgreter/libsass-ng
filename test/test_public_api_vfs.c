@@ -167,4 +167,96 @@ static void disk_fallback(void) {
   assert(limited && sass_vfs_acquire(limited,"input.scss",&view)==SASS_VFS_LIMIT && !view);
   assert(sass_vfs_loaded_bytes(limited)==0); sass_vfs_delete(limited);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); return TEST_END(); }
+typedef struct { const char* text; int loads, destroys; enum SassVfsStatus status; } ArchiveSource;
+static enum SassVfsStatus ADDCALL reload_archive(void* cookie, struct SassHrx** out) {
+  ArchiveSource* source=(ArchiveSource*)cookie;
+  ++source->loads; *out=NULL;
+  if (source->status!=SASS_VFS_OK) return source->status;
+  return sass_hrx_parse(source->text,strlen(source->text),out,NULL)==SASS_HRX_OK ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
+}
+static void ADDCALL destroy_archive_cookie(void* cookie) { ++((ArchiveSource*)cookie)->destroys; }
+static struct SassHrx* make_archive(const char* text) {
+  struct SassHrx* archive=NULL;
+  assert(sass_hrx_parse(text,strlen(text),&archive,NULL)==SASS_HRX_OK && archive);
+  return archive;
+}
+static void archive_backing(void) {
+  ArchiveSource source={"<=> a\na\n<=> b\nbb",0,0,SASS_VFS_OK};
+  Source other={"x",1,0,0,SASS_VFS_OK};
+  struct SassVfs* v=sass_vfs_create(3,1); struct SassVfsView *a=NULL,*b=NULL,*c=NULL;
+  struct SassHrx* archive=make_archive(source.text);
+  assert(v && sass_vfs_mount_hrx(v,"/mount",archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+  assert(sass_vfs_loaded_files(v)==1 && sass_vfs_loaded_bytes(v)==3 && source.loads==0);
+  assert(sass_vfs_register(v,"/other",&other,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/mount/a",&a)==SASS_VFS_OK);
+  assert(sass_vfs_acquire(v,"/mount/b",&b)==SASS_VFS_OK);
+  assert(sass_vfs_view_length(a)==1 && sass_vfs_view_data(a)[0]=='a');
+  assert(sass_vfs_view_length(b)==2 && memcmp(sass_vfs_view_data(b),"bb",2)==0);
+  assert(sass_vfs_discard(v,"/mount/b")==SASS_VFS_PINNED);
+  assert(sass_vfs_acquire(v,"/other",&c)==SASS_VFS_LIMIT && !c);
+  sass_vfs_release(a); assert(sass_vfs_discard(v,"/mount/a")==SASS_VFS_PINNED); sass_vfs_release(b);
+  assert(sass_vfs_acquire(v,"/other",&c)==SASS_VFS_OK); sass_vfs_release(c);
+  assert(sass_vfs_loaded_bytes(v)==1 && sass_vfs_loaded_files(v)==1);
+  source.status=SASS_VFS_LOAD_FAILED;
+  assert(sass_vfs_acquire(v,"/mount/a",&a)==SASS_VFS_LOAD_FAILED && !a);
+  source.status=SASS_VFS_OK; source.text="<=> changed\nx";
+  assert(sass_vfs_acquire(v,"/mount/a",&a)==SASS_VFS_LOAD_FAILED && !a);
+  source.text="<=> a\na\n<=> b\nbb";
+  assert(sass_vfs_acquire(v,"/mount/a",&a)==SASS_VFS_OK && source.loads==3);
+  assert(sass_vfs_acquire(v,"/mount/b",&b)==SASS_VFS_OK && source.loads==3);
+  assert(sass_vfs_loaded_files(v)==1 && sass_vfs_loaded_bytes(v)==3);
+  sass_vfs_release(a); sass_vfs_release(b); sass_vfs_delete(v); assert(source.destroys==1);
+}
+static void archive_collisions(void) {
+  ArchiveSource source={"<=> a\nx\n<=> b\ny",0,0,SASS_VFS_OK};
+  Source other={"z",1,0,0,SASS_VFS_OK}; bool exists=true;
+  struct SassVfs* v=sass_vfs_create(0,0); struct SassHrx* archive=make_archive(source.text);
+  assert(sass_vfs_register(v,"/m/b",&other,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_mount_hrx(v,"/m",archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_EXISTS);
+  assert(source.destroys==0 && sass_hrx_count(archive)==2);
+  assert(sass_vfs_exists(v,"/m/a",&exists)==SASS_VFS_OK && !exists);
+  sass_hrx_delete(archive); sass_vfs_delete(v);
+  v=sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_ALLOW,NULL,NULL,false);
+  archive=make_archive(source.text);
+  assert(sass_vfs_mount_hrx(v,"/m",archive,&source,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+  { struct SassVfsView* view=NULL;
+    assert(sass_vfs_acquire(v,"/m/a",&view)==SASS_VFS_OK);
+    assert(sass_vfs_register(v,"/m/b",&other,load,release)==SASS_VFS_PINNED);
+    sass_vfs_release(view);
+  }
+  assert(sass_vfs_register(v,"/m/b",&other,load,release)==SASS_VFS_OK);
+  assert(sass_vfs_loaded_files(v)==1 && sass_vfs_loaded_bytes(v)==2);
+  assert(sass_vfs_register(v,"/m/a",&other,load,release)==SASS_VFS_OK && source.destroys==1);
+  assert(sass_vfs_loaded_files(v)==0); sass_vfs_delete(v);
+}
+static void ADDCALL archive_warning(void* cookie, const char* path) {
+  assert(strstr(path,"/m/")); ++*(int*)cookie;
+}
+static void archive_limits_and_replacement(void) {
+  ArchiveSource first={"<=> a\nx\n<=> b\ny",0,0,SASS_VFS_OK};
+  ArchiveSource second={"<=> a\nnew\n<=> c\nz",0,0,SASS_VFS_OK};
+  struct SassHrx *archive, *candidate; struct SassVfsView* view=NULL; bool exists=false;
+  struct SassVfs* v=sass_vfs_create(1,1);
+  archive=make_archive(first.text);
+  assert(sass_vfs_mount_hrx(v,"/m",archive,&first,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+  assert(sass_vfs_loaded_files(v)==0 && sass_vfs_loaded_bytes(v)==0);
+  assert(sass_vfs_acquire(v,"/m/a",&view)==SASS_VFS_LIMIT && !view && first.loads==1);
+  sass_vfs_delete(v); assert(first.destroys==1);
+  { int warnings=0;
+    v=sass_vfs_create_with_options(0,0,NULL,SASS_VFS_DUPLICATE_WARN,archive_warning,&warnings,false);
+    archive=make_archive(first.text); candidate=make_archive(second.text);
+    assert(sass_vfs_mount_hrx(v,"/m",archive,&first,reload_archive,destroy_archive_cookie)==SASS_VFS_OK);
+    assert(sass_vfs_acquire(v,"/m/b",&view)==SASS_VFS_OK);
+    assert(sass_vfs_mount_hrx(v,"/m",candidate,&second,reload_archive,destroy_archive_cookie)==SASS_VFS_PINNED);
+    assert(second.destroys==0 && sass_hrx_count(candidate)==2 && warnings==0);
+    assert(sass_vfs_exists(v,"/m/c",&exists)==SASS_VFS_OK && !exists);
+    sass_vfs_release(view);
+    assert(sass_vfs_mount_hrx(v,"/m",candidate,&second,reload_archive,destroy_archive_cookie)==SASS_VFS_OK && warnings==1);
+    assert(sass_vfs_loaded_files(v)==2 && sass_vfs_loaded_bytes(v)==6);
+    assert(sass_vfs_acquire(v,"/m/a",&view)==SASS_VFS_OK);
+    assert(sass_vfs_view_length(view)==3 && memcmp(sass_vfs_view_data(view),"new",3)==0);
+    sass_vfs_release(view); sass_vfs_delete(v);
+    assert(first.destroys==2 && second.destroys==1);
+  }
+}
+int main(void) { TEST_BEGIN(); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); return TEST_END(); }

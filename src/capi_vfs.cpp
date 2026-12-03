@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include <sass/vfs.h>
+#include <sass/hrx.h>
 #include "file.hpp"
 #include "unicode.hpp"
 #include <algorithm>
@@ -8,20 +9,36 @@
 #include <cstring>
 #include <list>
 #include <map>
+#include <memory>
 #include <new>
 #include <string>
 #include <vector>
 namespace {
-struct Entry {
+struct Backing {
   void* cookie;
   SassVfsLoader loader;
   SassVfsReleaser releaser;
-  std::string bytes;
-  std::string disk_path;
-  size_t pins;
-  bool loaded, disk;
-  std::list<std::string>::iterator lru;
-  Entry() : cookie(NULL), loader(NULL), releaser(NULL), pins(0), loaded(false), disk(false) {}
+  SassVfsHrxLoader hrx_loader;
+  SassVfsDestroyCookie destroy;
+  SassHrx* archive;
+  std::vector<std::pair<std::string, bool> > manifest;
+  std::string bytes, disk_path;
+  size_t pins, refs, size;
+  bool loaded, disk, hrx, owned;
+  std::list<Backing*>::iterator lru;
+  Backing() : cookie(NULL), loader(NULL), releaser(NULL), hrx_loader(NULL), destroy(NULL),
+    archive(NULL), pins(0), refs(0), size(0), loaded(false), disk(false), hrx(false), owned(false) {}
+  ~Backing() {
+    if (owned) {
+      sass_hrx_delete(archive);
+      if (destroy) { try { destroy(cookie); } catch (...) {} }
+    }
+  }
+};
+struct Entry {
+  std::shared_ptr<Backing> backing;
+  size_t index;
+  Entry() : index(0) {}
 };
 std::string key(const char* path) {
   std::string p(path);
@@ -57,7 +74,8 @@ std::string key(const char* path) {
 }
 struct SassVfs {
   std::map<std::string, Entry> entries;
-  std::list<std::string> lru;
+  std::list<Backing*> lru;
+  std::vector<std::shared_ptr<Backing> > empty_archives;
   size_t bytes, byte_limit, file_limit;
   std::string base;
   SassVfsDuplicatePolicy policy;
@@ -67,7 +85,7 @@ struct SassVfs {
   SassVfs(size_t b, size_t f, const std::string& root, SassVfsDuplicatePolicy p, SassVfsWarning w, void* cookie, bool disk)
     : bytes(0), byte_limit(b), file_limit(f), base(root), policy(p), warning(w), warning_cookie(cookie), disk_fallback(disk) {}
 };
-struct SassVfsView { Entry* entry; };
+struct SassVfsView { std::shared_ptr<Backing> backing; const char* data; size_t length; };
 namespace {
 std::string resolve(const SassVfs* vfs, const char* path) {
   return key(Sass::File::is_absolute_path(path) ? path : (vfs->base + "/" + path).c_str());
@@ -89,19 +107,53 @@ SassVfsStatus disk_load(const std::string& path, std::string& bytes) {
   while ((count = std::fread(chunk, 1, sizeof(chunk), file)) != 0) bytes.append(chunk, count);
   return std::ferror(file) ? SASS_VFS_LOAD_FAILED : SASS_VFS_OK;
 }
-void drop(SassVfs* vfs, Entry& entry) {
-  vfs->bytes -= entry.bytes.size();
-  vfs->lru.erase(entry.lru);
-  std::string().swap(entry.bytes);
-  entry.loaded = false;
+void drop(SassVfs* vfs, Backing& backing) {
+  vfs->bytes -= backing.size;
+  vfs->lru.erase(backing.lru);
+  if (backing.hrx) { sass_hrx_delete(backing.archive); backing.archive = NULL; }
+  else std::string().swap(backing.bytes);
+  backing.loaded = false;
+  backing.size = 0;
+}
+SassVfsStatus room(SassVfs* vfs, size_t size) {
+  if (vfs->byte_limit && size > vfs->byte_limit) return SASS_VFS_LIMIT;
+  if (size > static_cast<size_t>(-1) - vfs->bytes) return SASS_VFS_OUT_OF_MEMORY;
+  while ((vfs->byte_limit && size > vfs->byte_limit - vfs->bytes) ||
+         (vfs->file_limit && vfs->lru.size() >= vfs->file_limit)) {
+    std::list<Backing*>::iterator victim = vfs->lru.begin();
+    while (victim != vfs->lru.end() && (*victim)->pins) ++victim;
+    if (victim == vfs->lru.end()) return SASS_VFS_LIMIT;
+    drop(vfs, **victim);
+  }
+  return SASS_VFS_OK;
+}
+void unlink_entry(SassVfs* vfs, const std::shared_ptr<Backing>& backing) {
+  if (--backing->refs == 0 && backing->loaded) drop(vfs, *backing);
 }
 struct ProviderBuffer {
-  Entry& entry;
+  Backing& backing;
   const char* bytes;
   size_t length;
-  ProviderBuffer(Entry& e) : entry(e), bytes(NULL), length(0) {}
-  ~ProviderBuffer() { if (entry.releaser && bytes) { try { entry.releaser(entry.cookie, bytes, length); } catch (...) {} } }
+  ProviderBuffer(Backing& b) : backing(b), bytes(NULL), length(0) {}
+  ~ProviderBuffer() { if (backing.releaser && bytes) { try { backing.releaser(backing.cookie, bytes, length); } catch (...) {} } }
 };
+bool archive_size(const SassHrx* archive, size_t& total) {
+  total = 0;
+  for (size_t i = 0; i < sass_hrx_count(archive); ++i) {
+    size_t n = 0; sass_hrx_content(archive, i, &n);
+    if (n > static_cast<size_t>(-1) - total) return false;
+    total += n;
+  }
+  return true;
+}
+bool matching_manifest(const Backing& backing, const SassHrx* archive) {
+  if (sass_hrx_count(archive) != backing.manifest.size()) return false;
+  for (size_t i = 0; i < backing.manifest.size(); ++i)
+    if (backing.manifest[i].first != sass_hrx_path(archive, i) ||
+        backing.manifest[i].second != sass_hrx_is_directory(archive, i)) return false;
+  return true;
+}
+
 }
 extern "C" {
 struct SassVfs* ADDCALL sass_vfs_create_with_options(size_t bytes, size_t files,
@@ -124,17 +176,81 @@ enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* pa
   if (!vfs || !path || !*path || !loader) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
+    std::shared_ptr<Backing> backing(new Backing);
+    backing->cookie = cookie; backing->loader = loader; backing->releaser = releaser; backing->refs = 1;
     std::pair<std::map<std::string, Entry>::iterator, bool> result = vfs->entries.emplace(resolved, Entry());
     Entry& e = result.first->second;
-    const bool duplicate = !result.second && !e.disk;
+    bool duplicate = !result.second && !e.backing->disk;
     if (!result.second) {
       if (duplicate && vfs->policy == SASS_VFS_DUPLICATE_STRICT) return SASS_VFS_EXISTS;
-      if (e.pins) return SASS_VFS_PINNED;
-      if (e.loaded) drop(vfs, e);
+      if (e.backing->pins) return SASS_VFS_PINNED;
+      unlink_entry(vfs, e.backing);
     }
-    e.cookie = cookie; e.loader = loader; e.releaser = releaser; e.disk = false; e.disk_path.clear();
+    e.backing = backing; e.index = 0;
     if (duplicate && vfs->policy == SASS_VFS_DUPLICATE_WARN) {
       try { vfs->warning(vfs->warning_cookie, resolved.c_str()); } catch (...) {}
+    }
+    return SASS_VFS_OK;
+  } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+}
+enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* path,
+  struct SassHrx* archive, void* cookie, SassVfsHrxLoader loader, SassVfsDestroyCookie destroy) {
+  if (!vfs || !path || !*path || !archive || !loader) return SASS_VFS_INVALID_ARGUMENT;
+  try {
+    typedef std::map<std::string, Entry> Entries;
+    struct Member { std::string path; size_t index; Entries::iterator entry; bool duplicate; };
+    const std::string root = resolve(vfs, path);
+    std::shared_ptr<Backing> backing(new Backing);
+    backing->hrx = true; backing->hrx_loader = loader; backing->cookie = cookie; backing->destroy = destroy;
+    std::vector<Member> members;
+    std::map<std::string, bool> seen;
+    const size_t count = sass_hrx_count(archive);
+    backing->manifest.reserve(count); members.reserve(count);
+    size_t size;
+    if (!archive_size(archive, size)) return SASS_VFS_OUT_OF_MEMORY;
+    for (size_t i = 0; i < count; ++i) {
+      const char* name = sass_hrx_path(archive, i);
+      const bool directory = sass_hrx_is_directory(archive, i);
+      backing->manifest.push_back(std::make_pair(std::string(name), directory));
+      if (directory) continue;
+      Member member; member.path = key((root + "/" + name).c_str()); member.index = i;
+      if (!seen.emplace(member.path, true).second) return SASS_VFS_EXISTS;
+      member.entry = vfs->entries.find(member.path);
+      member.duplicate = member.entry != vfs->entries.end() && !member.entry->second.backing->disk;
+      if (member.duplicate && vfs->policy == SASS_VFS_DUPLICATE_STRICT) return SASS_VFS_EXISTS;
+      if (member.entry != vfs->entries.end() && member.entry->second.backing->pins) return SASS_VFS_PINNED;
+      members.push_back(member);
+    }
+    std::list<Backing*> pending;
+    if (!members.empty()) pending.push_back(backing.get());
+    std::vector<Entries::iterator> inserted;
+    inserted.reserve(members.size());
+    if (members.empty()) vfs->empty_archives.push_back(backing);
+    struct Rollback {
+      Entries& entries; std::vector<Entries::iterator>& inserted; bool commit;
+      ~Rollback() { if (!commit) for (size_t i = 0; i < inserted.size(); ++i) entries.erase(inserted[i]); }
+    } rollback = { vfs->entries, inserted, false };
+    for (size_t i = 0; i < members.size(); ++i) {
+      if (members[i].entry == vfs->entries.end()) {
+        members[i].entry = vfs->entries.emplace(members[i].path, Entry()).first;
+        inserted.push_back(members[i].entry);
+      }
+    }
+    for (size_t i = 0; i < members.size(); ++i) {
+      Entry& entry = members[i].entry->second;
+      if (entry.backing) unlink_entry(vfs, entry.backing);
+      entry.backing = backing; entry.index = members[i].index;
+    }
+    backing->refs = members.size(); backing->owned = true; backing->archive = archive;
+    rollback.commit = true;
+    if (!members.empty() && room(vfs, size) == SASS_VFS_OK) {
+      backing->loaded = true; backing->size = size;
+      vfs->lru.splice(vfs->lru.end(), pending); backing->lru = --vfs->lru.end();
+      vfs->bytes += size;
+    } else { sass_hrx_delete(backing->archive); backing->archive = NULL; }
+    if (vfs->policy == SASS_VFS_DUPLICATE_WARN) {
+      for (size_t i = 0; i < members.size(); ++i) if (members[i].duplicate)
+        try { vfs->warning(vfs->warning_cookie, members[i].path.c_str()); } catch (...) {}
     }
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
@@ -157,49 +273,58 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
     std::map<std::string, Entry>::iterator it = vfs->entries.find(resolved);
     if (it == vfs->entries.end()) {
       if (!vfs->disk_fallback || !disk_exists(resolved, vfs->base)) return SASS_VFS_NOT_FOUND;
-      Entry disk; disk.disk = true; disk.disk_path = resolved;
+      Entry disk; disk.backing.reset(new Backing); disk.backing->disk = true;
+      disk.backing->disk_path = resolved; disk.backing->refs = 1;
       it = vfs->entries.emplace(resolved, disk).first;
     }
-    Entry& e = it->second;
-    if (!e.loaded) {
-      ProviderBuffer content(e);
+    std::shared_ptr<Backing> backing = it->second.backing;
+    if (!backing->loaded) {
+      ProviderBuffer content(*backing);
       std::string disk_bytes;
+      SassHrx* loaded_archive = NULL;
+      struct ArchiveGuard { SassHrx*& archive; ~ArchiveGuard() { sass_hrx_delete(archive); } } guard = { loaded_archive };
       SassVfsStatus status;
-      if (e.disk) {
-        status = disk_load(e.disk_path, disk_bytes);
+      if (backing->hrx) {
+        status = backing->hrx_loader(backing->cookie, &loaded_archive);
+        if (status != SASS_VFS_OK) return status;
+        if (!loaded_archive || !matching_manifest(*backing, loaded_archive) || !archive_size(loaded_archive, content.length)) return SASS_VFS_LOAD_FAILED;
+      } else if (backing->disk) {
+        status = disk_load(backing->disk_path, disk_bytes);
         content.bytes = disk_bytes.data(); content.length = disk_bytes.size();
-      } else status = e.loader(e.cookie, &content.bytes, &content.length);
+      } else status = backing->loader(backing->cookie, &content.bytes, &content.length);
       if (status != SASS_VFS_OK) return status;
-      if (!content.bytes && content.length) return SASS_VFS_LOAD_FAILED;
-      if (vfs->byte_limit && content.length > vfs->byte_limit) return SASS_VFS_LIMIT;
-      if (content.length > e.bytes.max_size() || content.length > static_cast<size_t>(-1) - vfs->bytes) return SASS_VFS_OUT_OF_MEMORY;
-      while ((vfs->byte_limit && content.length > vfs->byte_limit - vfs->bytes) ||
-             (vfs->file_limit && vfs->lru.size() >= vfs->file_limit)) {
-        std::list<std::string>::iterator victim = vfs->lru.begin();
-        while (victim != vfs->lru.end() && vfs->entries.find(*victim)->second.pins) ++victim;
-        if (victim == vfs->lru.end()) return SASS_VFS_LIMIT;
-        drop(vfs, vfs->entries.find(*victim)->second);
-      }
-      e.bytes.assign(content.bytes ? content.bytes : "", content.length);
-      try { vfs->lru.push_back(it->first); }
-      catch (...) { std::string().swap(e.bytes); throw; }
-      e.lru = --vfs->lru.end(); e.loaded = true; vfs->bytes += content.length;
-    } else vfs->lru.splice(vfs->lru.end(), vfs->lru, e.lru);
-    SassVfsView* view = new SassVfsView;
-    view->entry = &e; ++e.pins; *out = view;
+      if (!backing->hrx && !content.bytes && content.length) return SASS_VFS_LOAD_FAILED;
+      std::list<Backing*> pending; pending.push_back(backing.get());
+      std::string copy;
+      if (!backing->hrx) copy.assign(content.bytes ? content.bytes : "", content.length);
+      status = room(vfs, content.length);
+      if (status != SASS_VFS_OK) return status;
+      if (backing->hrx) { backing->archive = loaded_archive; loaded_archive = NULL; }
+      else backing->bytes.swap(copy);
+      backing->size = content.length; backing->loaded = true;
+      vfs->lru.splice(vfs->lru.end(), pending); backing->lru = --vfs->lru.end();
+      vfs->bytes += backing->size;
+    } else vfs->lru.splice(vfs->lru.end(), vfs->lru, backing->lru);
+    std::unique_ptr<SassVfsView> view(new SassVfsView);
+    view->backing = backing;
+    if (backing->hrx) view->data = sass_hrx_content(backing->archive, it->second.index, &view->length);
+    else { view->data = backing->bytes.data(); view->length = backing->bytes.size(); }
+    if (!view->data) return SASS_VFS_LOAD_FAILED;
+    ++backing->pins; *out = view.release();
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }
-const char* ADDCALL sass_vfs_view_data(const struct SassVfsView* view) { return view ? view->entry->bytes.data() : NULL; }
-size_t ADDCALL sass_vfs_view_length(const struct SassVfsView* view) { return view ? view->entry->bytes.size() : 0; }
-void ADDCALL sass_vfs_release(struct SassVfsView* view) { if (view) { --view->entry->pins; delete view; } }
+const char* ADDCALL sass_vfs_view_data(const struct SassVfsView* view) { return view ? view->data : NULL; }
+size_t ADDCALL sass_vfs_view_length(const struct SassVfsView* view) { return view ? view->length : 0; }
+void ADDCALL sass_vfs_release(struct SassVfsView* view) { if (view) { --view->backing->pins; delete view; } }
 enum SassVfsStatus ADDCALL sass_vfs_discard(struct SassVfs* vfs, const char* path) {
   if (!vfs || !path) return SASS_VFS_INVALID_ARGUMENT;
   try {
     std::map<std::string, Entry>::iterator it = vfs->entries.find(resolve(vfs, path));
     if (it == vfs->entries.end()) return SASS_VFS_NOT_FOUND;
-    if (it->second.pins) return SASS_VFS_PINNED;
-    if (it->second.loaded) drop(vfs, it->second);
+    Backing& backing = *it->second.backing;
+    if (backing.pins) return SASS_VFS_PINNED;
+    if (backing.loaded) drop(vfs, backing);
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }

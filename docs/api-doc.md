@@ -274,25 +274,43 @@ and may resolve imports in the VFS. Custom importers retain their normal precede
 A successful loader supplies a pointer and explicit byte length, which may contain
 NUL and need not be terminated. The VFS copies the bytes; its release callback,
 if present, runs once for any non-NULL supplied pointer even when copying or a
-limit fails. Without a release callback, the provider owns the buffer. Cookies
-and callback code must outlive the VFS. Callbacks must not reenter or concurrently
-mutate the same VFS; the object and its views are not thread-safe. C++ callbacks
+limit fails. Without a release callback, the provider owns the buffer. Per-file
+registration cookies and all callback code must outlive the VFS. Callbacks must
+not reenter or concurrently mutate the same VFS; it and its views are not
+thread-safe. C++ callbacks
 must not throw; exceptions are caught at the API boundary and reported as errors.
 
-`sass_vfs_acquire` returns a pinned view, released by `sass_vfs_release`.
-The view's pointer and length remain valid until release; do not delete the VFS
-or mutate the returned bytes while views exist. `sass_vfs_discard` discards a
-cached file but returns `SASS_VFS_PINNED` while it has a view. Re-access loads it
-again. The cache evicts the **least recently used** unpinned file on demand.
-If the file alone exceeds the byte limit or all possible victims are pinned,
-acquire returns `SASS_VFS_LIMIT`, never falling back to disk. Registration,
-lookup, acquire, and discard return explicit `SassVfsStatus`; creation returns
-NULL on allocation failure, and loader/OOM/limit failures in compilation become
-compiler errors. No callback or VFS exception escapes the C API.
+`sass_vfs_mount_hrx(vfs, path, archive, cookie, loader, destroy)` registers the
+archive's files below `path` transactionally. On success the VFS owns `archive`
+and the cookie; on failure the caller retains both. A reload callback is required;
+it returns a newly owned `SassHrx` via its output parameter. Any non-NULL archive
+returned by the callback is consumed even on error. Reloaded archives must have
+the same ordered paths and directory flags as the original or loading fails.
+Applications that also require immutable contents must check their own source
+identity in the callback. The optional destroy callback runs once when the last
+registered member is replaced or the VFS is deleted. Do not mutate a mounted
+archive. Empty mounts retain the cookie until VFS deletion. Collisions use the
+same policy as file registrations, and any pinned affected group rejects the
+entire mount. Paths that alias within an archive are always rejected.
 
-The limits count cached payload byte lengths and cached file count only. They
-exclude registration metadata, provider-owned buffers, eager HRX archive storage,
-and the compiler's own NUL-terminated (and possibly UTF-16-decoded) source copies,
-which remain alive for parsing and diagnostics. Consequently limits are not a
-process-memory budget. The parser still applies its normal text rules to content,
-including embedded NULs; byte-preserving acquire is not a binary Sass parser.
+`sass_vfs_acquire` returns a pinned view, released by `sass_vfs_release`.
+Archive member views borrow the archive's bytes directly: all members share a
+pin count and LRU position. Discarding any member discards the whole unpinned
+archive; a pinned sibling prevents discard, eviction, and replacement. A reload
+loads one whole archive. Initial mounts exceeding capacity, or unable to fit due
+to pinned groups, immediately evict the newly owned archive; a later acquire
+returns `SASS_VFS_LIMIT` if it still cannot fit. Otherwise the cache evicts the
+least recently used unpinned backing. Releasing a view is mandatory before
+VFS deletion. Registered provider errors never trigger disk fallback.
+
+The byte limit counts file payload lengths and, for an HRX backing, the sum of
+all its file-content lengths once, including any subsequently shadowed members.
+The file limit and `sass_vfs_loaded_files` count resident **backings**: an
+archive is one, regardless of its member count; a normal or disk file is one.
+This changes the meaning of the file count for mounted archives. Metadata,
+archive paths, allocator overhead, temporary reload buffers, provider-owned
+buffers, and compiler-owned NUL-terminated (and possibly UTF-16-decoded) source
+copies are excluded, so these limits are not a process-memory budget. The parser
+still applies normal text rules, including embedded NULs; byte-preserving acquire
+is not a binary Sass parser. All API errors are explicit `SassVfsStatus` values;
+compiler loading errors become compiler errors. No callback exception escapes.
