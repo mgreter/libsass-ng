@@ -139,13 +139,20 @@ static void test_values()
   throws_with([&] { unitful.assertNoUnits(logger); }, "no units");
   NumberObj remainder = unitless.remainder(&divisor, logger, s);
   assert(remainder->value() == 1);
+  Number five(s, 5), negativeFive(s, -5), three(s, 3);
+  assert(five.remainder(&three, logger, s)->value() == 2);
+  assert(negativeFive.remainder(&three, logger, s)->value() == -2);
+  assert(negativeFive.modulo(&three, logger, s)->value() == 1);
   bool invalidStrategy = false;
   try { unitless.roundWithStep(&divisor, Round::OTHER); }
   catch (const char* message) { invalidStrategy = std::string(message) == "Invalid rounding strategy"; }
   assert(invalidStrategy);
   Number minus(s, -6);
   NumberObj opposite = minus.remainder(&divisor, logger, s);
-  assert(opposite->value() == 0);
+  assert(opposite->value() == 0 && std::signbit(opposite->value()));
+  Number plus(s, 6);
+  NumberObj positiveZero = plus.remainder(&divisor, logger, s);
+  assert(positiveZero->value() == 0 && !std::signbit(positiveZero->value()));
   throws_with([&] { unitless.remainder(&yes, logger, s); }, "Undefined operation");
   Number compound(s, 1, "px/s"), seconds(s, 1, "s");
   ValueObj combined = unitless.plus(&compound, logger, s);
@@ -288,6 +295,19 @@ static void test_calculations()
   assert(result->isaCalculation() && result->toString() == "min(unknown, 1)");
   result = Calc::calc_max(logger, s, symbolic);
   assert(result->isaCalculation() && result->toString() == "max(unknown, 1)");
+  ValueVector positiveRem{SASS_MEMORY_NEW(Number, s, 5), SASS_MEMORY_NEW(Number, s, 3)};
+  result = Calc::calc_rem(logger, s, positiveRem);
+  assert(result->isaNumber() && result->isaNumber()->value() == 2);
+  ValueVector negativeRem{SASS_MEMORY_NEW(Number, s, -5), SASS_MEMORY_NEW(Number, s, 3)};
+  result = Calc::calc_rem(logger, s, negativeRem);
+  assert(result->isaNumber() && result->isaNumber()->value() == -2);
+  ValueVector negativeZeroRem{SASS_MEMORY_NEW(Number, s, -6), SASS_MEMORY_NEW(Number, s, 3)};
+  result = Calc::calc_rem(logger, s, negativeZeroRem);
+  assert(result->isaNumber() && result->isaNumber()->value() == 0 &&
+    std::signbit(result->isaNumber()->value()));
+  ValueVector negativeMod{SASS_MEMORY_NEW(Number, s, -5), SASS_MEMORY_NEW(Number, s, 3)};
+  result = Calc::calc_mod(logger, s, negativeMod);
+  assert(result->isaNumber() && result->isaNumber()->value() == 1);
   result = Calc::calc_clamp(logger, s, symbolic);
   assert(result->isaCalculation() && result->toString() == "clamp(unknown, 1)");
 }

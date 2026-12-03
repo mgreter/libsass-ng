@@ -685,15 +685,7 @@ namespace Sass {
   }
   inline static double rem(double x, double y)
   {
-    // if ((x > 0 && y < 0) || (x < 0 && y > 0)) {
-    if (std::signbit(x) != std::signbit(y)) {
-      // Dart always return this as negative zero
-      double ret = std::remainder(x, y);
-      return ret ? ret + y : -0;
-    }
-    else {
-      return std::remainder(x, y);
-    }
+    return std::fmod(x, y);
   }
 
   /////////////////////////////////////////////////////////////////////////
