@@ -6,6 +6,7 @@
 
 #include <sass/base.h>
 #include <sass/function.h>
+#include <sass/vfs.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,9 @@ extern "C" {
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
+
+  // Attach a non-owning VFS before parsing; NULL restores disk lookup.
+  ADDAPI enum SassVfsStatus ADDCALL sass_compiler_set_vfs(struct SassCompiler* compiler, struct SassVfs* vfs);
 
   // Parse the entry point and potentially all imports within.
   ADDAPI void ADDCALL sass_compiler_parse(struct SassCompiler* compiler);

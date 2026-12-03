@@ -165,8 +165,16 @@ namespace Sass {
     // takes optional cache map to improve performance
     // ToDo: optimize stack memory usage (64kb for the resolved path)
     bool file_exists(const sass::string& path, const sass::string& CWD,
-      sass::cachemap::str<sass::string, bool>& cache)
+      sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs)
     {
+      if (vfs) {
+        bool exists = false;
+        const sass::string absolute = rel2abs(path, ".", CWD);
+        SassVfsStatus status = sass_vfs_exists(vfs, absolute.c_str(), &exists);
+        if (status == SASS_VFS_OUT_OF_MEMORY) throw std::bad_alloc();
+        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_status_message(status));
+        return exists;
+      }
       bool cachePathReady = path.find('\\') == sass::string::npos && is_absolute_path(path);
       #ifdef _WIN32
         cachePathReady = cachePathReady && path.size() >= 2 &&
@@ -579,30 +587,30 @@ namespace Sass {
       bool considerImports,
       sass::cachemap::str<sass::string, bool>& cache,
       const std::vector<sass::string>& exts,
-      sass::vector<ResolvedImport>& candidates)
+      sass::vector<ResolvedImport>& candidates, SassVfs* vfs)
     {
       sass::string relPath;
       sass::string absPath;
 
       if (considerImports) {
         find_file_or_partial(root, dirname, basename + ".import",
-          ".sass", CWD, false, cache, {}, candidates);
+          ".sass", CWD, false, cache, {}, candidates, vfs);
         find_file_or_partial(root, dirname, basename + ".import",
-          ".scss", CWD, false, cache, {}, candidates);
+          ".scss", CWD, false, cache, {}, candidates, vfs);
         if (candidates.size()) return;
       }
 
       if (basename[0] != '_') {
         relPath = join_paths(dirname, "_" + basename + suffix);
         absPath = join_paths(root, relPath);
-        if (file_exists(absPath, CWD, cache)) {
+        if (file_exists(absPath, CWD, cache, vfs)) {
           ImportRequest request(relPath, root, considerImports);
           candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
         }
       }
       relPath = join_paths(dirname, basename + suffix);
       absPath = join_paths(root, relPath);
-      if (file_exists(absPath, CWD, cache)) {
+      if (file_exists(absPath, CWD, cache, vfs)) {
         ImportRequest request(relPath, root, considerImports);
         candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
       }
@@ -615,14 +623,14 @@ namespace Sass {
         if (basename[0] != '_') {
           relPath = join_paths(dirname, "_" + basename + suffix + ext);
           absPath = join_paths(root, relPath);
-          if (file_exists(absPath, CWD, cache)) {
+          if (file_exists(absPath, CWD, cache, vfs)) {
             ImportRequest request(relPath, root, considerImports);
             candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
           }
         }
         relPath = join_paths(dirname, basename + suffix + ext);
         absPath = join_paths(root, relPath);
-        if (file_exists(absPath, CWD, cache)) {
+        if (file_exists(absPath, CWD, cache, vfs)) {
           ImportRequest request(relPath, root, considerImports);
           candidates.emplace_back(std::move(request), std::move(absPath), SASS_IMPORT_AUTO);
         }
@@ -642,7 +650,7 @@ namespace Sass {
       const sass::string& CWD,
       bool forImport,
       sass::cachemap::str<sass::string, bool>& cache,
-      const std::vector<sass::string>& exts)
+      const std::vector<sass::string>& exts, SassVfs* vfs)
     {
       // split the filename
       sass::string base(dir_name(file));
@@ -657,10 +665,10 @@ namespace Sass {
         }
       }
 
-      find_file_or_partial(root, base, name, suffix, CWD, forImport, cache, exts, includes);
+      find_file_or_partial(root, base, name, suffix, CWD, forImport, cache, exts, includes, vfs);
       if (includes.size()) return includes;
       sass::string subdir(join_paths(base, name));
-      find_file_or_partial(root, subdir, "index", "", CWD, forImport, cache, exts, includes);
+      find_file_or_partial(root, subdir, "index", "", CWD, forImport, cache, exts, includes, vfs);
       if (includes.size()) return includes;
 
       return includes;
@@ -668,12 +676,12 @@ namespace Sass {
     // EO resolve_includes
 
     // Private helper function for find_file
-    static StringVector _find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache)
+    static StringVector _find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs)
     {
       StringVector includes;
       for (const sass::string& path : paths) {
         sass::string abs_path(join_paths(path, file));
-        if (file_exists(abs_path, CWD, cache)) includes.emplace_back(abs_path);
+        if (file_exists(abs_path, CWD, cache, vfs)) includes.emplace_back(abs_path);
       }
       return includes;
     }
@@ -681,20 +689,20 @@ namespace Sass {
 
     // helper function to search one file in all include paths
     // this is normally not used internally by libsass (C-API sugar)
-    sass::string find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache)
+    sass::string find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs)
     {
       if (file.empty()) return file;
-      auto res = _find_file(file, CWD, paths, cache);
+      auto res = _find_file(file, CWD, paths, cache, vfs);
       return res.empty() ? "" : res.front();
     }
 
     // helper function to resolve a filename
-    sass::string find_include(const sass::string& file, const sass::string& CWD, const StringVector& paths, bool forImport, sass::cachemap::str<sass::string, bool>& cache)
+    sass::string find_include(const sass::string& file, const sass::string& CWD, const StringVector& paths, bool forImport, sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs)
     {
       // search in every include path for a match
       for (size_t i = 0, S = paths.size(); i < S; ++i)
       {
-        sass::vector<ResolvedImport> resolved(resolve_includes(paths[i], file, CWD, forImport, cache));
+        sass::vector<ResolvedImport> resolved(resolve_includes(paths[i], file, CWD, forImport, cache, { ".sass", ".scss", ".css" }, vfs));
         if (resolved.size()) return resolved[0].abs_path;
       }
       // nothing found
@@ -703,8 +711,23 @@ namespace Sass {
 
     // try to load the given filename
     // returned memory must be freed
-    char* slurp_file(const sass::string& path, const sass::string& CWD)
+    char* slurp_file(const sass::string& path, const sass::string& CWD, SassVfs* vfs)
     {
+      if (vfs) {
+        const sass::string absolute = rel2abs(path, ".", CWD);
+        SassVfsView* view = nullptr;
+        SassVfsStatus status = sass_vfs_acquire(vfs, absolute.c_str(), &view);
+        if (status == SASS_VFS_OUT_OF_MEMORY) throw std::bad_alloc();
+        if (status != SASS_VFS_OK) throw std::runtime_error(sass_vfs_status_message(status));
+        struct ReleaseView { SassVfsView* view; ~ReleaseView() { sass_vfs_release(view); } } release{view};
+        const size_t length = sass_vfs_view_length(view);
+        if (length == static_cast<size_t>(-1)) throw std::bad_alloc();
+        char* copy = static_cast<char*>(sass_alloc_memory(length + 1));
+        if (!copy) throw std::bad_alloc();
+        std::memcpy(copy, sass_vfs_view_data(view), length);
+        copy[length] = 0;
+        return decode_file_utf16(copy, length);
+      }
       size_t size;
       #ifdef _WIN32
         char* contents;
@@ -788,11 +811,11 @@ namespace Sass {
     // EO slurp_file
 
     // Read and return resolved import
-    Import* read_import(const ResolvedImport& import, const sass::string& CWD)
+    Import* read_import(const ResolvedImport& import, const sass::string& CWD, SassVfs* vfs)
     {
       // try to read the content of the resolved file entry
       // the memory buffer returned to us must be freed by us!
-      if (char* contents = slurp_file(import.abs_path, CWD)) {
+      if (char* contents = slurp_file(import.abs_path, CWD, vfs)) {
         // Return LoadedImport object
         // ToDo: Add sourcemap parsing
         return SASS_MEMORY_NEW(Import,

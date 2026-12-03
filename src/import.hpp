@@ -75,7 +75,7 @@ namespace Sass {
     SourceDataObj source;
     SassImportSyntax syntax;
     char* error = nullptr;
-    void loadIfNeeded(BackTraces& traces, const sass::string& pwd);
+    void loadIfNeeded(BackTraces& traces, const sass::string& pwd, SassVfs* vfs = nullptr);
     bool isLoaded() const;
     const char* getImpPath() const;
     const char* getAbsPath() const;

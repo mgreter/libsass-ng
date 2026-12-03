@@ -12,7 +12,7 @@ namespace Sass {
   // Don't load like other includes, we do not
   // check inside include paths for this file!
   void Import::loadIfNeeded(BackTraces& traces,
-    const sass::string& pwd)
+    const sass::string& pwd, SassVfs* vfs)
   {
     // Only load once
     if (isLoaded()) return;
@@ -31,7 +31,7 @@ namespace Sass {
     }
     // try to read the content of the resolved file entry
     // the memory buffer returned to us must be freed by us!
-    if (char* contents = File::slurp_file(getAbsPath(), pwd)) {
+    if (char* contents = File::slurp_file(getAbsPath(), pwd, vfs)) {
       // Upgrade to a source file
       // ToDo: Add sourcemap parsing
       source = SASS_MEMORY_NEW(SourceFile,

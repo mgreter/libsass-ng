@@ -8,6 +8,7 @@
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\fwdecl.h" />
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\getopt.h" />
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\hrx.h" />
+    <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\vfs.h" />
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\import.h" />
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\importer.h" />
     <ClInclude Include="$(LIBSASS_INCLUDES_DIR)\sass\function.h" />
@@ -36,6 +37,7 @@
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_error.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_getopt.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_hrx.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_vfs.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_traces.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_import.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\capi_importer.cpp" />

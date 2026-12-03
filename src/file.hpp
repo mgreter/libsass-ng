@@ -19,6 +19,7 @@
 #include "containers.hpp"
 #include "source.hpp"
 #include "shim/string_view.hpp"
+#include <sass/vfs.h>
 
 namespace Sass {
 
@@ -37,7 +38,7 @@ namespace Sass {
 
     // test if path exists and is a file
     bool file_exists(const sass::string& file, const sass::string& CWD,
-      sass::cachemap::str<sass::string, bool>& cache);
+      sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs = nullptr);
 
     // return if given path is absolute
     // works with *nix and windows paths
@@ -74,11 +75,11 @@ namespace Sass {
     // helper function to resolve a filename
     // searching without variations in all paths
     // sass::string find_file(const sass::string& file, const sass::string& CWD, struct SassCompilerCpp* options);
-    sass::string find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache);
+    sass::string find_file(const sass::string& file, const sass::string& CWD, const StringVector& paths, sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs = nullptr);
 
     // helper function to resolve a include filename
     // this has the original resolve logic for sass include
-    sass::string find_include(const sass::string& file, const sass::string& CWD, const StringVector& paths, bool forImport, sass::cachemap::str<sass::string, bool>& cache);
+    sass::string find_include(const sass::string& file, const sass::string& CWD, const StringVector& paths, bool forImport, sass::cachemap::str<sass::string, bool>& cache, SassVfs* vfs = nullptr);
 
     // split a path string delimited by semicolons or colons (OS dependent)
     // StringVector split_path_list(sass::string paths);
@@ -88,13 +89,13 @@ namespace Sass {
 
     // try to load the given filename
     // returned memory must be freed
-    char* slurp_file(const sass::string& path, const sass::string& CWD);
+    char* slurp_file(const sass::string& path, const sass::string& CWD, SassVfs* vfs = nullptr);
 
     // Read and return resolved import
-    Import* read_import(const ResolvedImport& import, const sass::string& CWD);
+    Import* read_import(const ResolvedImport& import, const sass::string& CWD, SassVfs* vfs = nullptr);
 
     sass::vector<ResolvedImport> resolve_includes(const sass::string& root, const sass::string& file, const sass::string& CWD, bool forImport,
-      sass::cachemap::str<sass::string, bool>& cache, const std::vector<sass::string>& exts = { ".sass", ".scss", ".css" });
+      sass::cachemap::str<sass::string, bool>& cache, const std::vector<sass::string>& exts = { ".sass", ".scss", ".css" }, SassVfs* vfs = nullptr);
 
   }
 

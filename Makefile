@@ -320,6 +320,7 @@ install-headers: $(DESTDIR)$(PREFIX)/include/sass.h \
                  $(DESTDIR)$(PREFIX)/include/sass/function.h \
                  $(DESTDIR)$(PREFIX)/include/sass/fwdecl.h \
                  $(DESTDIR)$(PREFIX)/include/sass/hrx.h \
+                 $(DESTDIR)$(PREFIX)/include/sass/vfs.h \
                  $(DESTDIR)$(PREFIX)/include/sass/import.h \
                  $(DESTDIR)$(PREFIX)/include/sass/importer.h \
                  $(DESTDIR)$(PREFIX)/include/sass/traces.h \

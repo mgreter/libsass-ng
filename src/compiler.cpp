@@ -147,7 +147,7 @@ namespace Sass {
           "No entry-point to compile given");
       }
       // Do initial loading
-      entry_point->loadIfNeeded(*this, PWD);
+      entry_point->loadIfNeeded(*this, PWD, vfs);
       // Explicit import syntax wins; AUTO uses the compiler default if set.
       if (entry_point->syntax == SASS_IMPORT_AUTO && input_syntax != SASS_IMPORT_AUTO) {
         entry_point->syntax = input_syntax;
@@ -1048,7 +1048,7 @@ namespace Sass {
       if (path.empty()) continue;
       sass::string folder(asFolderPath(path));
       // Use the same path for the same folder (see findIncludes)
-      if (File::is_absolute_path(folder)) {
+      if (!vfs && File::is_absolute_path(folder)) {
         folder = asFolderPath(File::get_long_path(folder));
       }
       includePaths.emplace_back(folder);
@@ -1127,12 +1127,12 @@ namespace Sass {
   // directory index and import-only files)
   sass::string Compiler::findInclude(const sass::string& path)
   {
-    return File::find_include(path, PWD, lookupPaths(), true, fileExistsCache);
+    return File::find_include(path, PWD, lookupPaths(), true, fileExistsCache, vfs);
   }
 
   sass::string Compiler::findFile(const sass::string& path)
   {
-    return File::find_file(path, PWD, lookupPaths(), fileExistsCache);
+    return File::find_file(path, PWD, lookupPaths(), fileExistsCache, vfs);
   }
 
   // Look for all possible filename variants (e.g. partials)
@@ -1156,7 +1156,7 @@ namespace Sass {
     // the loop is reported instead of not finding the stylesheet.
     if (import.imp_path.empty() && !import.ctx_path.empty()) {
       sass::string abs_path(File::rel2abs(import.ctx_path, ".", PWD));
-      if (File::file_exists(abs_path, PWD, fileExistsCache)) {
+      if (File::file_exists(abs_path, PWD, fileExistsCache, vfs)) {
         ImportRequest request(File::base_name(abs_path),
           base_path, import.considerImports);
         sass::vector<ResolvedImport> vec{ ResolvedImport(
@@ -1168,7 +1168,7 @@ namespace Sass {
 
     // first try to resolve the load path relative to the base path
     sass::vector<ResolvedImport> vec(File::resolve_includes(
-      base_path, import.imp_path, PWD, forImport, fileExistsCache));
+      base_path, import.imp_path, PWD, forImport, fileExistsCache, { ".sass", ".scss", ".css" }, vfs));
 
     // then search in every include path (but only if nothing found yet)
     for (size_t i = 0, S = includePaths.size(); vec.size() == 0 && i < S; ++i)
@@ -1178,7 +1178,7 @@ namespace Sass {
       // (otherwise e.g. `-I inc` loaded `inc/_m.scss` as another module).
       sass::string include_path(File::rel2abs(includePaths[i], ".", PWD));
       vec = File::resolve_includes(
-        include_path, import.imp_path, PWD, forImport, fileExistsCache);
+        include_path, import.imp_path, PWD, forImport, fileExistsCache, { ".sass", ".scss", ".css" }, vfs);
     }
     // Store in the cache and return a copy
     cache[import] = vec;
@@ -1192,7 +1192,7 @@ namespace Sass {
     auto cached = sources19.find(import.abs_path);
     if (cached != sources19.end()) return cached->second;
     // Try to read source and (ToDo) optional mappings
-    if (ImportObj loaded = File::read_import(import, PWD)) {
+    if (ImportObj loaded = File::read_import(import, PWD, vfs)) {
       sources19.insert({ import.abs_path, loaded });
       return loaded.ptr();
     }

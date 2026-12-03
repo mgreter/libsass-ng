@@ -238,3 +238,43 @@ please consult the following example implementations.
 - https://github.com/mgreter/libsass-glob
 - https://github.com/mgreter/libsass-math
 - https://github.com/mgreter/libsass-digest
+
+### Virtual filesystem
+
+`#include <sass/vfs.h>` provides an optional, non-owning filesystem attached to
+one compiler with `sass_compiler_set_vfs` before parsing. Create it using
+`sass_vfs_create(byte_limit, file_limit)` and delete it after the compiler and
+all acquired views are released. Zero limits mean unlimited. Register each
+absolute path using `sass_vfs_register`, a per-path cookie, a loader, and an
+optional release callback. Paths are lexically canonicalized; on Windows ASCII
+path letters compare case-insensitively. Registration and existence checks do
+not call the loader. No physical filesystem fallback occurs while attached:
+unregistered entry files or imports fail; without a VFS disk lookup is unchanged.
+Direct content imports remain supported and may resolve their imports in the VFS.
+Custom importers remain in their normal precedence order.
+
+A successful loader supplies a pointer and explicit byte length, which may contain
+NUL and need not be terminated. The VFS copies the bytes; its release callback,
+if present, runs once for any non-NULL supplied pointer even when copying or a
+limit fails. Without a release callback, the provider owns the buffer. Cookies
+and callback code must outlive the VFS. Callbacks must not reenter or concurrently
+mutate the same VFS; the object and its views are not thread-safe. C++ callbacks
+must not throw; exceptions are caught at the API boundary and reported as errors.
+
+`sass_vfs_acquire` returns a pinned view, released by `sass_vfs_release`.
+The view's pointer and length remain valid until release; do not delete the VFS
+or mutate the returned bytes while views exist. `sass_vfs_discard` discards a
+cached file but returns `SASS_VFS_PINNED` while it has a view. Re-access loads it
+again. The cache evicts the **least recently used** unpinned file on demand.
+If the file alone exceeds the byte limit or all possible victims are pinned,
+acquire returns `SASS_VFS_LIMIT`, never falling back to disk. Registration,
+lookup, acquire, and discard return explicit `SassVfsStatus`; creation returns
+NULL on allocation failure, and loader/OOM/limit failures in compilation become
+compiler errors. No callback or VFS exception escapes the C API.
+
+The limits count cached payload byte lengths and cached file count only. They
+exclude registration metadata, provider-owned buffers, eager HRX archive storage,
+and the compiler's own NUL-terminated (and possibly UTF-16-decoded) source copies,
+which remain alive for parsing and diagnostics. Consequently limits are not a
+process-memory budget. The parser still applies its normal text rules to content,
+including embedded NULs; byte-preserving acquire is not a binary Sass parser.

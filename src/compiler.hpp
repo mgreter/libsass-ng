@@ -53,6 +53,8 @@ namespace Sass {
     // Mainly used in `find_includes` and `find_file` methods
     sass::cachemap::str<sass::string, bool> fileExistsCache;
 
+    SassVfs* vfs = nullptr;
+
     // Cache the raw source files by file path
     sass::cachemap::str<sass::string, ImportObj> sources19;
 

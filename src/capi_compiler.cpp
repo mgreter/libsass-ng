@@ -382,6 +382,20 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
+  enum SassVfsStatus ADDCALL sass_compiler_set_vfs(struct SassCompiler* compiler, struct SassVfs* vfs)
+  {
+    if (!compiler) return SASS_VFS_INVALID_ARGUMENT;
+    try {
+      Compiler& c = Compiler::unwrap(compiler);
+      if (c.state != SASS_COMPILER_CREATED) return SASS_VFS_INVALID_ARGUMENT;
+      c.vfs = vfs;
+      c.fileExistsCache.clear();
+      c.resolveCache[0].clear(); c.resolveCache[1].clear();
+      return SASS_VFS_OK;
+    } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+      catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+  }
+
   // Parse the entry point and potentially all imports within.
   void ADDCALL sass_compiler_parse(struct SassCompiler* compiler)
   {
