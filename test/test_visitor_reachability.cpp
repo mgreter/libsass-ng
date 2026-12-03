@@ -2,6 +2,7 @@
 #include "../src/ast_css.hpp"
 #include "../src/ast_expressions.hpp"
 #include "../src/ast_supports.hpp"
+#include "../src/compiler.hpp"
 #include "../src/css_every.hpp"
 #include "../src/exceptions.hpp"
 #include "../src/extension.hpp"
@@ -160,6 +161,15 @@ void visitorDispatch()
   assert(unified.size() == 1 && unified[0] == pseudo);
   PseudoSelectorObj host(new PseudoSelector(span, "host"));
   assert(pseudo->unify(SimpleSelectors{SimpleSelectorObj(host.ptr())}).size() == 2);
+  SelectorListObj empty(new SelectorList(span));
+  const OutputOptions options(SASS_STYLE_EXPANDED, 10);
+  Inspect out(options);
+  empty->accept(&out);
+  assert(out.buffer().empty());
+  PseudoSelectorObj where(new PseudoSelector(span, "where"));
+  where->selector(list);
+  assert(!pseudo->isSuperSelector(where));
+  assert(!pseudo->isSuperselectorAF(where));
 
   CssDeclarationObj declaration(new CssDeclaration(span, "color", new String(span, "red")));
   CssNodeVector children;
@@ -201,6 +211,30 @@ void compilerWarning()
   const char* warning = sass_compiler_get_warn_string(compiler);
   assert(warning && std::strstr(warning, "[slash-div]"));
   assert(std::strstr(warning, "Recommendation: math.div(5 % 3, 2) or calc("));
+  sass_delete_compiler(compiler);
+}
+
+void selectorWeaving()
+{
+  const char* source = "@use \"sass:selector\"; a {"
+    "a: selector.unify(\"#a ~ .x\", \"#b + .x\");"
+    "b: selector.unify(\"#a + .x\", \"#b ~ .x\");"
+    "c: selector.unify(\"#a ~ .x\", \"#b ~ .x\");}";
+  SassCompiler* compiler = sass_make_compiler();
+  SassImport* input = sass_make_content_import(source, "input.scss");
+  assert(compiler && input);
+  sass_import_set_syntax(input, SASS_IMPORT_SCSS);
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
+  sass_compiler_parse(compiler);
+  sass_compiler_compile(compiler);
+  sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) == 0);
+  const char* css = sass_compiler_get_output_string(compiler);
+  assert(css && std::strcmp(css, "a {\n  a: #a ~ #b + .x;\n  b: #b ~ #a + .x;\n  c: #a ~ #b ~ .x, #b ~ #a ~ .x;\n}\n") == 0);
+  assert(sass_compiler_get_warn_string(compiler) == nullptr);
   sass_delete_compiler(compiler);
 }
 
@@ -305,6 +339,41 @@ void exceptionFormatting()
   assert(sass::string(unexpected.what()) == "No argument named $extra.");
 }
 
+void environmentOperations()
+{
+  Compiler compiler;
+  EnvRoot& root = compiler.varRoot;
+  const SourceSpan span;
+  EnvRefs* internal = root.createInternalScope();
+  EnvRef var = internal->createVariable(EnvKey("visitor-test-variable"));
+  EnvRef fn = internal->createFunction(EnvKey("visitor-test-function"));
+  EnvRef mix = internal->createMixin(EnvKey("visitor-test-mixin"));
+  root.setVariable(var, new Number(span, 12), false);
+  assert(root.getModVar(var.offset)->inspect() == "12");
+  assert(root.getModFn(fn.offset) == root.getFunction(fn));
+  assert(root.getModMix(mix.offset) == root.getMixin(mix));
+
+  EnvRef invalid;
+  root.setVariable(invalid, nullptr, false);
+  root.setFunction(invalid, nullptr, false);
+  root.setMixin(invalid, nullptr, false);
+  assert(root.getVariable(var)->inspect() == "12");
+
+  EnvRefs local(root, root.idxs, false, false, false);
+  local.createVariable(EnvKey("local"));
+  EnvScope scope(root, &local);
+  sass::vector<EnvOffsets> offsets;
+  captureEnvOffsets(offsets, &local);
+  size_t old = local.varOffset;
+  local.varOffset += 1;
+  {
+    EnvClosure closure(offsets);
+    assert(local.varOffset == old);
+  }
+  assert(local.varOffset == old + 1);
+  local.varOffset = old;
+}
+
 void extensionMedia()
 {
   const SourceSpan span;
@@ -352,8 +421,10 @@ int main()
   inspectValues();
   visitorDispatch();
   compilerWarning();
+  selectorWeaving();
   localeIndependentCss();
   invalidCssValues();
   exceptionFormatting();
+  environmentOperations();
   extensionMedia();
 }
