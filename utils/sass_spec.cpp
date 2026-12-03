@@ -320,7 +320,7 @@ SassVfsStatus ADDCALL reload_fixture_archive(void* opaque, SassHrx** out) {
     std::string data;
     if (!read_file(provider->disk_path, data) || data.size() != provider->length ||
         fingerprint(data) != provider->fingerprint) return SASS_VFS_LOAD_FAILED;
-    SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), out, NULL);
+    SassHrxStatus status = sass_hrx_parse_copy(data.data(), data.size(), out, NULL);
     if (status == SASS_HRX_OUT_OF_MEMORY) return SASS_VFS_OUT_OF_MEMORY;
     return status == SASS_HRX_OK ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
@@ -365,7 +365,7 @@ struct FixtureVfs {
       std::string data;
       if (!read_file(root + "/" + names[i], data)) { error = "cannot read archive " + names[i]; return false; }
       SassHrx* archive = NULL; size_t offset = 0;
-      SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive, &offset);
+      SassHrxStatus status = sass_hrx_parse_copy(data.data(), data.size(), &archive, &offset);
       if (status != SASS_HRX_OK) {
         std::ostringstream msg; msg << names[i] << ": " << sass_hrx_get_status_message(status) << " at " << offset; error = msg.str(); return false;
       }
@@ -760,7 +760,7 @@ int main(int argc, char** argv)
       std::string data;
       if (!read_file(root + "/" + relative, data)) { std::cerr << "cannot read " << relative << "\n"; return 2; }
       size_t offset = 0;
-      SassHrxStatus status = sass_hrx_parse(data.data(), data.size(), &archive->hrx, &offset);
+      SassHrxStatus status = sass_hrx_parse_copy(data.data(), data.size(), &archive->hrx, &offset);
       if (status != SASS_HRX_OK) { std::cerr << relative << ": " << sass_hrx_get_status_message(status) << " at " << offset << "\n"; return 2; }
       for (size_t i = 0; i < sass_hrx_get_warning_count(archive->hrx); ++i)
         std::cerr << relative << ": duplicate HRX path '" << sass_hrx_get_warning_path(archive->hrx, i)

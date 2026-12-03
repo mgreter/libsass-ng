@@ -23,9 +23,9 @@ static void extraction_owns_new_destination()
   const std::string output = root + "/output";
   assert(hrx_fs::create_dir(root) == 0);
   struct SassHrx* archive = NULL;
-  assert(sass_hrx_parse(NULL, 0, &archive, NULL) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "nested/data", false, "x\0y", 3) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "empty", true, NULL, 0) == SASS_HRX_OK);
+  assert(sass_hrx_parse_copy(NULL, 0, &archive, NULL) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "nested/data", false, "x\0y", 3) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "empty", true, NULL, 0) == SASS_HRX_OK);
   std::string error;
   assert(hrx_fs::unpack(archive, output, error));
   std::ifstream input((output + "/nested/data").c_str(), std::ios::binary);
@@ -51,9 +51,9 @@ static void extraction_rejects_host_aliases()
   std::ostringstream name;
   name << "hrx-alias-owned-" << TEST_PID();
   struct SassHrx* archive = NULL;
-  assert(sass_hrx_parse(NULL, 0, &archive, NULL) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "a/x", false, "x", 1) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "A/y", false, "y", 1) == SASS_HRX_OK);
+  assert(sass_hrx_parse_copy(NULL, 0, &archive, NULL) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "a/x", false, "x", 1) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "A/y", false, "y", 1) == SASS_HRX_OK);
   std::string error;
   std::vector<hrx_fs::CreatedPath> created;
   assert(!hrx_fs::unpack(archive, name.str(), error, &created));

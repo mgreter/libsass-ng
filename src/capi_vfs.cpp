@@ -472,7 +472,7 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
         else {
           status = disk_load(backing->disk_path, disk_bytes);
           if (status == SASS_VFS_OK) {
-            SassHrxStatus parsed = sass_hrx_parse(disk_bytes.data(), disk_bytes.size(), &loaded_archive, NULL);
+            SassHrxStatus parsed = sass_hrx_parse_copy(disk_bytes.data(), disk_bytes.size(), &loaded_archive, NULL);
             status = parsed == SASS_HRX_OK ? SASS_VFS_OK : parsed == SASS_HRX_OUT_OF_MEMORY ? SASS_VFS_OUT_OF_MEMORY : SASS_VFS_LOAD_FAILED;
           }
         }

@@ -189,12 +189,12 @@ static enum SassVfsStatus ADDCALL reload_archive(void* cookie, struct SassHrx** 
   ArchiveSource* source=(ArchiveSource*)cookie;
   ++source->loads; *out=NULL;
   if (source->status!=SASS_VFS_OK) return source->status;
-  return sass_hrx_parse(source->text,strlen(source->text),out,NULL)==SASS_HRX_OK ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
+  return sass_hrx_parse_copy(source->text,strlen(source->text),out,NULL)==SASS_HRX_OK ? SASS_VFS_OK : SASS_VFS_LOAD_FAILED;
 }
 static void ADDCALL destroy_archive_cookie(void* cookie) { ++((ArchiveSource*)cookie)->destroys; }
 static struct SassHrx* make_archive(const char* text) {
   struct SassHrx* archive=NULL;
-  assert(sass_hrx_parse(text,strlen(text),&archive,NULL)==SASS_HRX_OK && archive);
+  assert(sass_hrx_parse_copy(text,strlen(text),&archive,NULL)==SASS_HRX_OK && archive);
   return archive;
 }
 static void archive_backing(void) {

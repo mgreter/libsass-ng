@@ -7,7 +7,7 @@ The legacy functions retain their documented ABI and ownership contracts.
 
 | Header and payload surface | Status and ownership APIs |
 | --- | --- |
-| `hrx.h`: `sass_hrx_parse`, `sass_hrx_add` | `sass_hrx_parse_copy/take/borrow`, `sass_hrx_add_copy/take/borrow`. Length-aware and NUL-safe; eager copies. [HRX details](api-hrx.md). |
+| `hrx.h`: archive parsing and entry contents | `sass_hrx_parse_copy/take/borrow`, `sass_hrx_add_copy/take/borrow`. Length-aware and NUL-safe; eager copies. [HRX details](api-hrx.md). |
 | `vfs.h`: `sass_vfs_file_copy`, `sass_vfs_file_take`, loader outputs | `sass_vfs_file_borrow` and `sass_vfs_register_content_loader`; explicit ownership on each new loader result. Legacy loader buffers remain transferred. [VFS details](api-vfs.md). |
 | `import.h`: `sass_make_content_import`, `sass_make_import` source and source-map | `sass_make_content_import_copy/take/borrow`, `sass_make_import_copy/take/borrow`. Eager copies; embedded NUL rejected. [Import details](api-import.md). |
 | `import.h`: `sass_import_set_error_message` | `sass_import_set_error_message_copy/take/borrow`; eager copy and embedded NUL rejection. |

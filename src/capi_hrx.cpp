@@ -65,7 +65,7 @@ struct SassHrx { std::vector<Entry> entries; std::vector<HrxWarning> warnings; }
 
 extern "C" {
 /* Append a validated entry. */
-enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive, const char* path,
+enum SassHrxStatus ADDCALL sass_hrx_add_copy(struct SassHrx* archive, const char* path,
   bool directory, const char* content, size_t length)
 {
   if (!archive || !path || (!content && length) || (directory && (content || length)))
@@ -139,7 +139,7 @@ enum SassHrxStatus ADDCALL sass_hrx_serialize(const struct SassHrx* archive,
 }
 
 /* Parse HRX text into an owned archive. */
-enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
+enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset)
 {
   if (error_offset) *error_offset = 0;
@@ -243,16 +243,11 @@ enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
   }
 }
 
-/* Explicit ownership variants consume input eagerly, as the legacy APIs do. */
-/* Parse copy input. */
-enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
-  struct SassHrx** archive, size_t* error_offset)
-{ return sass_hrx_parse(data, length, archive, error_offset); }
-
+/* Explicit ownership variants consume input eagerly. */
 /* Parse borrow input. */
 enum SassHrxStatus ADDCALL sass_hrx_parse_borrow(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset)
-{ return sass_hrx_parse(data, length, archive, error_offset); }
+{ return sass_hrx_parse_copy(data, length, archive, error_offset); }
 
 static void release_content(struct SassBuffer buffer)
 {
@@ -265,26 +260,21 @@ static void release_content(struct SassBuffer buffer)
 enum SassHrxStatus ADDCALL sass_hrx_parse_take(struct SassBuffer buffer,
   struct SassHrx** archive, size_t* error_offset)
 {
-  enum SassHrxStatus status = sass_hrx_parse(buffer.bytes, buffer.length, archive, error_offset);
+  enum SassHrxStatus status = sass_hrx_parse_copy(buffer.bytes, buffer.length, archive, error_offset);
   if (status == SASS_HRX_OK) release_content(buffer);
   return status;
 }
 
-/* Add copy input. */
-enum SassHrxStatus ADDCALL sass_hrx_add_copy(struct SassHrx* archive,
-  const char* path, bool directory, const char* content, size_t length)
-{ return sass_hrx_add(archive, path, directory, content, length); }
-
 /* Add borrow input. */
 enum SassHrxStatus ADDCALL sass_hrx_add_borrow(struct SassHrx* archive,
   const char* path, bool directory, const char* content, size_t length)
-{ return sass_hrx_add(archive, path, directory, content, length); }
+{ return sass_hrx_add_copy(archive, path, directory, content, length); }
 
 /* Add take input. */
 enum SassHrxStatus ADDCALL sass_hrx_add_take(struct SassHrx* archive,
   const char* path, bool directory, struct SassBuffer content)
 {
-  enum SassHrxStatus status = sass_hrx_add(archive, path, directory, content.bytes, content.length);
+  enum SassHrxStatus status = sass_hrx_add_copy(archive, path, directory, content.bytes, content.length);
   if (status == SASS_HRX_OK) release_content(content);
   return status;
 }

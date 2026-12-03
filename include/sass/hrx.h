@@ -31,15 +31,13 @@ enum SassHrxStatus {
  * Duplicate paths are recorded as warnings and the last entry wins. File
  * ancestor conflicts remain errors. Callers should report the warnings.
  */
-ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse(const char* data, size_t length,
-  struct SassHrx** archive, size_t* error_offset);
 /* Explicit content ownership alternatives. All parse eagerly and retain no
  * input pointer: copy and borrow retain caller ownership and require bytes to
  * remain valid only until the call returns. take transfers only on SASS_HRX_OK,
  * and releases non-NULL bytes before returning success; on failure the caller
  * retains them. The callback and cookie follow SassBuffer's contract. These
  * operations may copy internally and accept embedded NUL and non-terminated
- * input just like sass_hrx_parse. */
+ * input. */
 /* Parse caller-owned bytes. */
 ADDAPI enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset);
@@ -72,8 +70,6 @@ ADDAPI size_t ADDCALL sass_hrx_get_warning_offset(const struct SassHrx* archive,
  * archive is unchanged. Existing accessor pointers may be invalidated by a
  * successful append. NULL archive or path is invalid.
  */
-ADDAPI enum SassHrxStatus ADDCALL sass_hrx_add(struct SassHrx* archive,
-  const char* path, bool directory, const char* content, size_t length);
 
 /* Explicit entry content ownership alternatives. Content is eagerly copied;
  * copy and borrow require the input only until the call returns. take releases

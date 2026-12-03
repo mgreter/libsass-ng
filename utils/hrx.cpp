@@ -56,12 +56,12 @@ int main(int argc, char** argv)
   enum SassHrxStatus status = SASS_HRX_OK;
   if (std::strcmp(argv[1], "pack") == 0) {
     if ((argc - 2) % 2 != 0) return usage();
-    status = sass_hrx_parse(NULL, 0, &archive, NULL);
+    status = sass_hrx_parse_copy(NULL, 0, &archive, NULL);
     if (status != SASS_HRX_OK) return error(status, 0);
     for (int i = 2; i < argc; i += 2) {
       std::string content;
       if (!read_file(argv[i + 1], content)) { sass_hrx_delete(archive); return 1; }
-      status = sass_hrx_add(archive, argv[i], false, content.data(), content.size());
+      status = sass_hrx_add_copy(archive, argv[i], false, content.data(), content.size());
       if (status != SASS_HRX_OK) { sass_hrx_delete(archive); return error(status, 0); }
     }
     char* result = NULL;
@@ -80,7 +80,7 @@ int main(int argc, char** argv)
   if (!list && !cat && !unpack) return usage();
   std::string bytes;
   if (!read_file(argv[2], bytes)) return 1;
-  status = sass_hrx_parse(bytes.data(), bytes.size(), &archive, &offset);
+  status = sass_hrx_parse_copy(bytes.data(), bytes.size(), &archive, &offset);
   if (status != SASS_HRX_OK) return error(status, offset);
   for (size_t i = 0; i < sass_hrx_get_warning_count(archive); ++i)
     std::cerr << argv[2] << ": duplicate HRX path '" << sass_hrx_get_warning_path(archive, i)

@@ -5,7 +5,7 @@ static struct SassHrx* parse(const char* text, size_t length)
 {
   struct SassHrx* archive = NULL;
   size_t offset = 999;
-  assert(sass_hrx_parse(text, length, &archive, &offset) == SASS_HRX_OK);
+  assert(sass_hrx_parse_copy(text, length, &archive, &offset) == SASS_HRX_OK);
   assert(archive != NULL && offset == 0);
   return archive;
 }
@@ -14,7 +14,7 @@ static void reject(const char* text, size_t length, enum SassHrxStatus expected)
 {
   struct SassHrx* archive = (struct SassHrx*)1;
   size_t offset = 999;
-  assert(sass_hrx_parse(text, length, &archive, &offset) == expected);
+  assert(sass_hrx_parse_copy(text, length, &archive, &offset) == expected);
   assert(archive == NULL && offset <= length);
 }
 
@@ -26,10 +26,10 @@ static void empty_and_arguments(void)
   assert(sass_hrx_get_path(archive, 0) == NULL);
   assert(sass_hrx_get_content(archive, 0, &length) == NULL && length == 0);
   sass_hrx_delete(archive);
-  assert(sass_hrx_parse(NULL, 1, &archive, NULL) == SASS_HRX_INVALID_ARGUMENT);
+  assert(sass_hrx_parse_copy(NULL, 1, &archive, NULL) == SASS_HRX_INVALID_ARGUMENT);
   assert(archive == NULL);
   sass_hrx_delete(NULL);
-  assert(sass_hrx_parse("", 0, NULL, NULL) == SASS_HRX_INVALID_ARGUMENT);
+  assert(sass_hrx_parse_copy("", 0, NULL, NULL) == SASS_HRX_INVALID_ARGUMENT);
   assert(strcmp(sass_hrx_get_status_message(SASS_HRX_INVALID_ARCHIVE), "invalid HRX archive") == 0);
 }
 
@@ -113,19 +113,19 @@ static void serialization_roundtrip(void)
   char* output = NULL;
   size_t length = 0, actual;
   const char* text;
-  assert(sass_hrx_add(archive, "dir", true, NULL, 0) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "dir/a", false, content, sizeof(content) - 1) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "empty", false, NULL, 0) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "last", false, "x\n", 2) == SASS_HRX_OK);
-  assert(sass_hrx_add(archive, "dir/a/child", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
-  assert(sass_hrx_add(archive, "dir", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
-  assert(sass_hrx_add(archive, "../bad", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
-  assert(sass_hrx_add(archive, "bad", false, "\xff", 1) == SASS_HRX_INVALID_UTF8);
-  assert(sass_hrx_add(archive, "bad", true, "x", 1) == SASS_HRX_INVALID_ARGUMENT);
+  assert(sass_hrx_add_copy(archive, "dir", true, NULL, 0) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "dir/a", false, content, sizeof(content) - 1) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "empty", false, NULL, 0) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "last", false, "x\n", 2) == SASS_HRX_OK);
+  assert(sass_hrx_add_copy(archive, "dir/a/child", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
+  assert(sass_hrx_add_copy(archive, "dir", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
+  assert(sass_hrx_add_copy(archive, "../bad", false, NULL, 0) == SASS_HRX_INVALID_ARCHIVE);
+  assert(sass_hrx_add_copy(archive, "bad", false, "\xff", 1) == SASS_HRX_INVALID_UTF8);
+  assert(sass_hrx_add_copy(archive, "bad", true, "x", 1) == SASS_HRX_INVALID_ARGUMENT);
   assert(sass_hrx_get_count(archive) == 4);
   assert(sass_hrx_serialize(archive, &output, &length) == SASS_HRX_OK);
   assert(output != NULL && output[length] == 0);
-  assert(sass_hrx_parse(output, length, &other, NULL) == SASS_HRX_OK);
+  assert(sass_hrx_parse_copy(output, length, &other, NULL) == SASS_HRX_OK);
   assert(sass_hrx_get_count(other) == 4 && sass_hrx_get_is_directory(other, 0));
   text = sass_hrx_get_content(other, 1, &actual);
   assert(actual == sizeof(content) - 1 && memcmp(text, content, actual) == 0);
