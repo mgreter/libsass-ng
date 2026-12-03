@@ -554,14 +554,7 @@ namespace Sass {
 
     try {
 
-      if (lookingAtChildren()) {
-        SourceSpan pstate = scanner.relevantSpanFrom(scanner.offset);
-        Interpolation* itpl = SASS_MEMORY_NEW(Interpolation, pstate);
-        value = SASS_MEMORY_NEW(StringExpression, pstate, itpl, true);
-      }
-      else {
-        value = readExpression();
-      }
+      value = readExpression();
 
       if (lookingAtChildren()) {
         // Properties that are ambiguous with selectors can't have additional
@@ -605,9 +598,7 @@ namespace Sass {
   // declaration. This is only used in contexts where declarations
   // are allowed but style rules are not, such as nested declarations.
   // Otherwise, [_declarationOrStyleRule] is used instead.
-  // If [parseCustomProperties] is `true`, properties that begin
-  // with `--` will be parsed using custom property parsing rules.
-  Statement* StylesheetParser::readPropertyOrVariableDeclaration(bool parseCustomProperties)
+  Statement* StylesheetParser::readPropertyOrVariableDeclaration()
   {
 
     Offset start(scanner.offset);
@@ -642,17 +633,9 @@ namespace Sass {
 
     // Like dart-sass, nested declarations (where custom properties are
     // not parsed) can't have names that begin with `--`.
-    if (!parseCustomProperties && startsWith(name->getInitialPlain(), "--", 2)) {
+    if (startsWith(name->getInitialPlain(), "--", 2)) {
       error("Declarations whose names begin with \"--\" may not be nested.",
         name->pstate());
-    }
-    if (parseCustomProperties && startsWith(name->getInitialPlain(), "--", 2)) {
-      InterpolationObj value(readInterpolatedDeclarationValue(
-        false, false, true, true, false, false));
-      expectStatementSeparator("custom property");
-      return SASS_MEMORY_NEW(Declaration,
-        scanner.relevantSpanFrom(start),
-        name, value->wrapInStringExpression(), {}, false);
     }
 
     scanWhitespace();
@@ -689,7 +672,7 @@ namespace Sass {
     if (scanner.peekChar() == $at) {
       return readDeclarationAtRule();
     }
-    return readPropertyOrVariableDeclaration(false);
+    return readPropertyOrVariableDeclaration();
   }
   // EO readDeclarationOrAtRule
 
@@ -957,12 +940,6 @@ namespace Sass {
   // Consumes a query expression of the form `(foo: bar)`.
   Interpolation* StylesheetParser::readAtRootQuery()
   {
-    if (scanner.peekChar() == $hash) {
-      Expression* interpolation(readSingleInterpolation());
-      return SASS_MEMORY_NEW(Interpolation,
-        interpolation->pstate(), interpolation);
-    }
-
     Offset start(scanner.offset);
     InterpolationBuffer buffer(scanner);
     scanner.expectChar($lparen);
@@ -3682,19 +3659,8 @@ namespace Sass {
       InterpolationObj itpl = SASS_MEMORY_NEW(Interpolation,
         ident->pstate(), ident);
 
-      if (ns.empty()) {
-        error("Interpolation isn't allowed in namespaces.",
-          scanner.relevantSpanFrom(start));
-      }
-
       CallableArguments* args = readArgumentInvocation();
       sass::string name(identifier->getPlainString());
-
-      // Plain Css as it's interpolated
-      if (identifier->getPlainString().empty()) {
-        return SASS_MEMORY_NEW(ItplFnExpression,
-          scanner.relevantSpanFrom(start), itpl, args, ns);
-      }
 
       return SASS_MEMORY_NEW(FunctionExpression,
         scanner.relevantSpanFrom(start),
@@ -4180,12 +4146,6 @@ namespace Sass {
 
     SourceSpan pstate(scanner.relevantSpanFrom(start));
     CallableArguments* args = readArgumentInvocation();
-
-    // Plain Css as it's interpolated
-    if (itpl->getPlainString().empty()) {
-      return SASS_MEMORY_NEW(ItplFnExpression,
-        scanner.relevantSpanFrom(start), itpl, args, "");
-    }
 
     return SASS_MEMORY_NEW(FunctionExpression,
       pstate, itpl->getPlainString(), args, "");
