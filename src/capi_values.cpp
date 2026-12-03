@@ -49,6 +49,10 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
+  static struct SassValue* make_string_impl(const char* value, bool is_quoted);
+  static struct SassValue* make_error_impl(const char* msg);
+  static struct SassValue* make_warning_impl(const char* msg);
+
   // The new length-aware APIs reject NUL rather than silently truncating.
   static SassContentStatus prepareValueContent(const char* data, size_t length, char** out)
   {
@@ -64,7 +68,7 @@ extern "C" {
     char* copy = nullptr;
     SassContentStatus status = prepareValueContent(data, length, &copy);
     if (status != SASS_CONTENT_OK) return status;
-    *out = sass_make_string(copy, is_quoted);
+    *out = make_string_impl(copy, is_quoted);
     sass_free_memory(copy);
     return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
   }
@@ -86,7 +90,7 @@ extern "C" {
     char* copy = nullptr;
     SassContentStatus status = prepareValueContent(data, length, &copy);
     if (status != SASS_CONTENT_OK) return status;
-    *out = sass_make_error(copy);
+    *out = make_error_impl(copy);
     sass_free_memory(copy);
     return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
   }
@@ -108,7 +112,7 @@ extern "C" {
     char* copy = nullptr;
     SassContentStatus status = prepareValueContent(data, length, &copy);
     if (status != SASS_CONTENT_OK) return status;
-    *out = sass_make_warning(copy);
+    *out = make_warning_impl(copy);
     sass_free_memory(copy);
     return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
   }
@@ -224,7 +228,6 @@ extern "C" {
 
   // Getters and setters for Sass_String (UB if `sass_value_is_boolean` is false)
   const char* ADDCALL sass_string_get_value(struct SassValue* string) { return getString(string)->value().c_str(); }
-  void ADDCALL sass_string_set_value(struct SassValue* string, const char* value) { capiGuardVoid(__func__, [&]() { getString(string)->value(value); }); }
   bool ADDCALL sass_string_is_quoted(struct SassValue* string) { return getString(string)->hasQuotes(); }
   void ADDCALL sass_string_set_quoted(struct SassValue* string, bool quoted) { getString(string)->hasQuotes(quoted); }
 
@@ -414,11 +417,9 @@ extern "C" {
 
   // Getters and setters for Sass_Error
   const char* ADDCALL sass_error_get_message(struct SassValue* v) { return getError(v)->message().c_str(); };
-  void ADDCALL sass_error_set_message(struct SassValue* v, const char* msg) { capiGuardVoid(__func__, [&]() { getError(v)->message(msg); }); };
 
   // Getters and setters for Sass_Warning
   const char* ADDCALL sass_warning_get_message(struct SassValue* v) { return getWarning(v)->message().c_str(); };
-  void ADDCALL sass_warning_set_message(struct SassValue* v, const char* msg) { capiGuardVoid(__func__, [&]() { getWarning(v)->message(msg); }); };
 
 
   /////////////////////////////////////////////////////////////////////////
@@ -445,7 +446,7 @@ extern "C" {
       return newSassValue(Color::rgb(SourceSpan::internal32("sass://color"), r, g, b, a)); });
   }
 
-  struct SassValue* ADDCALL sass_make_string(const char* value, bool is_quoted)
+  static struct SassValue* make_string_impl(const char* value, bool is_quoted)
   {
     return capiGuard<struct SassValue*>(__func__, nullptr, [&]() {
       return newSassValue(SASS_MEMORY_NEW(
@@ -475,14 +476,14 @@ extern "C" {
         Null, SourceSpan::internal32("sass://null"))); });
   }
 
-  struct SassValue* ADDCALL sass_make_error(const char* msg)
+  static struct SassValue* make_error_impl(const char* msg)
   {
     return capiGuard<struct SassValue*>(__func__, nullptr, [&]() {
       return newSassValue(SASS_MEMORY_NEW(
         CustomError, SourceSpan::internal32("sass://error"), msg)); });
   }
 
-  struct SassValue* ADDCALL sass_make_warning(const char* msg)
+  static struct SassValue* make_warning_impl(const char* msg)
   {
     return capiGuard<struct SassValue*>(__func__, nullptr, [&]() {
       return newSassValue(SASS_MEMORY_NEW(
@@ -527,10 +528,10 @@ extern "C" {
     try {
       Value* val = getValue(value);
       sass::string str(val->inspect(precision));
-      return sass_make_string(str.c_str(), true);
+      return make_string_impl(str.c_str(), true);
     }
-    catch (std::exception& e) { return sass_make_error(e.what()); }
-    catch (...) { return sass_make_error("unknown"); }
+    catch (std::exception& e) { return make_error_impl(e.what()); }
+    catch (...) { return make_error_impl("unknown"); }
   }
 
   /////////////////////////////////////////////////////////////////////////
@@ -571,11 +572,11 @@ extern "C" {
       return copy->wrap();
     }
     // simply pass the error message back to the caller for now
-    catch (std::bad_alloc&) { return sass_make_error("memory exhausted"); }
-    catch (std::exception & e) { return sass_make_error(e.what()); }
-    catch (sass::string & e) { return sass_make_error(e.c_str()); }
-    catch (const char* e) { return sass_make_error(e); }
-    catch (...) { return sass_make_error("unknown"); }
+    catch (std::bad_alloc&) { return make_error_impl("memory exhausted"); }
+    catch (std::exception & e) { return make_error_impl(e.what()); }
+    catch (sass::string & e) { return make_error_impl(e.c_str()); }
+    catch (const char* e) { return make_error_impl(e); }
+    catch (...) { return make_error_impl("unknown"); }
 
   }
 

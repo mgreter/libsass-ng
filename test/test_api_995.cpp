@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "string_utils.hpp"
 #include "file.hpp"
 #include <sass.h>
@@ -63,7 +64,7 @@ void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
 static SassCompiler* compiler_for(const char* source)
 {
   SassCompiler* c = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "api-995.scss");
+  SassImport* input = test_content_import(source, "api-995.scss");
   assert(c && input);
   sass_compiler_set_suppress_stderr(c, true);
   sass_compiler_set_logger_colors(c, false);
@@ -127,7 +128,7 @@ static void check_import_list_allocation_failure()
   assert(list);
   bool failed = false;
   for (size_t i = 0; i < 4096 && !failed; ++i) {
-    SassImport* item = sass_make_content_import("a {}", "list.scss");
+    SassImport* item = test_content_import("a {}", "list.scss");
     assert(item);
     watched = item;
     deletions = 0;
@@ -143,7 +144,7 @@ static void check_import_list_allocation_failure()
   }
   assert(failed);
   const size_t size = sass_import_list_size(list);
-  SassImport* recovery = sass_make_content_import("b {}", "recovery.scss");
+  SassImport* recovery = test_content_import("b {}", "recovery.scss");
   assert(recovery);
   sass_import_list_push(list, recovery);
   assert(sass_import_list_size(list) == size + 1);

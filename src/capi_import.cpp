@@ -58,7 +58,7 @@ extern "C" {
   // Create import entry for the passed data with optional path.
   // Note: the `content` is copied; the caller keeps ownership of the
   // passed memory (string literals and borrowed buffers are fine).
-  struct SassImport* ADDCALL sass_make_content_import(const char* content, const char* path)
+  static struct SassImport* make_content_import_impl(const char* content, const char* path)
   {
     return capiGuard<struct SassImport*>(__func__, nullptr, [&]() {
       Import* loaded = SASS_MEMORY_NEW(Import,
@@ -76,7 +76,7 @@ extern "C" {
   // Create single import entry returned by the custom importer inside the list.
   // Note: source/srcmap can be empty to let LibSass do the file resolving.
   // Note: we take ownership of the passed `source` and `srcmap` memory.
-  struct SassImport* ADDCALL sass_make_import(const char* imp_path, const char* abs_path,
+  static struct SassImport* make_import_impl(const char* imp_path, const char* abs_path,
     char* source, char* srcmap, enum SassImportSyntax format)
   {
     std::unique_ptr<char, decltype(&sass_free_memory)> owned_source(source, sass_free_memory);
@@ -107,7 +107,7 @@ extern "C" {
     char* copy = nullptr;
     SassContentStatus status = copyContent(content, length, &copy);
     if (status != SASS_CONTENT_OK) return status;
-    *out = sass_make_content_import(copy, path);
+    *out = make_content_import_impl(copy, path);
     sass_free_memory(copy);
     return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
   }
@@ -135,7 +135,7 @@ extern "C" {
     if (status != SASS_CONTENT_OK) return status;
     status = copyContent(srcmap, srcmap_length, &map_copy);
     if (status != SASS_CONTENT_OK) { sass_free_memory(source_copy); return status; }
-    *out = sass_make_import(imp_path, abs_path, source_copy, map_copy, format);
+    *out = make_import_impl(imp_path, abs_path, source_copy, map_copy, format);
     return *out ? SASS_CONTENT_OK : SASS_CONTENT_OUT_OF_MEMORY;
   }
   // Borrowed source and source-map buffers are copied before returning.
@@ -207,12 +207,6 @@ extern "C" {
     return Import::unwrap(entry).getErrorMsg();
   }
 
-  // Setter for import error message (used by custom importers).
-  // If error is not `nullptr`, the import must be considered as failed.
-  void ADDCALL sass_import_set_error_message(struct SassImport* entry, const char* msg)
-  {
-    return Import::unwrap(entry).setErrorMsg(msg);
-  }
 
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////

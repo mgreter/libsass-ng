@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/calc_names.hpp"
 #include "../src/compiler.hpp"
 #include "../src/fn_colors.hpp"
@@ -92,7 +93,7 @@ static void check(const char* source, const char* expected, bool error = false)
   SassCompiler* compiler = sass_make_compiler();
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
   sass_compiler_set_suppress_stderr(compiler, true);
-  SassImport* input = sass_make_content_import(source, "builtin-reachability.scss");
+  SassImport* input = test_content_import(source, "builtin-reachability.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
   sass_compiler_parse(compiler);

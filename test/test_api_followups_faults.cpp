@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 #include <cassert>
 #include <cerrno>
@@ -63,16 +64,21 @@ static bool import_attempt(long index)
   source_frees = map_frees = 0;
   size_t prior_failures = failures;
   fail_after = index;
-  SassImport* input = sass_make_import("a-long-virtual-import-path-for-allocation.scss",
-    "an-even-longer-absolute-import-path-for-allocation.scss",
-    static_cast<char*>(watched_source), static_cast<char*>(watched_map), SASS_IMPORT_SCSS);
+  SassBuffer source = { static_cast<char*>(watched_source), strlen(static_cast<char*>(watched_source)), NULL, NULL };
+  SassBuffer map = { static_cast<char*>(watched_map), strlen(static_cast<char*>(watched_map)), NULL, NULL };
+  SassImport* input = NULL;
+  SassContentStatus status = sass_make_import_take("a-long-virtual-import-path-for-allocation.scss",
+    "an-even-longer-absolute-import-path-for-allocation.scss", source, map, SASS_IMPORT_SCSS, &input);
   fail_after = -1;
   if (input) {
-    assert(failures == prior_failures);
-    assert(source_frees == 0 && map_frees == 0);
+    assert(status == SASS_CONTENT_OK && failures == prior_failures);
+    assert(source_frees == 1 && map_frees == 1);
     sass_delete_import(input);
   } else {
-    assert(failures == prior_failures + 1);
+    assert(status != SASS_CONTENT_OK && failures == prior_failures + 1);
+    assert(source_frees == 0 && map_frees == 0);
+    sass_free_memory(watched_source);
+    sass_free_memory(watched_map);
   }
   assert(source_frees == 1 && map_frees == 1);
   watched_source = watched_map = NULL;
@@ -83,7 +89,7 @@ static bool import_attempt(long index)
 static SassCompiler* compiler()
 {
   SassCompiler* c = sass_make_compiler();
-  SassImport* input = sass_make_content_import(".x { color: red; }", "input.scss");
+  SassImport* input = test_content_import(".x { color: red; }", "input.scss");
   assert(c && input);
   sass_compiler_set_logger_colors(c, false);
   sass_compiler_set_logger_unicode(c, false);
@@ -129,9 +135,9 @@ static void test_write_failures()
 int main()
 {
   TEST_BEGIN();
-  TEST_CASE("import allocation failures clean up transferred strings", [&] {
+  TEST_CASE("import allocation failures retain caller ownership until cleanup", [&] {
     /* Warm up diagnostic and deferred-destruction state before leak comparisons. */
-    SassImport* warm = sass_make_import("warm.scss", "warm.scss",
+    SassImport* warm = test_owned_import("warm.scss", "warm.scss",
       sass_copy_c_string("a {}"), NULL, SASS_IMPORT_SCSS);
     assert(warm);
     sass_delete_import(warm);

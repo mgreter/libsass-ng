@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -39,13 +40,13 @@ static SassValue* record_call(SassValue* args, SassCompiler* compiler, void* coo
     case CALLBACK_NULL: return nullptr;
     case CALLBACK_SASS_NULL: return sass_make_null();
     case CALLBACK_ERROR: {
-      SassValue* error = sass_make_error("callback failed");
+      SassValue* error = test_error("callback failed");
       assert(sass_value_is_error(error));
       assert(std::strcmp(sass_error_get_message(error), "callback failed") == 0);
       return error;
     }
     case CALLBACK_WARNING: {
-      SassValue* warning = sass_make_warning("callback warning");
+      SassValue* warning = test_warning("callback warning");
       assert(sass_value_is_warning(warning));
       assert(std::strcmp(sass_warning_get_message(warning), "callback warning") == 0);
       return warning;
@@ -70,7 +71,7 @@ static void check_valid(const char* signature, const char* source,
     std::fprintf(stderr, "%s: %s\n", signature,
       sass_error_get_string(sass_compiler_get_error(compiler)));
   assert(sass_compiler_get_status(compiler) == 0);
-  SassImport* input = sass_make_content_import(source, "test.scss");
+  SassImport* input = test_content_import(source, "test.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
   sass_compiler_parse(compiler);
@@ -105,7 +106,7 @@ static void check_callback_failure(const char* signature, const char* source,
   SassFunction* function = sass_make_function(signature, record_call, &state);
   assert(function);
   sass_compiler_add_custom_function(compiler, function);
-  SassImport* input = sass_make_content_import(source, "test.scss");
+  SassImport* input = test_content_import(source, "test.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
   sass_compiler_parse(compiler);

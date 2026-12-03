@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -7,7 +8,7 @@ int main()
 {
   TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(
+  SassImport* input = test_content_import(
     "@use \"sass:color\"; .test { a: #0af; b: #1234; c: #12abEF; d: #12abef80; e: #0000; f: #ffffffff;"
     "g: color.change(#123456, $red: 255); h: color.adjust(#123456, $red: 10);"
     "i: color.scale(#123456, $red: 50%); }",

@@ -21,8 +21,7 @@ the `SassBuffer` once on success and retains it on failure. A NULL release uses
 `sass_free_memory`; callback and cookie must remain valid until release and
 callbacks must not throw. NULL/zero means empty; NULL with nonzero length is
 invalid. Embedded NUL is rejected rather than silently truncated. Setters
-reject NULL or incorrectly typed values. The existing NUL-terminated APIs and
-reference ownership of the resulting value remain unchanged.
+reject NULL or incorrectly typed values. Reference ownership of the resulting value is unchanged.
 
 ### Handling of containers
 
@@ -129,13 +128,13 @@ enum SassOperator {
 // Creator functions for all value types
 struct SassValue* sass_make_null(void);
 struct SassValue* sass_make_boolean(bool val);
-struct SassValue* sass_make_string(const char* val, bool is_quoted);
+enum SassContentStatus sass_make_string_copy(const char* val, size_t length, bool is_quoted, struct SassValue** out);
 struct SassValue* sass_make_number(double val, const char* unit);
 struct SassValue* sass_make_color(double r, double g, double b, double a);
 struct SassValue* sass_make_list(enum SassSeparator sep, bool is_bracketed);
 struct SassValue* sass_make_map(void);
-struct SassValue* sass_make_error(const char* msg);
-struct SassValue* sass_make_warning(const char* msg);
+enum SassContentStatus sass_make_error_copy(const char* msg, size_t length, struct SassValue** out);
+enum SassContentStatus sass_make_warning_copy(const char* msg, size_t length, struct SassValue** out);
 
 // Generic destructor function for all types
 // Will release memory of all associated SassValue children
@@ -177,7 +176,7 @@ void sass_number_reduce(struct SassValue* v);
 
 // Getters and setters for Sass_String
 const char* sass_string_get_value(struct SassValue* v);
-void sass_string_set_value(struct SassValue* v, char* value);
+enum SassContentStatus sass_string_set_value_copy(struct SassValue* v, const char* value, size_t length);
 bool sass_string_is_quoted(struct SassValue* v);
 void sass_string_set_quoted(struct SassValue* v, bool quoted);
 
@@ -223,11 +222,11 @@ struct SassValue* sass_map_get(struct SassValue* m, struct SassValue* k);
 
 // Getters and setters for Sass_Error
 const char* sass_error_get_message(struct SassValue* v);
-void sass_error_set_message(struct SassValue* v, const char* msg);
+enum SassContentStatus sass_error_set_message_copy(struct SassValue* v, const char* msg, size_t length);
 
 // Getters and setters for Sass_Warning
 const char* sass_warning_get_message(struct SassValue* v);
-void sass_warning_set_message(struct SassValue* v, const char* msg);
+enum SassContentStatus sass_warning_set_message_copy(struct SassValue* v, const char* msg, size_t length);
 ```
 
 ### More links

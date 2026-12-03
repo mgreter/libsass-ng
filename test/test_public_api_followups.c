@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stdio.h>
 #include <string.h>
@@ -18,7 +19,7 @@ static struct SassCompiler* compiler_with(struct SassImport* input)
 
 static struct SassCompiler* content(const char* text, const char* path)
 {
-  return compiler_with(sass_make_content_import(text, path));
+  return compiler_with(test_content_import(text, path));
 }
 
 static void parse_compile_render(struct SassCompiler* compiler)
@@ -31,7 +32,7 @@ static void parse_compile_render(struct SassCompiler* compiler)
 static void check_syntax(const char* text, const char* path,
   enum SassImportSyntax option, enum SassImportSyntax explicit_syntax, int expected)
 {
-  struct SassImport* input = sass_make_content_import(text, path);
+  struct SassImport* input = test_content_import(text, path);
   struct SassCompiler* compiler;
   assert(input);
   sass_import_set_syntax(input, explicit_syntax);
@@ -51,7 +52,7 @@ static struct SassImportList* import_scss(const char* url,
   struct SassImport* input;
   (void)importer; (void)compiler;
   assert(strcmp(url, "child") == 0 && list);
-  input = sass_make_import(url, "child.scss", sass_copy_c_string(".x { color: red; }"), NULL, SASS_IMPORT_AUTO);
+  input = test_owned_import(url, "child.scss", sass_copy_c_string(".x { color: red; }"), NULL, SASS_IMPORT_AUTO);
   assert(input);
   sass_import_list_push(list, input);
   return list;

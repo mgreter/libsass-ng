@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <math.h>
 #include <stdbool.h>
@@ -99,7 +100,7 @@ static void check_default_options(void)
 
 static void set_input(struct SassCompiler* compiler, const char* source, const char* path)
 {
-  struct SassImport* input = sass_make_content_import(source, path);
+  struct SassImport* input = test_content_import(source, path);
   assert(input != NULL);
   sass_import_set_syntax(input, SASS_IMPORT_SCSS);
   sass_compiler_set_entry_point(compiler, input);
@@ -160,7 +161,7 @@ static void check_file_errors(void)
   sass_delete_compiler(compiler);
 
   compiler = new_compiler();
-  input = sass_make_content_import("a { color: red; }", "entry.unknown");
+  input = test_content_import("a { color: red; }", "entry.unknown");
   assert(input != NULL);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
@@ -184,11 +185,11 @@ static struct SassImportList* bad_import(const char* url, struct SassImporter* i
   struct SassCompiler* compiler)
 {
   struct SassImportList* list = sass_make_import_list();
-  struct SassImport* import = sass_make_import(url, "virtual.scss", NULL, NULL, SASS_IMPORT_SCSS);
+  struct SassImport* import = test_owned_import(url, "virtual.scss", NULL, NULL, SASS_IMPORT_SCSS);
   (void)importer;
   (void)compiler;
   assert(list != NULL && import != NULL);
-  sass_import_set_error_message(import, "bad/path \xc3\xa9 \xff");
+  test_import_error(import, "bad/path \xc3\xa9 \xff");
   sass_import_list_push(list, import);
   return list;
 }
@@ -198,7 +199,7 @@ static struct SassImportList* shared_import(const char* url, struct SassImporter
   struct SassCompiler* compiler)
 {
   struct SassImportList* list = sass_make_import_list();
-  struct SassImport* import = sass_make_import(url, "virtual/shared.scss",
+  struct SassImport* import = test_owned_import(url, "virtual/shared.scss",
     sass_copy_c_string(".from-import { color: red; }"), NULL, SASS_IMPORT_SCSS);
   char* found;
   (void)importer;
@@ -274,7 +275,7 @@ static struct SassValue* warn_function(struct SassValue* arguments,
   (void)arguments;
   (void)compiler;
   (void)cookie;
-  return sass_make_warning("custom warning marker");
+  return test_warning("custom warning marker");
 }
 
 static void check_colored_warnings(void)

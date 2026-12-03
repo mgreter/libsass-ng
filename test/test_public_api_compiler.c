@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <string.h>
 #include <sass.h>
@@ -16,12 +17,12 @@ static struct SassImportList* import_from_memory(
   assert(state != NULL);
   assert(strcmp(url, "token") == 0);
   ++state->calls;
-  imported = sass_make_import(url, "virtual/_token.scss",
+  imported = test_owned_import(url, "virtual/_token.scss",
     state->behavior == IMPORT_SOURCE ? sass_copy_c_string("$token: red;") : NULL,
     NULL, SASS_IMPORT_SCSS);
   assert(imported != NULL);
   if (state->behavior == IMPORT_ERROR)
-    sass_import_set_error_message(imported, "controlled importer rejection");
+    test_import_error(imported, "controlled importer rejection");
   sass_import_list_push(imports, imported);
   return imports;
 }
@@ -29,7 +30,7 @@ static struct SassImportList* import_from_memory(
 static struct SassCompiler* make_compiler(const char* source, const char* path)
 {
   struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import(source, path);
+  struct SassImport* input = test_content_import(source, path);
   assert(compiler != NULL && input != NULL);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_logger_colors(compiler, false);

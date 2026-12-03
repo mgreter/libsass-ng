@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <math.h>
 #include <stdbool.h>
@@ -165,7 +166,7 @@ static void check_callback(enum Mode mode, const char* source, const char* expec
   function = sass_make_function("edit($value)", edit_color, &state);
   assert(function);
   sass_compiler_add_custom_function(compiler, function);
-  input = sass_make_content_import(source, "color-test.scss");
+  input = test_content_import(source, "color-test.scss");
   assert(input);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);

@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <sass.h>
 
@@ -54,7 +55,7 @@ static void content_imports(void)
 }
 static struct SassValue* trace_failure(struct SassValue* args, struct SassCompiler* compiler, void* cookie)
 {
-  (void)args; (void)compiler; (void)cookie; return sass_make_error("failure");
+  (void)args; (void)compiler; (void)cookie; return test_error("failure");
 }
 static void source_map_length_and_lifetime(void)
 {

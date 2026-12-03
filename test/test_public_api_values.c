@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <string.h>
 #include <sass.h>
@@ -6,7 +7,7 @@ static void check_value_lifecycle(void)
 {
   struct SassValue* list = sass_make_list(SASS_SPACE, true);
   struct SassValue* number = sass_make_number(2, "px");
-  struct SassValue* text = sass_make_string("blue", false);
+  struct SassValue* text = test_string("blue", false);
   struct SassValue* copy;
   struct SassValue* removed;
   struct SassValue* replacement;
@@ -55,7 +56,7 @@ static void check_value_lifecycle(void)
 static void check_map_iterator_ownership(void)
 {
   struct SassValue* map = sass_make_map();
-  struct SassValue* key = sass_make_string("key", true);
+  struct SassValue* key = test_string("key", true);
   struct SassValue* value = sass_make_number(12, "em");
   struct SassMapIterator* iterator;
   struct SassValue* borrowed;
@@ -63,7 +64,7 @@ static void check_map_iterator_ownership(void)
   sass_map_set(map, key, value);
   sass_delete_value(key);
   sass_delete_value(value);
-  key = sass_make_string("key", true);
+  key = test_string("key", true);
   borrowed = sass_map_get(map, key);
   assert(borrowed != NULL && sass_number_get_value(borrowed) == 12);
   sass_delete_value(key);
@@ -116,16 +117,16 @@ static void check_scalar_operations(void)
   sass_delete_value(left);
   sass_delete_value(right);
 
-  result = sass_make_warning("warning text");
+  result = test_warning("warning text");
   assert(sass_value_is_warning(result));
   assert(strcmp(sass_warning_get_message(result), "warning text") == 0);
-  sass_warning_set_message(result, "updated warning");
+  test_warning_set(result, "updated warning");
   assert(strcmp(sass_warning_get_message(result), "updated warning") == 0);
   sass_delete_value(result);
 
-  result = sass_make_error("error text");
+  result = test_error("error text");
   assert(sass_value_is_error(result));
-  sass_error_set_message(result, "updated error");
+  test_error_set(result, "updated error");
   assert(strcmp(sass_error_get_message(result), "updated error") == 0);
   sass_delete_value(result);
 

@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stdbool.h>
 #include <string.h>
@@ -39,9 +40,9 @@ static struct SassValue* record_call(
     case CALLBACK_NULL:
       return NULL;
     case CALLBACK_ERROR:
-      return sass_make_error("C callback failed");
+      return test_error("C callback failed");
     case CALLBACK_WARNING:
-      return sass_make_warning("C callback warning");
+      return test_warning("C callback warning");
   }
   assert(false);
   return NULL;
@@ -68,7 +69,7 @@ static void check_case(
   sass_compiler_add_custom_function(compiler, function);
   assert(sass_compiler_get_status(compiler) == 0);
 
-  input = sass_make_content_import(source, "test.scss");
+  input = test_content_import(source, "test.scss");
   assert(input != NULL);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);

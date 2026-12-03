@@ -7,17 +7,11 @@
 int main(int argc, const char* argv[])
 {
 
-  // LibSass will take control of data you pass in
-  // Therefore we need to make a copy of static data
-  char* text = sass_copy_c_string("a{b:c;}");
-  // Normally you'll load data into a buffer from i.e. the disk.
-  // Use `sass_alloc_memory` to get a buffer to pass to LibSass
-  // then fill it with data you load from disk or somewhere else.
-
-  // create compiler object holding config and states
+  const char text[] = "a{b:c;}";
   struct SassCompiler* compiler = sass_make_compiler();
-  // we've set the input name to "styles" here, which means ...
-  struct SassImport* data = sass_make_content_import(text, "styles");
+  struct SassImport* data = NULL;
+  if (!compiler) return 1;
+  if (sass_make_content_import_copy(text, sizeof(text)-1, "styles", &data) != SASS_CONTENT_OK) { sass_delete_compiler(compiler); return 1; }
   // ... we can't deduct the type automatically from the extension.
   sass_import_set_syntax(data, SASS_IMPORT_SCSS);
   // each compiler must have exactly one entry point

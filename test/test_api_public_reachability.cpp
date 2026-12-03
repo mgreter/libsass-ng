@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,7 +65,7 @@ static struct SassImportList* import_file(const char* url,
   (void)compiler;
   assert(strcmp(url, "virtual") == 0);
   assert(list != NULL);
-  item = sass_make_import(url, import_path, NULL, NULL, SASS_IMPORT_SCSS);
+  item = test_owned_import(url, import_path, NULL, NULL, SASS_IMPORT_SCSS);
   assert(item != NULL);
   sass_import_list_push(list, item);
   ++import_calls;
@@ -74,7 +75,7 @@ static struct SassImportList* import_file(const char* url,
 static void check_import(const char* path, int expected_success)
 {
   struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import("@import 'virtual';", "entry.scss");
+  struct SassImport* input = test_content_import("@import 'virtual';", "entry.scss");
   struct SassImporter* importer = sass_make_importer(import_file, 0, NULL);
   const char* text;
   assert(compiler != NULL && input != NULL && importer != NULL);
@@ -131,7 +132,7 @@ static void check_option_assignment(void)
 static SassCompiler* make_sweep_compiler(void)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import("a { value: 42; }", "entry.scss");
+  SassImport* input = test_content_import("a { value: 42; }", "entry.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
@@ -210,7 +211,7 @@ static void check_importer_registration_failure(bool header)
 static void check_error_json_realloc_failure(void)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import("a { x: $undefined; }", "entry.scss");
+  SassImport* input = test_content_import("a { x: $undefined; }", "entry.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_entry_point(compiler, input);

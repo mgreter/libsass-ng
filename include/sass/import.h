@@ -19,18 +19,6 @@ extern "C" {
   // Create import entry to load the passed input path.
   ADDAPI struct SassImport* ADDCALL sass_make_file_import(const char* imp_path);
 
-  // Create import entry for the passed data with optional path.
-  // Note: the `content` is copied; the caller keeps ownership of the
-  // passed memory (string literals and borrowed buffers are fine).
-  ADDAPI struct SassImport* ADDCALL sass_make_content_import(const char* content, const char* imp_path);
-
-  // Create single import entry returned by the custom importer inside the list.
-  // Note: source/srcmap can be empty to let LibSass do the file resolving.
-  // The function takes ownership of distinct source/srcmap buffers allocated with
-  // sass_alloc_memory, including when it returns NULL.
-  ADDAPI struct SassImport* ADDCALL sass_make_import(const char* imp_path, const char* abs_base,
-    char* source, char* srcmap, enum SassImportSyntax format);
-
   // Length-aware alternatives. Paths are copied; source and source-map bytes
   // are copied into terminated storage before return. No payload may contain
   // NUL. NULL with zero length means absent source/source-map for make_import,
@@ -81,10 +69,6 @@ extern "C" {
   // Getter for import error message (used by custom importers).
   // If error is not `nullptr`, the import must be considered as failed.
   ADDAPI const char* ADDCALL sass_import_get_error_message(struct SassImport* import);
-
-  // Setter for import error message (used by custom importers).
-  // If error is not `nullptr`, the import must be considered as failed.
-  ADDAPI void ADDCALL sass_import_set_error_message(struct SassImport* import, const char* msg);
 
   // Set a length-aware error message. NULL and length zero clears the message;
   // non-NULL empty input sets an empty message. Embedded NUL is rejected.

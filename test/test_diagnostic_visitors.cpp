@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "capi_sass.hpp"
 
 #include "ast_callable.hpp"
@@ -89,7 +90,7 @@ namespace {
     sass_compiler_set_logger_unicode(compiler, false);
     sass_compiler_set_suppress_stderr(compiler, true);
 
-    SassImport* input = sass_make_content_import(source.c_str(), "diagnostic-visitors.scss");
+    SassImport* input = test_content_import(source.c_str(), "diagnostic-visitors.scss");
     assert(input);
     sass_compiler_set_entry_point(compiler, input);
     sass_delete_import(input);

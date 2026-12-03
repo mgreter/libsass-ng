@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <sass.h>
 #include <string.h>
@@ -99,7 +100,7 @@ static void direct_content_and_disk_isolation(void) {
   struct SassImport* in; char path[4096]; char *slash, *back;
   assert(v && c); assert(sass_vfs_register(v,"/virtual/_part.scss",&part,load)==SASS_VFS_OK);
   assert(sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
-  in=sass_make_content_import("@use 'part'; a {v: part.$value}","/virtual/input.scss");
+  in=test_content_import("@use 'part'; a {v: part.$value}","/virtual/input.scss");
   assert(in); sass_compiler_set_suppress_stderr(c,true); sass_compiler_set_entry_point(c,in); sass_delete_import(in);
   sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
   assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"7"));

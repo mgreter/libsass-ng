@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/ast_values.hpp"
 #include "../src/ast_expressions.hpp"
 #include "../src/ast_imports.hpp"
@@ -156,7 +157,7 @@ static void test_forwarded_prefix_mismatch()
     "  '\n"
     "    probe.scss 1:56  root stylesheet\n\n";
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "probe.scss");
+  SassImport* input = test_content_import(source, "probe.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, 1);
   sass_compiler_set_logger_colors(compiler, 0);
@@ -198,7 +199,7 @@ static void test_forwarded_prefix_without_declaration()
     "  '\n"
     "    probe.scss 1:60  root stylesheet\n\n";
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "probe.scss");
+  SassImport* input = test_content_import(source, "probe.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, 1);
   sass_compiler_set_logger_colors(compiler, 0);
@@ -223,7 +224,7 @@ static void test_forward_already_loaded_with_config()
   const char* path = "_eval-995-config.scss";
   write_fixture(path, "$x: 1 !default; $y: 2 !default;");
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(
+  SassImport* input = test_content_import(
     "@use \"eval-995-config\"; @forward \"eval-995-config\" with ($y: 3);", "config-entry.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, 1);

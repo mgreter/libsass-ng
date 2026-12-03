@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/fn_colors.hpp"
 #include "../src/ast_colors.hpp"
 #include "../src/ast_values.hpp"
@@ -94,7 +95,7 @@ static SassCompiler* compile_sass(const char* source)
   SassCompiler* compiler = sass_make_compiler();
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
   sass_compiler_set_suppress_stderr(compiler, true);
-  SassImport* input = sass_make_content_import(source, "builtin-edges.scss");
+  SassImport* input = test_content_import(source, "builtin-edges.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
   sass_compiler_parse(compiler);

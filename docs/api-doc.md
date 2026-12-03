@@ -69,8 +69,8 @@ via different constructor functions:
 
 - `sass_make_file_import("styles.scss"); // loads the file`
 - `sass_make_stdin_import("styles.scss"); // reads from stdin`
-- `sass_make_content_import(text, "styles.scss"); // uses text`
-- `sass_make_import(imp_path, abs_path, source, srcmap, format);`
+- `sass_make_content_import_copy(text, length, "styles.scss", &import);`
+- `sass_make_import_copy(imp_path, abs_path, source, source_length, srcmap, map_length, format, &import);`
 
 Remember that `SassImport` must be freed via `sass_delete_import`.
 
@@ -81,7 +81,8 @@ Remember that `SassImport` must be freed via `sass_delete_import`.
   // Check terminal capabilities (useful for CLI tools)
   sass_compiler_autodetect_logger_capabilities(compiler);
   // Create a file-import entry point (without input file-name)
-  struct SassImport* import = sass_make_content_import("foo{bar:baz}", 0);
+  struct SassImport* import = NULL;
+  if (sass_make_content_import_copy("foo{bar:baz}", 12, NULL, &import) != SASS_CONTENT_OK) return 1;
   // Set import syntax since input has no file extension
   sass_import_set_syntax(import, SASS_IMPORT_SCSS);
   // Tell compiler which entry point to load

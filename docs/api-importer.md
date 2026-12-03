@@ -29,7 +29,9 @@ The C-API only allows to push or shift items from the list.
 
 ```C
 struct SassImportList* imports = sass_make_import_list();
-sass_import_list_push(imports, sass_make_import(rel, abs, source, srcmap, SASS_IMPORT_AUTO));
+struct SassImport* item = NULL;
+if (sass_make_import_copy(rel, abs, source, source_length, srcmap, map_length, SASS_IMPORT_AUTO, &item) == SASS_CONTENT_OK)
+  sass_import_list_push(imports, item);
 struct SassImport* import = sass_import_list_shift(imports);
 ```
 

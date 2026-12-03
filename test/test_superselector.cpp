@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -7,7 +8,7 @@ int main()
 {
   TEST_BEGIN();
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(
+  SassImport* input = test_content_import(
     "@use \"sass:selector\"; .test {"
     "a: selector.is-superselector(\".a\", \".a.b\");"
     "b: selector.is-superselector(\".a.b\", \".a\");"

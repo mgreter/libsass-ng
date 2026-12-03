@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +9,7 @@ static std::string compile(const char* source, const char* path,
   SassOutputStyle output_style = SASS_STYLE_EXPANDED)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, path);
+  SassImport* input = test_content_import(source, path);
   TEST_REQUIRE(compiler != NULL && input != NULL, "compiler and input allocated");
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_logger_colors(compiler, false);

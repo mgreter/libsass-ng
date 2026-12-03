@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include "test.h"
@@ -22,7 +23,7 @@ static void check_case(const struct MapCase* test)
   count = snprintf(expected, sizeof expected, "a {\n  value: %s;\n}\n", test->expected);
   assert(count > 0 && (size_t)count < sizeof expected);
   compiler = sass_make_compiler();
-  input = sass_make_content_import(source, "map-followups.scss");
+  input = test_content_import(source, "map-followups.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);

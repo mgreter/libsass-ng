@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -37,7 +38,7 @@ private:
 static void check(const char* source, const char* expected_error)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "eval-public-entry.scss");
+  SassImport* input = test_content_import(source, "eval-public-entry.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, 1);
   sass_compiler_set_logger_colors(compiler, 0);

@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <string.h>
 #include <sass.h>
@@ -47,7 +48,7 @@ static struct SassValue* capture_message(struct SassValue* args,
 static struct SassCompiler* compiler_for(const char* source, enum SassImportSyntax syntax)
 {
   struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import(source, "input.scss");
+  struct SassImport* input = test_content_import(source, "input.scss");
   assert(compiler && input);
   sass_import_set_syntax(input, syntax);
   sass_compiler_set_suppress_stderr(compiler, 1);

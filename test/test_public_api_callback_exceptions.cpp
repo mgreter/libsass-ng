@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <cassert>
 #include <cstring>
 #include <new>
@@ -132,7 +133,7 @@ void check_importer_failures()
   for (const Case& test : cases) {
     failure = test.failure;
     SassCompiler* compiler = new_compiler();
-    SassImport* input = sass_make_content_import("@import 'test';", "input.scss");
+    SassImport* input = test_content_import("@import 'test';", "input.scss");
     SassImporter* importer = sass_make_importer(throwing_importer, 0, nullptr);
     assert(input != nullptr && importer != nullptr);
     sass_import_set_syntax(input, SASS_IMPORT_SCSS);

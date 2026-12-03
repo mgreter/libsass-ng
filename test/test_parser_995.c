@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stdio.h>
 #include <string.h>
@@ -242,7 +243,7 @@ int main(void)
   for (index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index) {
     const struct parser_case* test = &cases[index];
     struct SassCompiler* compiler = sass_make_compiler();
-    struct SassImport* input = sass_make_content_import(test->source, "parser-995.scss");
+    struct SassImport* input = test_content_import(test->source, "parser-995.scss");
     const char* actual;
     int status;
     test_case_begin(test->source);

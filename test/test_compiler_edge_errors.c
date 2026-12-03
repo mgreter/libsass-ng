@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stddef.h>
 #include <string.h>
@@ -14,7 +15,7 @@ struct CompilerCase {
 static void check_case(const struct CompilerCase* test)
 {
   struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import(test->source, "input.scss");
+  struct SassImport* input = test_content_import(test->source, "input.scss");
   const struct SassError* error;
   const char* output;
   int status;

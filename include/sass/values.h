@@ -99,14 +99,11 @@ extern "C" {
   // Creator functions for all value types
   ADDAPI struct SassValue* ADDCALL sass_make_null(void);
   ADDAPI struct SassValue* ADDCALL sass_make_boolean(bool val);
-  ADDAPI struct SassValue* ADDCALL sass_make_string(const char* val, bool is_quoted);
   ADDAPI struct SassValue* ADDCALL sass_make_number(double val, const char* unit);
   ADDAPI struct SassValue* ADDCALL sass_make_color(double r, double g, double b, double a);
   ADDAPI struct SassValue* ADDCALL sass_make_list(enum SassSeparator sep, bool is_bracketed);
   ADDAPI struct SassValue* ADDCALL sass_make_map(void);
-  ADDAPI struct SassValue* ADDCALL sass_make_error(const char* msg);
   // Returning a warning from a custom function emits it and evaluates to null.
-  ADDAPI struct SassValue* ADDCALL sass_make_warning(const char* msg);
 
   // Length-aware value payload APIs. Input is eagerly copied, so copy and
   // borrow retain caller ownership through return; take transfers only on
@@ -191,7 +188,6 @@ extern "C" {
 
   // Getters and setters for Sass_String
   ADDAPI const char* ADDCALL sass_string_get_value(struct SassValue* v);
-  ADDAPI void ADDCALL sass_string_set_value(struct SassValue* v, const char* value);
   ADDAPI bool ADDCALL sass_string_is_quoted(struct SassValue* v);
   ADDAPI void ADDCALL sass_string_set_quoted(struct SassValue* v, bool quoted);
 
@@ -273,11 +269,9 @@ extern "C" {
 
   // Getters and setters for Sass_Error
   ADDAPI const char* ADDCALL sass_error_get_message(struct SassValue* v);
-  ADDAPI void ADDCALL sass_error_set_message(struct SassValue* v, const char* msg);
 
   // Getters and setters for Sass_Warning
   ADDAPI const char* ADDCALL sass_warning_get_message(struct SassValue* v);
-  ADDAPI void ADDCALL sass_warning_set_message(struct SassValue* v, const char* msg);
 
 #ifdef __cplusplus
 } // __cplusplus defined.

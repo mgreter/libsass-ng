@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -92,7 +93,7 @@ static void default_typed_options(void)
   sass_getopt_parse(parser, "-fscss");
   sass_delete_getopt(parser);
   assert(sass_compiler_get_status(compiler) == 0);
-  input = sass_make_content_import(".a { x: 1.23456px; }", "input.scss");
+  input = test_content_import(".a { x: 1.23456px; }", "input.scss");
   assert(input != NULL);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);

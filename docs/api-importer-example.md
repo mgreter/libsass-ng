@@ -10,9 +10,14 @@ struct SassImportList* sass_importer(SassImporterLambda lambda, double priority,
 {
   // get the cookie from importer descriptor
   struct SassImportList* list = sass_make_import_list();
-  // content is copied, so string literals can be passed directly
-  sass_import_list_emplace(list, sass_make_content_import("local { color: green; }", "/tmp/styles.scss"));
-  sass_import_list_emplace(list, sass_make_content_import("remote { color: red; }", "http://www.example.com"));
+  if (!list) return NULL;
+  struct SassImport* item = NULL;
+  const char local[] = "local { color: green; }";
+  const char remote[] = "remote { color: red; }";
+  if (sass_make_content_import_copy(local, sizeof(local)-1, "local.scss", &item) != SASS_CONTENT_OK) { sass_delete_import_list(list); return NULL; }
+  sass_import_list_emplace(list, item);
+  if (sass_make_content_import_copy(remote, sizeof(remote)-1, "http://www.example.com", &item) != SASS_CONTENT_OK) { sass_delete_import_list(list); return NULL; }
+  sass_import_list_emplace(list, item);
   return list;
 }
 
@@ -21,7 +26,9 @@ int main(int argc, const char* argv[])
   // create compiler object holding config and states
   struct SassCompiler* compiler = sass_make_compiler();
   // create the file context and get all related structs
-  struct SassImport* import = sass_make_content_import("@import 'foobar';", 0);
+  struct SassImport* import = NULL;
+  if (!compiler) return 1;
+  if (sass_make_content_import_copy("@import 'foobar';", 17, NULL, &import) != SASS_CONTENT_OK) { sass_delete_compiler(compiler); return 1; }
   // each compiler must have exactly one entry point
   sass_compiler_set_entry_point(compiler, import);
   // entry point now passed to compiler, so its reference count was increased
@@ -73,7 +80,7 @@ struct SassImportList* importer(SassImporterLambda lambda, double priority, void
   struct SassImportList* list = sass_make_import_list();
   const char* message = "some error message";
   struct SassImport* import = sass_make_file_import(path);
-  sass_import_set_error_message(import, sass_copy_c_string(message));
+  if (sass_import_set_error_message_copy(import, message, strlen(message)) != SASS_CONTENT_OK) { sass_delete_import(import); sass_delete_import_list(list); return NULL; }
   sass_import_list_emplace(list, import);
   return list;
 }

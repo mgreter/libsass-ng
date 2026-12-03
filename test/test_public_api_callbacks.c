@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <string.h>
 #include <sass.h>
@@ -16,7 +17,7 @@ static struct SassValue* fail_function(struct SassValue* args,
   assert(sass_value_is_number(value));
   state->saw_argument = sass_number_get_value(value) == 8;
   ++state->calls;
-  return sass_make_error("intentional C callback failure");
+  return test_error("intentional C callback failure");
 }
 
 static struct SassImportList* import_memory(const char* url,
@@ -29,7 +30,7 @@ static struct SassImportList* import_memory(const char* url,
   assert(state != NULL);
   assert(strcmp(url, "virtual") == 0);
   ++state->calls;
-  item = sass_make_import(url, "memory/_virtual.scss",
+  item = test_owned_import(url, "memory/_virtual.scss",
     sass_copy_c_string(".imported { answer: 42; }"), NULL, SASS_IMPORT_SCSS);
   assert(item != NULL);
   sass_import_list_push(imports, item);
@@ -39,7 +40,7 @@ static struct SassImportList* import_memory(const char* url,
 static struct SassCompiler* make_compiler(const char* source, const char* path)
 {
   struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import(source, path);
+  struct SassImport* input = test_content_import(source, path);
   assert(compiler != NULL && input != NULL);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_logger_colors(compiler, false);

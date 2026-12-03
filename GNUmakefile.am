@@ -96,7 +96,7 @@ test-specs test-full test-probe: lib/sass-spec$(EXEEXT)
 	./lib/sass-spec$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 .PHONY: spec spec-native test-specs test-full test-probe
 
-EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
+EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \

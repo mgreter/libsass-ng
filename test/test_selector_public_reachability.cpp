@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 #include "../src/ast_selectors.hpp"
 #include "../src/ast_css.hpp"
@@ -20,7 +21,7 @@ void require(bool condition, const char* message)
 void stylesheet(const char* source, const char* expected, bool success = true)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "selector-reachability.scss");
+  SassImport* input = test_content_import(source, "selector-reachability.scss");
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
   sass_compiler_parse(compiler);

@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "test.h"
 #include <stdio.h>
 #include <string.h>
@@ -6,7 +7,7 @@
 static struct SassCompiler* compiler_for(const char* source, const char* path)
 {
   struct SassCompiler* c = sass_make_compiler();
-  struct SassImport* input = sass_make_content_import(source, path);
+  struct SassImport* input = test_content_import(source, path);
   assert(c && input);
   sass_compiler_set_suppress_stderr(c, true);
   sass_compiler_set_logger_colors(c, false);
@@ -27,8 +28,8 @@ static void run_phases(struct SassCompiler* c)
 static void check_import_list(void)
 {
   struct SassImportList* list = sass_make_import_list();
-  struct SassImport* a = sass_make_content_import("a {x: 1}", "a.scss");
-  struct SassImport* b = sass_make_content_import("b {x: 2}", "b.sass");
+  struct SassImport* a = test_content_import("a {x: 1}", "a.scss");
+  struct SassImport* b = test_content_import("b {x: 2}", "b.sass");
   assert(list && a && b);
   assert(sass_import_get_type(a) == SASS_IMPORT_AUTO);
   sass_import_set_syntax(a, SASS_IMPORT_CSS);
@@ -38,7 +39,7 @@ static void check_import_list(void)
   assert(strcmp(sass_import_get_imp_path(a), "a.scss") == 0);
   assert(strcmp(sass_import_get_abs_path(a), "a.scss") == 0);
   assert(sass_import_get_error_message(a) == NULL);
-  sass_import_set_error_message(a, "import failure");
+  test_import_error(a, "import failure");
   assert(strcmp(sass_import_get_error_message(a), "import failure") == 0);
   sass_import_list_push(list, a);
   sass_import_list_emplace(list, b);
@@ -66,7 +67,7 @@ static void check_value_operations(void)
   struct SassValue* b = sass_make_number(2, "");
   struct SassValue* v;
   struct SassValue* flag = sass_make_boolean(false);
-  struct SassValue* text = sass_make_string("old", false);
+  struct SassValue* text = test_string("old", false);
   struct SassValue* list = sass_make_list(SASS_COMMA, false);
   size_t i;
   assert(a && b && flag && text && list);
@@ -93,7 +94,7 @@ static void check_value_operations(void)
   v = sass_value_op(OR, flag, a);
   assert(v && sass_boolean_get_value(v));
   sass_delete_value(v);
-  sass_string_set_value(text, "new");
+  test_string_set(text, "new");
   sass_string_set_quoted(text, true);
   assert(strcmp(sass_string_get_value(text), "new") == 0 && sass_string_is_quoted(text));
   sass_list_set_value(list, 0, text);
@@ -236,7 +237,7 @@ static struct SassImportList* path_loader(const char* url, struct SassImporter* 
   assert(strcmp(url, "virtual-path") == 0 && current != NULL);
   assert(strcmp(sass_import_get_imp_path(current), "loader.scss") == 0);
   ++state->calls;
-  entry = sass_make_import(state->target, NULL, NULL, NULL, SASS_IMPORT_AUTO);
+  entry = test_owned_import(state->target, NULL, NULL, NULL, SASS_IMPORT_AUTO);
   assert(entry && list);
   sass_import_list_push(list, entry);
   return list;
@@ -252,8 +253,8 @@ static struct SassImportList* header_loader(const char* url, struct SassImporter
   (void)compiler;
   assert(strcmp(url, "sass://header") == 0);
   ++state->calls;
-  first = sass_make_import(NULL, NULL, sass_copy_c_string("$header-color: red;"), NULL, SASS_IMPORT_AUTO);
-  second = sass_make_import(NULL, NULL, sass_copy_c_string("$header-size: 4px;"), NULL, SASS_IMPORT_AUTO);
+  first = test_owned_import(NULL, NULL, sass_copy_c_string("$header-color: red;"), NULL, SASS_IMPORT_AUTO);
+  second = test_owned_import(NULL, NULL, sass_copy_c_string("$header-size: 4px;"), NULL, SASS_IMPORT_AUTO);
   assert(list && first && second);
   sass_import_list_emplace(list, first);
   sass_import_list_push(list, second);
@@ -373,7 +374,7 @@ static void check_getopt_source_map(void)
 static struct SassValue* special_error(struct SassValue* args, struct SassCompiler* c, void* cookie)
 {
   (void)args; (void)c; (void)cookie;
-  return sass_make_error("bad */ quote \" slash \\ and \x1b[31mred\x1b[0m\nsecond");
+  return test_error("bad */ quote \" slash \\ and \x1b[31mred\x1b[0m\nsecond");
 }
 
 static void check_error_rendering_and_io(void)
@@ -457,7 +458,7 @@ static void check_short_option_errors(void)
 static void check_entry_replacement_and_rerender(void)
 {
   struct SassCompiler* c = compiler_for(".old { value: 1; }", "old.scss");
-  struct SassImport* replacement = sass_make_content_import(".new { value: 2; }", "new.scss");
+  struct SassImport* replacement = test_content_import(".new { value: 2; }", "new.scss");
   assert(replacement);
   sass_compiler_set_entry_point(c, replacement);
   sass_delete_import(replacement);

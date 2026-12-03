@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -10,7 +11,7 @@ int main()
     SassCompiler* compiler = sass_make_compiler();
     sass_compiler_set_logger_colors(compiler, false);
     sass_compiler_set_logger_unicode(compiler, false);
-    SassImport* input = sass_make_content_import(".a { x: (); }", "test.scss");
+    SassImport* input = test_content_import(".a { x: (); }", "test.scss");
     sass_compiler_set_entry_point(compiler, input);
     sass_delete_import(input);
     sass_compiler_parse(compiler);

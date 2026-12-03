@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -12,7 +13,7 @@ static void check(const char* source, const char* expected)
   const size_t separator = testFile.find_last_of("/\\");
   const std::string directory = separator == std::string::npos ? "" : testFile.substr(0, separator + 1);
   const std::string path = directory + "module-comment-fixtures/test.scss";
-  SassImport* input = sass_make_content_import(source, path.c_str());
+  SassImport* input = test_content_import(source, path.c_str());
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);

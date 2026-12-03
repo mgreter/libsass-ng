@@ -36,9 +36,7 @@ embedded NUL returns `SASS_CONTENT_EMBEDDED_NUL` rather than truncating, and
 failures retain the caller's buffers. On successful take, the `SassBuffer`
 callback is called once per non-NULL input (or `sass_free_memory` is used when
 it is NULL). Callback/cookie must remain valid until release; callbacks must not
-throw. Paths are copied. Legacy `sass_make_import` still takes its two distinct
-LibSass-allocated buffers even if creation fails, and
-`sass_make_content_import` still copies its NUL-terminated input. Upstream
+throw. Paths are copied. Upstream
 source maps are stored but not consumed by compilation.
 
 ### Basic Usage
@@ -59,16 +57,12 @@ struct SassImport* sass_make_stdin_import(const char* imp_path);
 // Create import entry to load the passed input path.
 struct SassImport* sass_make_file_import(const char* imp_path);
 
-// Create import entry for the passed data with optional path.
-// Note: the `content` is copied; the caller keeps ownership of the
-// passed memory (string literals and borrowed buffers are fine).
-struct SassImport* sass_make_content_import(const char* content, const char* imp_path);
-
-// Create single import entry returned by the custom importer inside the list.
-// Note: source/srcmap can be empty to let LibSass do the file resolving.
-// Note: we take ownership of the passed `source` and `srcmap` memory.
-struct SassImport* sass_make_import(const char* imp_path, const char* abs_base,
-  char* source, char* srcmap, enum SassImportSyntax format);
+// See <sass/import.h> for length-aware copy/take/borrow constructors.
+enum SassContentStatus sass_make_content_import_copy(const char* content, size_t length,
+  const char* path, struct SassImport** out);
+enum SassContentStatus sass_make_import_copy(const char* imp_path, const char* abs_path,
+  const char* source, size_t source_length, const char* srcmap, size_t srcmap_length,
+  enum SassImportSyntax format, struct SassImport** out);
 
 // Just in case we have some stray import structs
 void sass_delete_import(struct SassImport* import);
@@ -94,7 +88,7 @@ const char* sass_import_get_error_message(struct SassImport* import);
 
 // Setter for import error message (used by custom importers).
 // If error is not `nullptr`, the import must be considered as failed.
-void sass_import_set_error_message(struct SassImport* import, const char* msg);
+enum SassContentStatus sass_import_set_error_message_copy(struct SassImport* import, const char* msg, size_t length);
 
 /////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////

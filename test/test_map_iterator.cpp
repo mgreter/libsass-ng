@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 
 #include <cassert>
@@ -8,8 +9,8 @@ int main()
   TEST_BEGIN();
   TEST_CASE("map iterator survives map and entry lifetimes", [] {
     SassValue* map = sass_make_map();
-    SassValue* key1 = sass_make_string("first", false);
-    SassValue* key2 = sass_make_string("second", false);
+    SassValue* key1 = test_string("first", false);
+    SassValue* key2 = test_string("second", false);
     SassValue* val1 = sass_make_number(1, "");
     SassValue* val2 = sass_make_number(2, "");
     sass_map_set(map, key1, val1);

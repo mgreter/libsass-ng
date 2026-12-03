@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/ast_fwd_decl.hpp"
 #include "../src/ast_nodes.hpp"
 #include "../src/ast_expressions.hpp"
@@ -152,7 +153,7 @@ SassImportList* importStylesheet(const char* url, SassImporter* importer,
   ImportState* state = static_cast<ImportState*>(sass_importer_get_cookie(importer));
   ++state->calls;
   SassImportList* imports = sass_make_import_list();
-  SassImport* result = sass_make_import("virtual", "memory/_virtual.scss",
+  SassImport* result = test_owned_import("virtual", "memory/_virtual.scss",
     sass_copy_c_string("/* imported */\n"
       "@import url(\"child.css\");\n"
       "@media screen { a { color: red; } }\n"
@@ -167,7 +168,7 @@ void importedCssReachability()
 {
   ImportState state;
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import("@import \"virtual\";", "entry.scss");
+  SassImport* input = test_content_import("@import \"virtual\";", "entry.scss");
   SassImporter* importer = sass_make_importer(importStylesheet, 4.25, &state);
   assert(compiler && input && importer);
   sass_compiler_set_suppress_stderr(compiler, true);

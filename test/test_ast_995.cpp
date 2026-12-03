@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/ast_css.hpp"
 #include "../src/ast_selectors.hpp"
 #include "../src/ast_values.hpp"
@@ -72,7 +73,7 @@ void compileForwardedDiamond()
 {
   ForwardFixtures files;
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* entry = sass_make_content_import(
+  SassImport* entry = test_content_import(
     "@use 'ast-995-left' as *; @use 'ast-995-right' as *; a { value: $shared; }",
     "ast-995-entry.scss");
   assert(compiler && entry);
@@ -91,7 +92,7 @@ void compileForwardedDiamond()
   sass_delete_compiler(compiler);
 
   compiler = sass_make_compiler();
-  entry = sass_make_content_import("a { @import 'ast-995-import'; }", "ast-995-entry.scss");
+  entry = test_content_import("a { @import 'ast-995-import'; }", "ast-995-entry.scss");
   assert(compiler && entry);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
@@ -112,7 +113,7 @@ void compileForwardedDiamond()
 void nestedPseudoExtension()
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* entry = sass_make_content_import(
+  SassImport* entry = test_content_import(
     "%target { color: red } :not(:not(.a)) { @extend %target; } "
     ".x .y { @extend :not(.a) !optional; }", "ast-995-extension.scss");
   assert(compiler && entry);

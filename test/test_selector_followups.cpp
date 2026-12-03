@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include <sass.h>
 #include "../src/ast_selectors.hpp"
 
@@ -64,7 +65,7 @@ void simpleSuperselectors()
 void stylesheet(const char* source, const char* expected)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "selector-followups.scss");
+  SassImport* input = test_content_import(source, "selector-followups.scss");
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);
@@ -83,7 +84,7 @@ void stylesheet(const char* source, const char* expected)
 void stylesheetExact(const char* source, const char* expected, bool error = false)
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "selector-followups.scss");
+  SassImport* input = test_content_import(source, "selector-followups.scss");
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_entry_point(compiler, input);
   sass_delete_import(input);

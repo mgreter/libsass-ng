@@ -9,7 +9,8 @@ int main( int argc, const char* argv[] )
 {
 
   // create two new sass values to be added
-  struct SassValue* string = sass_make_string("prefix", false);
+  struct SassValue* string = NULL;
+  if (sass_make_string_copy("prefix", 6, false, &string) != SASS_CONTENT_OK) return 1;
   struct SassValue* number = sass_make_number(42, "nits");
 
   // invoke the add operation which returns a new sass value

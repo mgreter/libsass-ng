@@ -1,3 +1,4 @@
+#include "content_helpers.h"
 #include "../src/ast_colors.hpp"
 #include "../src/ast_css.hpp"
 #include "../src/ast_expressions.hpp"
@@ -203,7 +204,7 @@ void visitorDispatch()
 void compilerWarning()
 {
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import("a {x: (5 % 3) / 2}", "input.scss");
+  SassImport* input = test_content_import("a {x: (5 % 3) / 2}", "input.scss");
   assert(compiler && input);
   sass_import_set_syntax(input, SASS_IMPORT_SCSS);
   sass_compiler_set_suppress_stderr(compiler, true);
@@ -223,7 +224,7 @@ void compilerWarning()
   sass_delete_compiler(compiler);
 
   compiler = sass_make_compiler();
-  input = sass_make_content_import("@use 'sass:math'; a { x: math.div(5 % 3, 2); y: calc((math.max(5 % 3)) / 2); }", "input.scss");
+  input = test_content_import("@use 'sass:math'; a { x: math.div(5 % 3, 2); y: calc((math.max(5 % 3)) / 2); }", "input.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
@@ -237,7 +238,7 @@ void compilerWarning()
   sass_delete_compiler(compiler);
 
   compiler = sass_make_compiler();
-  input = sass_make_content_import("@use 'sass:math'; a { x: if(false, math.abs(-1), 2); }", "input.scss");
+  input = test_content_import("@use 'sass:math'; a { x: if(false, math.abs(-1), 2); }", "input.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_logger_colors(compiler, false);
@@ -255,7 +256,7 @@ void compilerWarning()
   sass_delete_compiler(compiler);
 
   compiler = sass_make_compiler();
-  input = sass_make_content_import("@use 'sass:math'; a { x: if(sass(false): math.abs(-1); else: 2); }", "input.scss");
+  input = test_content_import("@use 'sass:math'; a { x: if(sass(false): math.abs(-1); else: 2); }", "input.scss");
   assert(compiler && input);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
@@ -276,7 +277,7 @@ void selectorWeaving()
     "b: selector.unify(\"#a + .x\", \"#b ~ .x\");"
     "c: selector.unify(\"#a ~ .x\", \"#b ~ .x\");}";
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import(source, "input.scss");
+  SassImport* input = test_content_import(source, "input.scss");
   assert(compiler && input);
   sass_import_set_syntax(input, SASS_IMPORT_SCSS);
   sass_compiler_set_suppress_stderr(compiler, true);
@@ -331,7 +332,7 @@ void localeIndependentCss()
   std::string rendered(out.buffer().c_str());
 
   SassCompiler* compiler = sass_make_compiler();
-  SassImport* input = sass_make_content_import("a {x: 1.5px; y: -0.125em}", "input.scss");
+  SassImport* input = test_content_import("a {x: 1.5px; y: -0.125em}", "input.scss");
   if (!compiler || !input) {
     if (input) sass_delete_import(input);
     if (compiler) sass_delete_compiler(compiler);
@@ -369,7 +370,7 @@ void invalidCssValues()
   };
   for (const Case& test : cases) {
     SassCompiler* compiler = sass_make_compiler();
-    SassImport* input = sass_make_content_import(test.source, "input.scss");
+    SassImport* input = test_content_import(test.source, "input.scss");
     assert(compiler && input);
     sass_import_set_syntax(input, SASS_IMPORT_SCSS);
     sass_compiler_set_suppress_stderr(compiler, true);

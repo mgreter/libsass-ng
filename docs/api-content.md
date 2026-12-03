@@ -3,15 +3,15 @@
 This inventory covers the public headers included by `sass.h`. Content means
 source text, source maps, HRX bytes, virtual file bytes, and Sass string or
 diagnostic payloads; it does not mean paths, names, options or opaque handles.
-The legacy functions retain their documented ABI and ownership contracts.
+Payload APIs have explicit ownership suffixes.
 
 | Header and payload surface | Status and ownership APIs |
 | --- | --- |
 | `hrx.h`: archive parsing and entry contents | `sass_hrx_parse_copy/take/borrow`, `sass_hrx_add_copy/take/borrow`. Length-aware and NUL-safe; eager copies. [HRX details](api-hrx.md). |
 | `vfs.h`: `sass_vfs_file_copy`, `sass_vfs_file_take`, loader outputs | `sass_vfs_file_borrow` and `sass_vfs_register_content_loader`; explicit ownership on each new loader result. Legacy loader buffers remain transferred. [VFS details](api-vfs.md). |
-| `import.h`: `sass_make_content_import`, `sass_make_import` source and source-map | `sass_make_content_import_copy/take/borrow`, `sass_make_import_copy/take/borrow`. Eager copies; embedded NUL rejected. [Import details](api-import.md). |
-| `import.h`: `sass_import_set_error_message` | `sass_import_set_error_message_copy/take/borrow`; eager copy and embedded NUL rejection. |
-| `values.h`: `sass_make_string`, `sass_make_error`, `sass_make_warning`; `sass_string_set_value`, `sass_error_set_message`, `sass_warning_set_message` | Each has `_copy`, `_take`, and `_borrow` variants. Eager copies; embedded NUL rejected. [Value details](api-value.md). |
+| `import.h`: import source and source-map | `sass_make_content_import_copy/take/borrow`, `sass_make_import_copy/take/borrow`. Eager copies; embedded NUL rejected. [Import details](api-import.md). |
+| `import.h`: import error messages | `sass_import_set_error_message_copy/take/borrow`; eager copy and embedded NUL rejection. |
+| `values.h`: string, error, and warning constructors and setters | Each has `_copy`, `_take`, and `_borrow` variants. Eager copies; embedded NUL rejected. [Value details](api-value.md). |
 | `traces.h`, `error.h`, `compiler.h` | Content getters return results, not input payloads. Compiler entry-point attachment takes a reference to an opaque import, not a byte buffer. |
 | `function.h`, `importer.h`, `variable.h` | Function signatures, import URLs, and variable names are identities; callback results are opaque values/import lists with their existing reference ownership. |
 | `getopt.h` | Command-line arguments, option names, descriptions and defaults configure the option parser; they are not Sass or archive payloads. |
@@ -33,5 +33,5 @@ compatibility, and `SassVfsContent` for explicit per-output ownership. Unlike a
 new take call, a loader's non-NULL owned result transfers even if the loader
 returns failure or the cache cannot retain it. See the VFS documentation for
 pins, reloads, replacement and permanent entries. Empty inputs, embedded NUL,
-status values, source-map behavior and the legacy import exception are specified
+status values, source-map behavior and callback behavior are specified
 in the individual API pages and headers.
