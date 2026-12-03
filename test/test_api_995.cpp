@@ -270,6 +270,19 @@ static void check_color_helpers()
   check_color_result("@use 'sass:color'; a { default: color.to-gamut(red, $method: clip); "
     "named: color.to-gamut(red, $space: rgb, $method: clip); }",
     "a {\n  default: red;\n  named: red;\n}\n");
+  check_color_result("@use 'sass:color'; a { "
+    "negative-lch: color.change(lch(50% 20 30deg), $chroma: -10, $space: lch); "
+    "negative-oklch: color.change(oklch(0.5 0.2 30deg), $chroma: -0.1, $space: oklch); "
+    "lightness: color.change(lch(50% 20 30deg), $lightness: 120%, $space: lch); "
+    "lightness-oklch: color.change(oklch(0.5 0.2 30deg), $lightness: 2, $space: oklch); "
+    "missing: color.change(lch(none 20 30deg), $chroma: -10, $space: lch); "
+    "missing-oklch: color.change(oklch(none 0.2 30deg), $chroma: -0.1, $space: oklch); }",
+    "a {\n  negative-lch: lch(50% 10 210deg);\n"
+    "  negative-oklch: oklch(50% 0.1 210deg);\n"
+    "  lightness: color-mix(in lch, color(xyz 1.65694 1.60409 1.54) 100%, black);\n"
+    "  lightness-oklch: color-mix(in oklch, color(xyz 8.70201 7.74452 6.1891) 100%, black);\n"
+    "  missing: lch(none 10 210deg);\n"
+    "  missing-oklch: oklch(none 0.1 210deg);\n}\n");
 }
 
 static void check_split_allocation_failures()
