@@ -19,17 +19,32 @@ namespace {
 enum class Failure { none, cwd, read, short_read };
 Failure failure = Failure::none;
 unsigned failures = 0;
+void* pending_buffer = nullptr;
+unsigned freed_buffers = 0;
 }
 
 extern "C" {
 extern BOOL (WINAPI* __real___imp_ReadFile)(HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED);
 extern wchar_t* (__cdecl* __real___imp__wgetcwd)(wchar_t*, int);
+void __real_free(void*);
+void __wrap_free(void* memory)
+{
+  if (memory && memory == pending_buffer) {
+    pending_buffer = nullptr;
+    ++freed_buffers;
+  }
+  __real_free(memory);
+}
 }
 
 static BOOL WINAPI controlled_read(HANDLE file, LPVOID buffer, DWORD size,
   LPDWORD count, LPOVERLAPPED overlapped)
 {
   const Failure requested = failure;
+  if (requested == Failure::read || requested == Failure::short_read) {
+    assert(pending_buffer == nullptr);
+    pending_buffer = buffer;
+  }
   if (requested == Failure::read) {
     failure = Failure::none;
     ++failures;
@@ -83,6 +98,7 @@ static void check_file_failures()
   const sass::string cwd = Sass::get_pwd();
   for (Failure requested : {Failure::read, Failure::short_read}) {
     const unsigned before = failures;
+    const unsigned freed_before = freed_buffers;
     failure = requested;
     bool rejected = false;
     try {
@@ -94,6 +110,7 @@ static void check_file_failures()
     failure = Failure::none;
     assert(failures == before + 1);
     assert(rejected);
+    assert(pending_buffer == nullptr && freed_buffers == freed_before + 1);
     HANDLE exclusive = CreateFileW(filename, GENERIC_READ, 0, nullptr,
       OPEN_EXISTING, 0, nullptr);
     assert(exclusive != INVALID_HANDLE_VALUE);
