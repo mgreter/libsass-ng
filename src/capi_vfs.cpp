@@ -488,7 +488,16 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
         }
       } else if (backing->content_loader) {
         SassVfsContent output = { NULL, 0, SASS_VFS_BUFFER_OWNED, NULL, NULL };
-        status = backing->content_loader(backing->cookie, &output);
+        try { status = backing->content_loader(backing->cookie, &output); }
+        catch (...) {
+          if (output.ownership == SASS_VFS_BUFFER_OWNED) {
+            content.buffer.bytes = const_cast<char*>(output.bytes);
+            content.buffer.length = output.length;
+            content.buffer.release = output.release;
+            content.buffer.release_cookie = output.release_cookie;
+          }
+          throw;
+        }
         if (output.ownership != SASS_VFS_BUFFER_OWNED && output.ownership != SASS_VFS_BUFFER_BORROWED)
           return SASS_VFS_INVALID_ARGUMENT;
         content.buffer.bytes = const_cast<char*>(output.bytes);

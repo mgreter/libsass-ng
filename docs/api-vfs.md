@@ -70,7 +70,9 @@ from `SASS_VFS_BUFFER_BORROWED` for each output. Owned non-NULL output
 transfers even on loader failure and is released once with its callback or
 `sass_free_memory`; borrowed output is never released, including on failure.
 Successful borrowed output remains valid until eviction, replacement or VFS
-deletion and all views are released. An invalid ownership value is rejected
+deletion and all views are released. Automatic eviction has no notification;
+keep bytes until an explicit discard or replacement succeeds, or VFS deletion,
+unless the application can otherwise establish that eviction occurred. An invalid ownership value is rejected
 without transfer. Reloading invokes the loader again. Release callbacks and
 cookies must remain valid until release; callbacks must not throw. Paths are
 copied; payloads are length-aware and may contain NUL.

@@ -57,6 +57,34 @@ void check_error(SassCompiler* compiler, int status, const char* expected)
   if (expected) assert(std::strcmp(sass_error_get_string(error), expected) == 0);
 }
 
+void ADDCALL release_vfs_buffer(void* cookie, char* bytes, size_t)
+{
+  ++*static_cast<int*>(cookie);
+  sass_free_memory(bytes);
+}
+extern "C" SassVfsStatus ADDCALL throwing_vfs_loader(void* cookie, SassVfsContent* output)
+{
+  output->bytes = static_cast<char*>(sass_alloc_memory(1));
+  assert(output->bytes);
+  output->length = 1;
+  output->ownership = SASS_VFS_BUFFER_OWNED;
+  output->release = release_vfs_buffer;
+  output->release_cookie = cookie;
+  throw std::runtime_error("loader failed");
+}
+void check_vfs_loader_exception()
+{
+  int releases = 0;
+  SassVfs* vfs = sass_vfs_create();
+  SassVfsView* view = nullptr;
+  assert(vfs);
+  assert(sass_vfs_register_content_loader(vfs, "/file", &releases, throwing_vfs_loader) == SASS_VFS_OK);
+  assert(sass_vfs_acquire(vfs, "/file", &view) == SASS_VFS_INTERNAL_ERROR);
+  assert(!view && releases == 1);
+  sass_vfs_delete(vfs);
+  assert(releases == 1);
+}
+
 void check_getopt_failures()
 {
   struct Case { Failure failure; int status; const char* message; };
@@ -131,6 +159,9 @@ void check_importer_failures()
 int main()
 {
   TEST_BEGIN();
+  TEST_CASE("VFS loader exceptions release transferred buffers", [] {
+    check_vfs_loader_exception();
+  });
   TEST_CASE("option and argument callbacks contain exceptions", [] {
     check_getopt_failures();
   });
