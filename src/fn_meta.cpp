@@ -628,10 +628,6 @@ namespace Sass {
             for (auto forwardedModule : parent->forwards) {
               auto it = forwardedModule->fnIdxs.find(varkey);
               if (it != forwardedModule->fnIdxs.end()) {
-                if (callable) {
-                  throw Exception::RuntimeException(compiler,
-                    "This function is available from multiple global modules.");
-                }
                 EnvRef fidx({ forwardedModule, it->second });
                 callable = compiler.varRoot.getFunction(fidx);
                 if (callable) break;
@@ -681,10 +677,6 @@ namespace Sass {
             for (auto forwardedModule : parent->forwards) {
               auto it = forwardedModule->mixIdxs.find(varkey);
               if (it != forwardedModule->mixIdxs.end()) {
-                if (callable) {
-                  throw Exception::RuntimeException(compiler,
-                    "This mixin is available from multiple global modules.");
-                }
                 EnvRef fidx({ forwardedModule, it->second });
                 callable = compiler.varRoot.getMixin(fidx);
                 if (callable) break;
