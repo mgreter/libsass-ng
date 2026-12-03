@@ -139,6 +139,15 @@ failures, not skipped cases or a claim that the full suite passes. Canonical
 expectations were not changed. These results predate the VFS runner; they are
 not a current VFS baseline.
 
+A separate Windows MinGW reproduction on 2026-12-03 copied
+`directives/import/nested_functions_coverage.hrx` 96 times and ran 24 workers.
+Three runs using pre-VFS LibSass `4e4eaca0` had 18, 19, and 21 worker access
+violations; three VFS runs had 17, 21, and 24. Debugger traces in both reached
+`SharedPtr<Callable>::decRefCount` from `EnvRoot::setFunction` during nested
+import evaluation. This establishes that this crash predates VFS, not that every
+worker failure has the same cause. It remains unfixed; failed workers are
+reported, and completed results are flushed before the next case.
+
 Building
 --------
 
