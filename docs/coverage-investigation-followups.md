@@ -636,6 +636,16 @@ The descriptions below retain the original inventory for provenance:
     practical alternatives, and verify cmd/POSIX recipes and parallel scheduling
     before lowering the current GNU make 4.0 minimum. This records an investigation
     request, not a promise of compatibility or a request to implement it now.
+13. **Actual-checkout native test failure and long runtime (user report).** Running
+    `gmake test` from the actual LibSass directory appears to fail, and one or
+    more tests take a long time. Reported 2026-12-03; failing suite(s), elapsed
+    times and root cause have not been independently established. Reproduce in
+    that checkout with its current environment, recipe shell, library/test flags
+    and build products; capture full output, exit status and per-suite timing.
+    Distinguish slow compilation from slow test execution and a hang from a
+    legitimately expensive case. Earlier passing isolated or parallel runs do
+    not invalidate this report. This is a recorded follow-up, not an investigation
+    or fix performed while adding the note.
 
 **Deprioritized:** the deep-remove tail cleanup has no demonstrated behavioral
 benefit; the shadowed color branch and one-hot color flags are already resolved.
