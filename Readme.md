@@ -64,11 +64,9 @@ limitation here, as you may use any other LibSass implementer to test your LibSa
 Testing
 -------
 
-Since LibSass is a pure library, tests are run through the [Sass-Spec](https://github.com/sass/sass-spec)
-project using the [SassC](http://github.com/sass/sassc) CLI wrapper. To run the tests against LibSass while
-developing, you can run `./script/spec`. This will clone SassC and Sass-Spec under the project folder and
-then run the Sass-Spec test suite. You may want to update the clones to ensure you have the latest version.
-Note that the scripts in the `./script` folder are mainly intended for our CI needs.
+The native runner executes the [Sass-Spec](https://github.com/sass/sass-spec)
+suite directly through the LibSass public C API. `./script/spec` invokes it.
+The scripts in `./script` are mainly intended for CI.
 
 `make test-native` runs the native C/C++ suites. `make test-specs` builds the
 native spec runner and runs the included `sass-spec/spec` suite. `make test`
@@ -80,6 +78,7 @@ return a failure status.
 With `make -j24 test-specs`, the runner uses up to 24 workers (one by default).
 Override this with `SASS_SPEC_JOBS`; pass runner selection/output options through
 `SASS_SPEC_ARGS` (for example, `SASS_SPEC_ARGS="--filter precision --verbose"`).
+`make test-full` adds `--run-todo`; `make test-probe` adds `--probe-todo`.
 
 ### HRX utility
 
@@ -111,11 +110,6 @@ gmake -j24 spec
 lib\sass-spec.exe --jobs 24 libsass\precision
 ```
 
-During the 2026-12-03 migration, Windows prevented renaming the original
-`t\sass-spec` directory. Its complete checkout, Git metadata and local untracked
-additions were copied to `libsass\sass-spec`; the original was retained as a
-non-authoritative backup, not removed. The unrelated `old-sass-spec` was untouched.
-
 Workers exchange their manifest and streamed results through anonymous pipes;
 no runner work directory or control files are created.
 Each isolated worker registers physical files and mounts owned HRX archives in a
@@ -129,6 +123,18 @@ registration metadata and archive parsing buffers are outside these cache limits
 Case discovery in the parent also retains its own expectations outside the cache.
 The inventory rejects colliding paths, symlinks, and reparse points; file and
 archive reads are limited to 64 MiB and the inventory to one million paths.
+
+By default todo cases are counted as TODO without running, and warning todos
+skip only warning comparison. `--run-todo` runs both as ordinary tests with
+warning comparison enabled. `--probe-todo` reports unexpectedly passing todos
+as failures, counts failing case todos as TODO, and treats a failing warning todo
+as a pass (upstream probes the whole comparison, not just warnings). Ignored and
+version-skipped cases remain skipped. The two switches conflict. For example:
+
+```text
+lib\sass-spec.exe --root path\to\spec --probe-todo --jobs 4
+make test-full SASS_SPEC_ARGS="--filter precision"
+```
 
 Run `--help` for selection and filtering options. `-v`/`--verbose` prints all
 cases without progress. By default an interactive terminal displays live

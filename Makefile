@@ -374,8 +374,10 @@ test-spec-native: $(SPEC_NATIVE_EXE)
 
 SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 SASS_SPEC_ARGS ?=
-test-specs: $(SPEC_NATIVE_EXE)
-	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_ARGS)
+test-full: SASS_SPEC_MODE = --run-todo
+test-probe: SASS_SPEC_MODE = --probe-todo
+test-specs test-full test-probe: $(SPEC_NATIVE_EXE)
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 
 # Sequence the aggregates so recursive native builds cannot rewrite the archive
 # while the spec executable is linking.
@@ -387,27 +389,6 @@ test-native: $(if $(LIBSASS_TEST_LIB),,$(if $(filter 1,$(DEBUG)),debug-static,st
 
 $(SASS_SPEC_PATH):
 	git clone https://github.com/mgreter/sass-spec-ng --branch libsass-ng $(SASS_SPEC_PATH)
-
-test-build: $(SASSC_BIN) $(SASS_SPEC_PATH)
-	npm ci --prefix $(SASS_SPEC_PATH)
-	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
-	-- --command $(SASSC_BIN_PATH) --impl libsass \
-	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
-	$(SASS_SPEC_SPEC_DIR)
-
-test-full: $(SASSC_BIN) $(SASS_SPEC_PATH)
-	npm ci --prefix $(SASS_SPEC_PATH)
-	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
-	-- --command $(SASSC_BIN_PATH) --impl libsass \
-	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
-	--run-todo $(SASS_SPEC_SPEC_DIR)
-
-test-probe: $(SASSC_BIN) $(SASS_SPEC_PATH)
-	npm ci --prefix $(SASS_SPEC_PATH)
-	npm run --prefix $(SASS_SPEC_PATH) sass-spec \
-	-- --command $(SASSC_BIN_PATH) --impl libsass \
-	--cmd-args "-I $(SASS_SPEC_SPEC_DIR)" \
-	--probe-todo $(SASS_SPEC_SPEC_DIR)
 
 clean-objects:
 	$(RM) lib/*.a lib/*.so lib/*.dll lib/*.dylib lib/*.la
@@ -436,7 +417,7 @@ lib-opts-shared:
         install install-static install-shared \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
-        test test-native test-specs test-spec-native test-build test-full test-probe
+        test test-native test-specs test-spec-native test-full test-probe
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 

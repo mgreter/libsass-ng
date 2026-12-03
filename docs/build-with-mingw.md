@@ -80,7 +80,7 @@ libsass.a  libsass.dll  libsass.so
 
 ### Run the spec test-suite
 ```bash
-mingw32-make -C libsass test-build
+mingw32-make -C libsass test-specs
 ```
 
 ## Building via MinGW 64bit (makefiles)

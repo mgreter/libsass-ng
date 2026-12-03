@@ -84,6 +84,6 @@ autoreconf --force --install
   --enable-tests \
   --enable-shared \
   --prefix=/usr
-make -j5 test-build
+make -j5 test-specs
 cd ..
 ```

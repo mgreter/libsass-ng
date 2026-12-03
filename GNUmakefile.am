@@ -69,23 +69,11 @@ test-native:
 	  CFLAGS='$(CFLAGS) $(AM_CFLAGS)' CXXFLAGS='$(CXXFLAGS) $(AM_CXXFLAGS)' \
 	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)'
 
-test-build:
-	$(SASS_TESTER) ci
-	$(SASS_TESTER) run sass-spec -- $(SASS_TEST_FLAGS)
-
-test-full:
-	$(SASS_TESTER) ci
-	$(SASS_TESTER) run sass-spec -- --run-todo $(SASS_TEST_FLAGS)
-
-test-probe:
-	$(SASS_TESTER) ci
-	$(SASS_TESTER) run sass-spec -- --probe-todo $(SASS_TEST_FLAGS)
-
 test-interactive:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
-.PHONY: test test-native test-build test-full test-probe test-interactive
+.PHONY: test test-native test-interactive
 
 endif
 
@@ -102,15 +90,20 @@ spec spec-native: lib/sass-spec$(EXEEXT)
 SASS_SPEC_PATH ?= $(abs_top_srcdir)/sass-spec
 SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 SASS_SPEC_ARGS ?=
-test-specs: lib/sass-spec$(EXEEXT)
-	./lib/sass-spec$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_ARGS)
-.PHONY: spec spec-native test-specs
+test-full: SASS_SPEC_MODE = --run-todo
+test-probe: SASS_SPEC_MODE = --probe-todo
+test-specs test-full test-probe: lib/sass-spec$(EXEEXT)
+	./lib/sass-spec$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
+.PHONY: spec spec-native test-specs test-full test-probe
 
 EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \
   test/spec-runner-fixtures/loose/_other.scss test/spec-runner-fixtures/loose/output.css \
+  test/spec-runner-fixtures/reference-todo/input.scss test/spec-runner-fixtures/reference-todo/output.css \
+  test/spec-runner-fixtures/reference-todo/options.yml test/spec-runner-fixtures/reference-todo-pass/input.scss \
+  test/spec-runner-fixtures/reference-todo-pass/output.css test/spec-runner-fixtures/reference-todo-pass/options.yml \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/test_*.c $(srcdir)/test/test_*.cpp)) \
   $(patsubst $(srcdir)/%,%,$(wildcard $(srcdir)/test/module-comment-fixtures/*.scss))
 
