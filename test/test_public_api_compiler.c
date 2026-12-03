@@ -150,10 +150,87 @@ static void check_compiler_error_details(void)
   sass_delete_compiler(compiler);
 }
 
+static void check_interpolated_at_rules(void)
+{
+  const struct {
+    const char* source;
+    const char* output;
+    const char* warning;
+  } cases[] = {
+    {
+      "@supports (#{\"selector(:has(*))\"} or (display: grid) or (display: flex)) "
+      "{ .yes { display: grid; } }",
+      "@supports selector(:has(*)) or (display: grid) or (display: flex) {\n"
+      "  .yes {\n    display: grid;\n  }\n}\n",
+      NULL
+    },
+    {
+      "$url: \"https://example.test/\";\n"
+      "@-moz-document #{$url} { .moz { color: red; } }",
+      "@-moz-document https://example.test/ {\n"
+      "  .moz {\n    color: red;\n  }\n}\n",
+      "@-moz-document is deprecated"
+    }
+  };
+  size_t i;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    struct SassCompiler* compiler = make_compiler(cases[i].source, "input.scss");
+    const char* output;
+    const char* warning;
+    sass_compiler_parse(compiler);
+    sass_compiler_compile(compiler);
+    sass_compiler_render(compiler);
+    assert(sass_compiler_get_status(compiler) == 0);
+    output = sass_compiler_get_output_string(compiler);
+    assert(output != NULL && strcmp(output, cases[i].output) == 0);
+    warning = sass_compiler_get_warn_string(compiler);
+    if (cases[i].warning != NULL)
+      assert(warning != NULL && strstr(warning, cases[i].warning) != NULL);
+    else
+      assert(warning == NULL);
+    sass_delete_compiler(compiler);
+  }
+}
+
+static void check_argument_and_private_member_errors(void)
+{
+  const struct {
+    const char* source;
+    const char* message;
+  } cases[] = {
+    {
+      "@use \"theme\";\ntheme.$_secret: red;",
+      "Private members can't be accessed from outside their modules."
+    },
+    {
+      "@function required($a, $b: 1) { @return $a + $b; }\n"
+      ".result { value: required(1, $a: 2); }",
+      "Argument $a was passed both by position and by name."
+    }
+  };
+  size_t i;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+    struct SassCompiler* compiler = make_compiler(cases[i].source, "input.scss");
+    const struct SassError* error;
+    sass_compiler_parse(compiler);
+    sass_compiler_compile(compiler);
+    sass_compiler_render(compiler);
+    assert(sass_compiler_get_status(compiler) != 0);
+    error = sass_compiler_get_error(compiler);
+    assert(error != NULL);
+    assert(strcmp(sass_error_get_string(error), cases[i].message) == 0);
+    assert(strcmp(sass_error_get_path(error), "input.scss") == 0);
+    assert(sass_error_get_line(error) == 2);
+    sass_delete_compiler(compiler);
+  }
+}
+
 int main(void)
 {
   check_options_and_importer();
   check_importer_failure();
   check_compiler_error_details();
+  check_interpolated_at_rules();
+  check_argument_and_private_member_errors();
   return 0;
 }
