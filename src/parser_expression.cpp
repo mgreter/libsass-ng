@@ -67,7 +67,6 @@ namespace Sass {
     else {
       operators.emplace_back(op);
       operands.emplace_back(singleExpression);
-      // allowSlash = allowSlash && parser.lookingAtNumber();
       singleExpression = parser.readSingleExpression();
       // allowSlash = allowSlash && singleExpression->isaNumberExpression();
     }
@@ -87,7 +86,6 @@ namespace Sass {
     singleExpression(),
     parser(parser)
   {
-    // allowSlash = parser.lookingAtNumber();
     singleExpression = parser.readSingleExpression();
   }
 
@@ -100,7 +98,7 @@ namespace Sass {
     calcSafe.clear();
     operands.clear();
     parser.scanner.backtrack(start);
-    allowSlash = true; // parser.lookingAtNumber();
+    allowSlash = true;
     singleExpression = parser.readSingleExpression();
   }
 

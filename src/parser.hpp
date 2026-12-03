@@ -210,10 +210,6 @@ namespace Sass {
       else return expectIdentCharInsensitive(letter);
     }
 
-    // Returns whether the scanner is immediately before a number. This follows [the CSS algorithm].
-    // [the CSS algorithm]: https://drafts.csswg.org/css-syntax-3/#starts-with-a-number
-    bool lookingAtNumber() const;
-
     // Returns whether the scanner is immediately before a plain CSS identifier.
     // If [forward] is passed, this looks that many characters forward instead.
     // This is based on [the CSS algorithm][], but it assumes all backslashes start escapes.

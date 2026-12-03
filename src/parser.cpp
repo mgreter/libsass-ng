@@ -664,33 +664,6 @@ namespace Sass {
     error(msg, scanner.rawSpan());
   }
 
-
-  // Returns whether the scanner is immediately before a number. This follows [the CSS algorithm].
-  // [the CSS algorithm]: https://drafts.csswg.org/css-syntax-3/#starts-with-a-number
-  bool Parser::lookingAtNumber() const
-  {
-    uint8_t first, second, third;
-    if (!scanner.peekChar(first)) return false;
-    if (isDigit(first)) return true;
-
-    if (first == $dot) {
-      return scanner.peekChar(second, 1)
-        && isDigit(second);
-    }
-    else if (first == $plus || first == $minus) {
-      if (!scanner.peekChar(second, 1)) return false;
-      if (isDigit(second)) return true;
-      if (second != $dot) return false;
-
-      return scanner.peekChar(third, 2)
-        && isDigit(third);
-    }
-    else {
-      return false;
-    }
-  }
-  // EO lookingAtNumber
-
   // Returns whether the scanner is immediately before a plain CSS identifier.
   // If [forward] is passed, this looks that many characters forward instead.
   // This is based on [the CSS algorithm][], but it assumes all backslashes start escapes.
