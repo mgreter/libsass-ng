@@ -535,9 +535,6 @@ namespace Sass {
         else if (const Map* innerMap = item->isaMap()) hasContainers |= !innerMap->empty();
       }
     }
-    else if (const Map* map = root->isaMap()) {
-      hasContainers = !map->empty();
-    }
     if (!hasContainers) return false;
     // Slow path: bounded search through all nested lists and maps
     size_t budget = 100000;
@@ -2971,14 +2968,6 @@ namespace Sass {
     for (const auto& child : children) {
       ValueObj val = child->accept(this);
       if (val) return val.detach();
-    }
-    return nullptr;
-  }
-
-  Value* Eval::acceptChildren(const Vectorized<CssNode>& children)
-  {
-    for (const auto& child : children) {
-      child->accept(this);
     }
     return nullptr;
   }

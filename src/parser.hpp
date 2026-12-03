@@ -203,12 +203,6 @@ namespace Sass {
     // Consumes the next character and asserts that
     // it's equal to [letter], ignoring ASCII case.
     void expectIdentCharInsensitive(uint8_t letter);
-    void expectIdentCharSensitive(uint8_t letter);
-
-    void expectIdentChar(uint8_t letter, bool sensitive = false) {
-      if (sensitive) return expectIdentCharSensitive(letter);
-      else return expectIdentCharInsensitive(letter);
-    }
 
     // Returns whether the scanner is immediately before a plain CSS identifier.
     // If [forward] is passed, this looks that many characters forward instead.

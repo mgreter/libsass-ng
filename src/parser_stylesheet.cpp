@@ -1514,16 +1514,6 @@ namespace Sass {
     }
     // BuiltIn
 
-    // Deduct the namespace from url
-    // After last slash before first dot
-    if (ns.empty() && !url.empty()) {
-      auto namespaceStart = url.find_last_of("/\\");
-      namespaceStart = (namespaceStart == NPOS ? 0 : namespaceStart + 1);
-      auto end = url.find_first_of(".", namespaceStart);
-      if (url[namespaceStart] == '_') namespaceStart += 1;
-      ns = url.substr(namespaceStart, end - namespaceStart);
-    }
-
     rule->ns(ns == "*" ? "" : ns);
     // std::cerr << "SET NS TO " << rule->ns() << "\n";
     return rule.detach();
@@ -3006,7 +2996,7 @@ namespace Sass {
 
 
     StringScannerState state = scanner.state();
-    expectIdentChar($u);
+    expectIdentCharInsensitive($u);
     scanner.expectChar($plus);
 
     size_t firstRangeLength = 0;

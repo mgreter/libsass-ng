@@ -65,7 +65,7 @@ namespace Sass {
     CompoundSelector* readCompoundSelector();
 
     // Consumes a simple selector.
-    SimpleSelector* readSimpleSelector(bool allowParent);
+    SimpleSelector* readSimpleSelector();
 
     // Consumes an attribute selector.
     AttributeSelector* readAttributeSelector();

@@ -263,12 +263,12 @@ namespace Sass {
       }
     }
     else {
-      SimpleSelectorObj simple = readSimpleSelector(false);
+      SimpleSelectorObj simple = readSimpleSelector();
       if (!simple.isNull()) compound->append(simple);
     }
 
     while (isSimpleSelectorStart(scanner.peekChar(), plainCss)) {
-      SimpleSelectorObj simple = readSimpleSelector(plainCss);
+      SimpleSelectorObj simple = readSimpleSelector();
       if (!simple.isNull()) compound->append(simple);
     }
 
@@ -281,7 +281,7 @@ namespace Sass {
   // EO readCompoundSelector
 
   // Consumes a simple selector.
-  SimpleSelector* SelectorParser::readSimpleSelector(bool parentAllowed)
+  SimpleSelector* SelectorParser::readSimpleSelector()
   {
 
     Offset start(scanner.offset);
@@ -307,22 +307,8 @@ namespace Sass {
     else if (next == $colon) {
       return readPseudoSelector();
     }
-    else if (next == $ampersand)
-    {
-      if (plainCss) {
-        return readCssParentSelector();
-      }
-      else {
-        // readParentSelector logic is in readCompoundSelector
-        scanner.readChar();
-        // scanWhitespace(true);
-      if (!parentAllowed) {
-        error(
-          "Parent selectors aren't allowed here.",
-          scanner.rawSpanFrom(start));
-      }
-      return {};
-    }
+    else if (plainCss && next == $ampersand) {
+      return readCssParentSelector();
     }
     else {
       return readTypeOrUniversalSelector();
@@ -576,7 +562,7 @@ namespace Sass {
       if (!scanIdentChar($n)) return buffer.buffer;
     }
     else {
-      expectIdentChar($n);
+      expectIdentCharInsensitive($n);
     }
     buffer.write($n);
     scanWhitespace(true);

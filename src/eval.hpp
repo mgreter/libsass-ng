@@ -411,7 +411,6 @@ namespace Sass {
 
     // Evaluate all children at the currently existing block context
     Value* acceptChildren(const Vectorized<Statement>& children);
-    Value* acceptChildren(const Vectorized<CssNode>& children);
 
     // Evaluate all children at a newly established current block context
     Value* acceptChildrenAt(CssParentNode* parent, const Vectorized<Statement>& children);

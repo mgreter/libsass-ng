@@ -642,17 +642,6 @@ namespace Sass {
     return false;
   }
 
-  void Parser::expectIdentCharSensitive(uint8_t letter)
-  {
-    Offset start(scanner.offset);
-    if (scanIdentCharSensitive(letter)) return;
-
-    sass::string msg = "Expected \"";
-    msg += static_cast<char>(letter); msg += "\".";
-    scanner.offset = start;
-    error(msg, scanner.rawSpan());
-  }
-
   void Parser::expectIdentCharInsensitive(uint8_t letter)
   {
     Offset start(scanner.offset);
