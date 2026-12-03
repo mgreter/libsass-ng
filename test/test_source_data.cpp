@@ -1,217 +1,76 @@
-#include "../src/source.hpp"
+#include "../src/sources.hpp"
 #include "assert.hpp"
 
+#include <initializer_list>
 #include <iostream>
-#include <sstream>
-#include <string>
-#include <vector>
 
 namespace {
 
 using namespace Sass;
 
-bool testSourceFileBasic() {
-  const char* txt =
-    "Line A\n"
-    "Line B\n"
-    "Line C";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "Line B");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
+class TestSourceString : public SourceString {
+public:
+  using SourceString::SourceString;
+  using SourceString::countLines;
+};
+
+class TestSourceItpl : public SourceItpl {
+public:
+  using SourceItpl::SourceItpl;
+  using SourceItpl::countLines;
+};
+
+template <typename Source>
+bool checkLines(Source& source, std::initializer_list<const char*> expected) {
+  ASSERT_NR_EQ(source.countLines(), expected.size());
+  size_t line = 0;
+  for (const char* text : expected) {
+    ASSERT_STR_EQ(source.getLine(line), text);
+    ++line;
+  }
   return true;
 }
 
-bool testSourceFileCrLf() {
-  const char* txt =
-    "Line A\r\n"
-    "Line B\r\n"
-    "Line C\r";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "Line B");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
+bool testSourceLines() {
+  TestSourceString basic("sass://", "Line A\nLine B\nLine C");
+  ASSERT_TRUE(checkLines(basic, {"Line A", "Line B", "Line C"}));
+  TestSourceString crlf("sass://", "Line A\r\nLine B\r\nLine C\r");
+  ASSERT_TRUE(checkLines(crlf, {"Line A", "Line B", "Line C", ""}));
+  TestSourceString empty("sass://", "\n\n");
+  ASSERT_TRUE(checkLines(empty, {"", "", ""}));
+  TestSourceString emptyCrLf("sass://", "\r\n\r\n\r");
+  ASSERT_TRUE(checkLines(emptyCrLf, {"", "", "", ""}));
+  TestSourceString trailing("sass://", "\n\n\n");
+  ASSERT_TRUE(checkLines(trailing, {"", "", "", ""}));
+  TestSourceString unicode("sass://", "Line A\n[a=b \xc3\xaf]\nLine C");
+  ASSERT_TRUE(checkLines(unicode, {"Line A", "[a=b \xc3\xaf]", "Line C"}));
   return true;
 }
 
-bool testSourceFileEmpty() {
-  const char* txt =
-    "\n"
-    "\n"
-    "";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "");
-  ASSERT_STR_EQ(source.getLine(1), "");
-  ASSERT_STR_EQ(source.getLine(2), "");
+bool testInterpolatedLines() {
+  SourceDataObj parent(new SourceString("sass://", "Line A\nLine B\nLine C\nLine D\nLine E"));
+  const SourceSpan insert(parent, Offset::init(1, 4), Offset::init(0, 0));
+  TestSourceItpl basic(insert, "[ADD]");
+  ASSERT_TRUE(checkLines(basic, {"Line A", "Line[ADD] B", "Line C", "Line D", "Line E"}));
+  TestSourceItpl multi(insert, "[ADD]\n[ANOTHER]\n[MORE]");
+  ASSERT_TRUE(checkLines(multi, {"Line A", "Line[ADD]", "[ANOTHER]", "[MORE] B", "Line C", "Line D", "Line E"}));
+  const SourceSpan replace(parent, Offset::init(1, 1), Offset::init(1, 2));
+  TestSourceItpl basicMulti(replace, "[ADD]");
+  ASSERT_TRUE(checkLines(basicMulti, {"Line A", "L[ADD]ne C", "Line D", "Line E"}));
+  const SourceSpan replaceMulti(parent, Offset::init(1, 4), Offset::init(1, 5));
+  TestSourceItpl multiMulti(replaceMulti, "[ADD]\n[ANOTHER]\n[MORE]");
+  ASSERT_TRUE(checkLines(multiMulti, {"Line A", "Line[ADD]", "[ANOTHER]", "[MORE]C", "Line D", "Line E"}));
   return true;
 }
 
-bool testSourceFileEmptyCrLf() {
-  const char* txt =
-    "\r\n"
-    "\r\n"
-    "\r";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "");
-  ASSERT_STR_EQ(source.getLine(1), "");
-  ASSERT_STR_EQ(source.getLine(2), "");
-  return true;
-}
-
-bool testSourceFileEmptyTrail() {
-  const char* txt =
-    "\n"
-    "\n"
-    "\n";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 4);
-  ASSERT_STR_EQ(source.getLine(0), "");
-  ASSERT_STR_EQ(source.getLine(1), "");
-  ASSERT_STR_EQ(source.getLine(2), "");
-  ASSERT_STR_EQ(source.getLine(3), "");
-  return true;
-}
-
-bool testSyntheticFileBasic() {
-  const char* around =
-    "Line A\n"
-    "Line B\n"
-    "Line C\n"
-    "Line D\n"
-    "Line E";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 4),
-    Offset::init(0, 0));
-  SyntheticFile source("[ADD]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 5);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "Line[ADD] B");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
-  ASSERT_STR_EQ(source.getLine(3), "Line D");
-  ASSERT_STR_EQ(source.getLine(4), "Line E");
-  return true;
-}
-
-bool testSyntheticFileBasicMulti() {
-  const char* around =
-    "Line A\n"
-    "Line B\n"
-    "Line C\n"
-    "Line D\n"
-    "Line E";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 1),
-    Offset::init(1, 2));
-  SyntheticFile source("[ADD]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 4);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "L[ADD]ne C");
-  ASSERT_STR_EQ(source.getLine(2), "Line D");
-  ASSERT_STR_EQ(source.getLine(3), "Line E");
-  return true;
-}
-
-bool testSyntheticFileMulti() {
-  const char* around =
-    "Line A\n"
-    "Line B\n"
-    "Line C\n"
-    "Line D\n"
-    "Line E";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 4),
-    Offset::init(0, 0));
-  SyntheticFile source("[ADD]\n[ANOTHER]\n[MORE]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 7);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "Line[ADD]");
-  ASSERT_STR_EQ(source.getLine(2), "[ANOTHER]");
-  ASSERT_STR_EQ(source.getLine(3), "[MORE] B");
-  ASSERT_STR_EQ(source.getLine(4), "Line C");
-  ASSERT_STR_EQ(source.getLine(5), "Line D");
-  ASSERT_STR_EQ(source.getLine(6), "Line E");
-  return true;
-}
-
-bool testSyntheticFileMultiMulti() {
-  const char* around =
-    "Line A\n"
-    "Line B\n"
-    "Line C\n"
-    "Line D\n"
-    "Line E";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 4),
-    Offset::init(1, 5));
-  SyntheticFile source("[ADD]\n[ANOTHER]\n[MORE]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 6);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "Line[ADD]");
-  ASSERT_STR_EQ(source.getLine(2), "[ANOTHER]");
-  ASSERT_STR_EQ(source.getLine(3), "[MORE]C");
-  ASSERT_STR_EQ(source.getLine(4), "Line D");
-  ASSERT_STR_EQ(source.getLine(5), "Line E");
-  return true;
-}
-
-bool testSourceFileUnicode() {
-  const char* txt =
-    "Line A\n"
-    "[a=b ï]\n"
-    "Line C";
-  SourceFile source("sass://", txt, -1);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "[a=b ï]");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
-  return true;
-}
-
-bool testSyntheticFileUnicode1() {
-  const char* around =
-    "Line A\n"
-    "[ä=ö ï]\n"
-    "Line C";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 1),
-    Offset::init(0, 4));
-  SyntheticFile source("[ADD]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "[[ADD]ï]");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
-  return true;
-}
-
-bool testSyntheticFileUnicode2() {
-  const char* around =
-    "Line A\n"
-    "[ä=ö ï]\n"
-    "Line C";
-  SourceFileObj parent = SASS_MEMORY_NEW(
-    SourceFile, "sass://", around, -1);
-  SourceSpan pstate(parent,
-    Offset::init(1, 2),
-    Offset::init(0, 3));
-  SyntheticFile source("[ADD]", parent, pstate);
-  ASSERT_NR_EQ(source.countLines(), 3);
-  ASSERT_STR_EQ(source.getLine(0), "Line A");
-  ASSERT_STR_EQ(source.getLine(1), "[ä[ADD]ï]");
-  ASSERT_STR_EQ(source.getLine(2), "Line C");
+bool testInterpolatedUnicode() {
+  SourceDataObj parent(new SourceString("sass://", "Line A\n[\xc3\xa4=\xc3\xb6 \xc3\xaf]\nLine C"));
+  const SourceSpan first(parent, Offset::init(1, 1), Offset::init(0, 4));
+  TestSourceItpl firstSource(first, "[ADD]");
+  ASSERT_TRUE(checkLines(firstSource, {"Line A", "[[ADD]\xc3\xaf]", "Line C"}));
+  const SourceSpan second(parent, Offset::init(1, 2), Offset::init(0, 3));
+  TestSourceItpl secondSource(second, "[ADD]");
+  ASSERT_TRUE(checkLines(secondSource, {"Line A", "[\xc3\xa4[ADD]\xc3\xaf]", "Line C"}));
   return true;
 }
 
@@ -219,17 +78,8 @@ bool testSyntheticFileUnicode2() {
 
 int main(int argc, char **argv) {
   INIT_TEST_RESULTS;
-  TEST(testSourceFileBasic);
-  TEST(testSourceFileCrLf);
-  TEST(testSourceFileEmpty);
-  TEST(testSourceFileEmptyCrLf);
-  TEST(testSourceFileEmptyTrail);
-  TEST(testSourceFileUnicode);
-  TEST(testSyntheticFileBasic);
-  TEST(testSyntheticFileMulti);
-  TEST(testSyntheticFileBasicMulti);
-  TEST(testSyntheticFileMultiMulti);
-  TEST(testSyntheticFileUnicode1);
-  TEST(testSyntheticFileUnicode2);
+  TEST(testSourceLines);
+  TEST(testInterpolatedLines);
+  TEST(testInterpolatedUnicode);
   REPORT_TEST_RESULTS;
 }

@@ -35,7 +35,15 @@ PLUGIN_LIBS :=
 endif
 endif
 
-test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_json_library test_builtin_internal_states test_public_api_callback_exceptions test_runtime_public_reachability test_eval_public_reachability test_parser_public_reachability test_selector_public_reachability test_internal_public_reachability test_api_public_reachability test_runtime_995 test_hash_seed_zero test_hash_entropy_failure test_eval_995 test_parser_995 test_ast_995 test_api_995
+test: test_shared_ptr test_string_utils test_memory_allocator test_scanner_string test_release_queue test_allocator_containers test_units test_string_views test_scope_guard_semantics test_calc_names test_interpolation_buffer test_math_pow test_math_trig test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_json_library test_builtin_internal_states test_public_api_callback_exceptions test_runtime_public_reachability test_eval_public_reachability test_parser_public_reachability test_selector_public_reachability test_internal_public_reachability test_api_public_reachability test_runtime_995 test_hash_seed_zero test_hash_entropy_failure test_eval_995 test_parser_995 test_ast_995 test_api_995 test_hash_mutation test_offset test_source_data test_json_release
+
+test_json_release: build/test_json_release
+	build/test_json_release
+
+build/test_json_release: test_json_release.cpp ../src/json.cpp ../src/json.hpp | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $<
+
+.PHONY: test_json_release
 
 test_parser_eval_reachability: build/test_parser_eval_reachability
 	build/test_parser_eval_reachability
@@ -192,9 +200,6 @@ test_release_queue: build/test_release_queue
 test_allocator_containers: build/test_allocator_containers
 	build/test_allocator_containers
 
-test_lurlparser: build/test_lurlparser
-	build/test_lurlparser
-
 test_offset: build/test_offset
 	build/test_offset
 
@@ -263,14 +268,11 @@ build/test_character: test_character.cpp ../src/character.cpp | build
 build/test_string_utils: test_util_string.cpp ../src/string_utils.cpp ../src/string_utils.hpp ../src/character.hpp | build
 	$(CXX) $(CXXFLAGS) -o $@ test_util_string.cpp ../src/character.cpp ../src/string_utils.cpp
 
-build/test_source_data: test_source_data.cpp ../src/source.cpp ../src/offset.cpp ../src/position.cpp | build
-	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp ../src/randomize.cpp -o build/test_source_data test_source_data.cpp ../src/source.cpp ../src/source_span.cpp ../src/source_state.cpp ../src/offset.cpp ../src/position.cpp
+build/test_source_data: test_source_data.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
-build/test_lurlparser: test_lurlparser.cpp ../src/LUrlParser/LUrlParser.cpp | build
-	$(CXX) $(CXXFLAGS) -o build/test_lurlparser test_lurlparser.cpp ../src/LUrlParser/LUrlParser.cpp
-
-build/test_offset: test_offset.cpp ../src/offset.cpp | build
-	$(CXX) $(CXXFLAGS) ../src/memory/allocator.cpp -o build/test_offset test_offset.cpp ../src/offset.cpp
+build/test_offset: test_offset.cpp $(LIBSASS_TEST_LIB) | build
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_units: test_units.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
@@ -426,7 +428,7 @@ build/plugin-fixtures/no-version.$(PLUGIN_EXT): plugin_fixture.c | build/plugin-
 	$(CC) $(CFLAGS) $(PLUGIN_FLAGS) -std=c99 -DTEST_PLUGIN_NO_VERSION -o $@ $<
 
 build/test_hash_mutation: test_hash_mutation.cpp $(LIBSASS_TEST_LIB) | build
-	$(CXX) $(CXXFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
 
 build/test_scanner_string: test_scanner_string.cpp $(LIBSASS_TEST_LIB) | build
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) -pthread
@@ -461,4 +463,4 @@ build/test_base64: test_base64.cpp ../src/cencode.cpp ../src/b64/cencode.hpp ../
 clean: | build
 	rm -rf build
 
-.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_lurlparser test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_json_library test_base64 test_scope_guard_semantics clean
+.PHONY: test test_external_callable test_external_callable_c test_public_api_values test_public_api_compiler test_public_api_color test_public_api_options test_public_api_callbacks test_json_tree test_ast_value_operations test_ast_selector_operations test_public_api_lifecycle test_diagnostic_visitors test_builtin_function_edges test_compiler_edge_errors test_runtime_helpers test_plugin_loading test_parser_eval_reachability test_builtin_reachability test_visitor_reachability test_public_api_failures test_math_pow test_math_trig test_shared_ptr test_memory_allocator test_ordered_map test_string_utils test_util_string test_source_data test_scanner_string test_release_queue test_allocator_containers test_offset test_hash_mutation test_crc test_utf8 test_robin test_json test_json_library test_base64 test_scope_guard_semantics clean

@@ -24,10 +24,12 @@ static_assert(!std::is_copy_constructible<Sass::EnvRoot>::value, "EnvRoot owns i
 static_assert(!std::is_copy_assignable<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
 static_assert(!std::is_move_constructible<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
 static_assert(!std::is_move_assignable<Sass::EnvRoot>::value, "EnvRoot owns its scopes");
+#ifdef SASS_CUSTOM_ALLOCATOR
 static_assert(!std::is_copy_constructible<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(!std::is_copy_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(!std::is_move_constructible<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
 static_assert(!std::is_move_assignable<Sass::MemoryPool>::value, "MemoryPool owns its arenas");
+#endif
 static_assert(std::is_copy_assignable<Sass::Iterator>::value, "Iterator should be copy assignable");
 static_assert(std::is_move_assignable<Sass::Iterator>::value, "Iterator should be move assignable");
 static_assert(std::is_copy_constructible<Sass::BackTrace>::value, "BackTrace can be copied");
