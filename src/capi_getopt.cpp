@@ -503,8 +503,8 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
     getopt_check_required_option(getopt);
     sass::vector<const SassOption*> opts;
 
-    // Preserve clusters that were already valid when optional arguments
-    // defaulted between short options; otherwise the first argument wins.
+    // Preserve valid legacy clusters where optional arguments defaulted between
+    // short options; otherwise the first argument-taking option consumes the suffix.
     if (arg[1] != '-' && arg.size() > 2) {
       for (size_t i = 1; i < arg.size(); ++i) {
         auto matches = find_short_options(getopt, arg[i]);
@@ -534,6 +534,7 @@ static void getopt_parse(struct SassGetOpt* getopt, const char* value)
           if (getopt->compiler.state) return;
         }
         sass::string short_option("-"); short_option += arg[i];
+        // Accept -x=value; keep any further '=' characters in the value.
         size_t start = i + 1;
         if (arg[start] == '=') ++start;
         sass::string attached = arg.substr(start);

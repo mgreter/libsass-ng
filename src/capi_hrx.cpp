@@ -243,7 +243,8 @@ enum SassHrxStatus ADDCALL sass_hrx_parse_copy(const char* data, size_t length,
   }
 }
 
-/* Explicit ownership variants consume input eagerly. */
+/* Borrowing does not retain a view: parsing and entry insertion copy eagerly.
+ * Take releases the original only on success; on failure it stays with the caller. */
 /* Parse borrow input. */
 enum SassHrxStatus ADDCALL sass_hrx_parse_borrow(const char* data, size_t length,
   struct SassHrx** archive, size_t* error_offset)

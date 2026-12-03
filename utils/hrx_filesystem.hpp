@@ -88,6 +88,7 @@ struct CreatedPath { std::string path; bool directory; };
 inline bool cleanup(const std::vector<CreatedPath>& paths)
 {
   bool ok = true;
+  // Remove only recorded creations, in reverse order so directories are empty.
   for (size_t i = paths.size(); i > 0; --i) {
     const CreatedPath& path = paths[i - 1];
     if ((path.directory ? remove_dir(path.path) : remove_file(path.path)) != 0) ok = false;
@@ -102,6 +103,7 @@ inline bool unpack(const struct SassHrx* archive, const std::string& root, std::
 {
   if (create_dir(root) != 0) { error = "cannot create new output directory: " + root; return false; }
   if (created) created->push_back(CreatedPath{root, true});
+  // Only directories created by this extraction may be reused on EEXIST.
   std::set<std::string> directories;
   directories.insert(root);
   for (size_t i = 0; i < sass_hrx_get_count(archive); ++i) {

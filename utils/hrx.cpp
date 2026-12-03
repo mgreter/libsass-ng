@@ -45,6 +45,7 @@ static int usage()
 int main(int argc, char** argv)
 {
 #ifdef _WIN32
+  // Pack and cat must write exact bytes without Windows newline translation.
   if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
     std::cerr << "cannot configure binary standard output\n";
     return 1;

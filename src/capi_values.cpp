@@ -54,6 +54,7 @@ extern "C" {
   static struct SassValue* make_warning_impl(const char* msg);
 
   // The new length-aware APIs reject NUL rather than silently truncating.
+  // NULL plus zero length denotes an empty value, not an absent value.
   static SassContentStatus prepareValueContent(const char* data, size_t length, char** out)
   {
     SassContentStatus status = copyContent(data, length, out);

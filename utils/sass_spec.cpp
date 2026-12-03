@@ -190,6 +190,7 @@ std::string normalized_text(std::string s)
 std::string normalized_diagnostic(std::string s, const std::string& work, const std::string& virtual_root)
 {
   s = normalized_text(s);
+  // Replace only the work-root spelling; global slash conversion would corrupt CSS escapes in diagnostics.
   std::string paths[2] = {work, work};
   std::replace(paths[0].begin(), paths[0].end(), '\\', '/');
   std::replace(paths[1].begin(), paths[1].end(), '/', '\\');
@@ -318,6 +319,7 @@ SassVfsStatus ADDCALL reload_fixture_archive(void* opaque, SassHrx** out) {
   try {
     ArchiveProvider* provider = static_cast<ArchiveProvider*>(opaque);
     std::string data;
+    // Detect archive changes after the VFS has indexed its original contents.
     if (!read_file(provider->disk_path, data) || data.size() != provider->length ||
         fingerprint(data) != provider->fingerprint) return SASS_VFS_LOAD_FAILED;
     SassHrxStatus status = sass_hrx_parse_copy(data.data(), data.size(), out, NULL);
@@ -344,6 +346,7 @@ enum SassVfsStatus ADDCALL load_fixture(void* opaque, SassVfsBuffer* buffer)
 }
 struct FixtureVfs {
   SassVfs* vfs;
+  // Registered callback cookies need stable addresses until the VFS is destroyed.
   std::list<VfsFixture> fixtures;
   FixtureVfs() : vfs(sass_vfs_create()) {
     if (vfs && sass_vfs_set_file_limit(vfs, 2048) != SASS_VFS_OK) { sass_vfs_delete(vfs); vfs = NULL; }
@@ -377,6 +380,7 @@ struct FixtureVfs {
       std::string base = root + "/" + names[i].substr(0, names[i].size() - 4);
       SassVfsStatus mounted = sass_vfs_mount_hrx(vfs, base.c_str(), NULL, archive, provider.get(), reload_fixture_archive, destroy_fixture_archive);
       if (mounted != SASS_VFS_OK) { error = base + ": " + sass_vfs_get_status_message(mounted); return false; }
+      // A successful mount takes ownership of both the archive and its reload cookie.
       owned.release(); provider.release();
     }
     return true;
@@ -467,6 +471,8 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
   return r;
 }
 
+// Parent and workers are the same executable: strings are length-prefixed and bounded,
+// so arbitrary diagnostic bytes cannot be mistaken for protocol boundaries.
 bool write_number(FILE* f, unsigned int n) { return std::fwrite(&n, sizeof(n), 1, f) == 1; }
 bool read_number(FILE* f, unsigned int& n) { return std::fread(&n, sizeof(n), 1, f) == 1; }
 bool write_string(FILE* f, const std::string& s) {
@@ -507,6 +513,7 @@ int worker_main(unsigned int index, unsigned int count) {
   bool ok = read_string(in, root) && read_number(in, total) && total <= 1000000u;
   FixtureVfs fixtures;
   if (ok && !fixtures.initialize(root, error)) { std::cerr << error << "\n"; ok = false; }
+  // Every worker consumes the same manifest, but runs only its modulo partition.
   for (unsigned int i = 0; ok && i < total; ++i) {
     Archive archive; Case c;
     ok = read_case(in, c, archive);
@@ -585,6 +592,7 @@ bool spawn_worker(const std::string& executable, unsigned int index, unsigned in
       DuplicateHandle(GetCurrentProcess(), parent_err, GetCurrentProcess(), &err, 0, TRUE, DUPLICATE_SAME_ACCESS) && bytes) {
     si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(&storage[0]);
     initialized = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &bytes) != FALSE;
+    // Restrict inheritance to this child's endpoints, so other pipes can reach EOF.
     HANDLE inherited[] = { in_read, out_write, err };
     si.StartupInfo.hStdInput = in_read; si.StartupInfo.hStdOutput = out_write; si.StartupInfo.hStdError = err;
     std::string narrow = args.str();
@@ -798,6 +806,7 @@ int main(int argc, char** argv)
     std::cerr << snapshot_error << "\n"; return 2;
   }
   if (cases.size() > 1000000u) { std::cerr << "too many cases\n"; return 2; }
+  // Keep received results if a worker crashes; unreturned cases remain failures.
   std::vector<Result> results(cases.size());
   for (size_t i = 0; i < cases.size(); ++i) {
     results[i].name = make_name(cases[i].archive->path, cases[i].dir);
@@ -830,6 +839,7 @@ int main(int argc, char** argv)
       size_t current = active.fetch_add(1) + 1, previous = peak.load();
       while (current > previous && !peak.compare_exchange_weak(previous, current)) {}
       bool write_ok = false;
+      // Feed the manifest while draining results: either pipe can fill first.
       std::thread writer;
       try {
         if (child.input) {
@@ -842,6 +852,7 @@ int main(int argc, char** argv)
       } catch (const std::exception&) { if (child.input) std::fclose(child.input); child.input = NULL; }
       bool read_ok = child.output != NULL;
       while (read_ok) {
+        // EOF is valid only between records; a truncated record is a protocol error.
         int first = std::fgetc(child.output);
         if (first == EOF) { if (std::ferror(child.output)) read_ok = false; break; }
         if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }

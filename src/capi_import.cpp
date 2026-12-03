@@ -75,7 +75,8 @@ extern "C" {
 
   // Create single import entry returned by the custom importer inside the list.
   // Note: source/srcmap can be empty to let LibSass do the file resolving.
-  // Note: we take ownership of the passed `source` and `srcmap` memory.
+  // This private helper consumes its LibSass-allocated copies even on failure;
+  // the public take variant transfers the caller buffers only on success.
   static struct SassImport* make_import_impl(const char* imp_path, const char* abs_path,
     char* source, char* srcmap, enum SassImportSyntax format)
   {
@@ -147,6 +148,7 @@ extern "C" {
   enum SassContentStatus ADDCALL sass_make_import_take(const char* imp_path, const char* abs_path,
     SassBuffer source, SassBuffer srcmap, SassImportSyntax format, struct SassImport** out)
   {
+    // The pair is one transaction, and each allocation must be released once.
     if (source.bytes && source.bytes == srcmap.bytes) {
       if (out) *out = nullptr;
       return SASS_CONTENT_INVALID_ARGUMENT;

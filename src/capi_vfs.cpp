@@ -42,6 +42,7 @@ struct Backing {
     else release_buffer(bytes, size, release, release_cookie);
     if (owned && destroy) { try { destroy(cookie); } catch (...) {} }
   }
+  /* Without a source to reload from, resident content cannot be reclaimed. */
   bool reloadable() const { return hrx ? (hrx_loader != NULL || !disk_path.empty()) : (loader != NULL || content_loader != NULL || disk); }
 };
 struct Entry {
@@ -97,11 +98,14 @@ struct SassVfs {
 };
 struct SassVfsView { std::shared_ptr<Backing> backing; const char* data; size_t length; };
 namespace Sass {
+/* Compiler lookup caches depend on every ancestor link remaining unchanged. */
 void freeze_vfs_parents(SassVfs* vfs) {
   for (; vfs; vfs = vfs->parent) vfs->parent_frozen = true;
 }
 }
 namespace {
+/* The caller resolves against the requesting base once. Cached disk fallback
+ * entries must not hide explicit registrations in ancestors. */
 template <class Vfs>
 Vfs* explicit_owner(Vfs* vfs, const std::string& path) {
   for (; vfs; vfs = vfs->parent) {
@@ -147,6 +151,8 @@ void drop(SassVfs* vfs, Backing& backing) {
 }
 SassVfsStatus room(SassVfs* vfs, size_t size, Backing* replaced = NULL) {
   size_t bytes = vfs->bytes, files = vfs->lru.size();
+  /* Preflight all victims before eviction so a limit failure leaves the cache
+   * unchanged. A replaced archive remains resident if other entries share it. */
   std::vector<Backing*> victims;
   if (replaced && replaced->loaded && replaced->refs == 1) { bytes -= replaced->size; --files; }
   if ((vfs->byte_limit && size > vfs->byte_limit) || size > static_cast<size_t>(-1) - bytes)
@@ -212,6 +218,7 @@ SassVfsStatus register_owned(SassVfs* vfs, const char* path, char* bytes, size_t
   catch (...) { if (inserted) vfs->entries.erase(entry); throw; }
   if (status != SASS_VFS_OK) { if (inserted) vfs->entries.erase(entry); return status; }
   if (present) unlink_entry(vfs, old);
+  /* Only now does the backing take responsibility for releasing the bytes. */
   backing->bytes = bytes; backing->release = release; backing->release_cookie = release_cookie;
   backing->size = length; backing->loaded = true;
   entry->second.backing = backing; entry->second.index = 0;
@@ -476,6 +483,8 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
   if (!vfs || !path || !out) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
+    /* Keep the local iterator for the common no-parent path and for fallback;
+     * an explicit ancestor wins over fallback without re-resolving its base. */
     std::map<std::string, Entry>::iterator it = vfs->entries.find(resolved);
     if (vfs->parent && (it == vfs->entries.end() || it->second.backing->fallback)) {
       for (SassVfs* ancestor = vfs->parent; ancestor; ancestor = ancestor->parent) {
@@ -491,6 +500,8 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
       disk.backing->disk_path = resolved; disk.backing->refs = 1;
       it = vfs->entries.emplace(resolved, disk).first;
     }
+    /* vfs and it now identify the same owner: loading, LRU accounting and
+     * view pins all apply to that backing, not to the requesting child. */
     std::shared_ptr<Backing> backing = it->second.backing;
     if (!backing->loaded) {
       ProviderBuffer content;
