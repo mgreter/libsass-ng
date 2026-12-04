@@ -8,6 +8,7 @@
 #include <sass.h>
 #include "hrx_filesystem.hpp"
 #include "progress.hpp"
+#include "text_diff.hpp"
 #include <iomanip>
 #include <algorithm>
 #include <climits>
@@ -185,9 +186,13 @@ bool ends(const std::string& s, const std::string& suffix)
 { return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0; }
 std::string normalized_text(std::string s)
 {
-  size_t pos = 0;
-  while ((pos = s.find("\r\n", pos)) != std::string::npos) s.erase(pos, 1);
-  while (!s.empty() && s[s.size() - 1] == '\n') s.erase(s.size() - 1);
+  size_t write = 0;
+  for (size_t read = 0; read < s.size(); ++read) {
+    if (s[read] == '\r' && read + 1 < s.size() && s[read + 1] == '\n') continue;
+    s[write++] = s[read];
+  }
+  while (write && s[write - 1] == '\n') --write;
+  s.resize(write);
   return s;
 }
 std::string normalized_diagnostic(std::string s, const std::string& work, const std::string& virtual_root)
@@ -198,19 +203,24 @@ std::string normalized_diagnostic(std::string s, const std::string& work, const 
   std::replace(paths[0].begin(), paths[0].end(), '\\', '/');
   std::replace(paths[1].begin(), paths[1].end(), '/', '\\');
   for (size_t i = 0; i < 2; ++i) {
-    size_t pos = 0;
-    while (!paths[i].empty() && (pos = s.find(paths[i], pos)) != std::string::npos) {
+    if (paths[i].empty() || s.find(paths[i]) == std::string::npos) continue;
+    std::string rewritten;
+    rewritten.reserve(s.size());
+    size_t start = 0, pos;
+    while ((pos = s.find(paths[i], start)) != std::string::npos) {
+      rewritten.append(s, start, pos - start);
       size_t end = pos + paths[i].size();
-      if (pos > 0) {
-        char before = s[pos - 1];
-        if ((before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z') ||
-            (before >= '0' && before <= '9') || before == '_' || before == '-' ||
-            before == '.' || before == '/' || before == '\\') { pos = end; continue; }
-      }
-      if (end < s.size() && s[end] != '/' && s[end] != '\\' && s[end] != ':' && s[end] != '\n' && s[end] != ' ') { pos = end; continue; }
-      s.replace(pos, paths[i].size(), virtual_root);
-      pos += virtual_root.size();
+      const char before = rewritten.empty() ? '\0' : rewritten[rewritten.size() - 1];
+      const bool bad_before = (before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z') ||
+        (before >= '0' && before <= '9') || before == '_' || before == '-' ||
+        before == '.' || before == '/' || before == '\\';
+      const bool bad_after = end < s.size() && s[end] != '/' && s[end] != '\\' && s[end] != ':' && s[end] != '\n' && s[end] != ' ';
+      if (bad_before || bad_after) rewritten.append(s, pos, paths[i].size());
+      else rewritten += virtual_root;
+      start = end;
     }
+    rewritten.append(s, start, std::string::npos);
+    s.swap(rewritten);
   }
   return s;
 }
@@ -538,7 +548,7 @@ bool vfs_text(SassVfs* vfs, const std::string& path, std::string& text, bool& pr
   return true;
 }
 
-Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
+Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs, size_t columns = 80)
 {
   Result r; r.name = make_name(test.archive->path, test.dir);
   if (!test.unsupported.empty()) { r.kind = Result::UNSUPPORTED; r.detail = test.unsupported; return r; }
@@ -592,22 +602,36 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs)
     const char* actual_warning = sass_compiler_get_warn_string(compiler);
     const SassError* e = sass_compiler_get_error(compiler);
     const char* actual_error = e ? sass_error_get_formatted(e) : NULL;
-    std::string complete_error = actual_warning ? actual_warning : "";
-    if (actual_error) complete_error += actual_error;
+    std::string expected, actual;
+    const char* mismatch = NULL;
     if (!output && !expected_error) { r.kind = Result::FAIL; r.detail = "missing expected output or error"; }
     else if (failed != (expected_error != NULL)) { r.kind = Result::FAIL; r.detail = failed ? "unexpected compilation error" : "expected compilation error"; }
-    else if (failed && normalized_diagnostic(complete_error, work, virtual_root) != normalized_diagnostic(*expected_error, work, virtual_root)) {
-      r.kind = Result::FAIL; r.detail = "formatted error mismatch\nexpected:\n" + normalized_diagnostic(*expected_error, work, virtual_root) + "\nactual:\n" + normalized_diagnostic(complete_error, work, virtual_root);
-    } else if (!failed && normalized_text(actual_output ? actual_output : "") != normalized_text(*output)) {
-      r.kind = Result::FAIL; r.detail = "CSS mismatch\nexpected:\n" + normalized_text(*output) + "\nactual:\n" + normalized_text(actual_output ? actual_output : "");
-    } else if (!failed && !(test.options.warning_todo && test.mode == DEFAULT_TODO) && normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root) != normalized_diagnostic(warning ? *warning : "", work, virtual_root)) {
-      r.kind = Result::FAIL; r.detail = "warning mismatch\nexpected:\n" + normalized_diagnostic(warning ? *warning : "", work, virtual_root) + "\nactual:\n" + normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
-    } else r.kind = Result::PASS;
+    else {
+      if (failed) {
+        std::string complete_error = actual_warning ? actual_warning : "";
+        if (actual_error) complete_error += actual_error;
+        expected = normalized_diagnostic(*expected_error, work, virtual_root);
+        actual = normalized_diagnostic(complete_error, work, virtual_root);
+        mismatch = "formatted error mismatch";
+      } else {
+        expected = normalized_text(*output);
+        actual = normalized_text(actual_output ? actual_output : "");
+        mismatch = "CSS mismatch";
+      }
+      if (expected == actual && !failed && !(test.options.warning_todo && test.mode == DEFAULT_TODO)) {
+        expected = normalized_diagnostic(warning ? *warning : "", work, virtual_root);
+        actual = normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
+        mismatch = "warning mismatch";
+      }
+      r.kind = expected == actual ? Result::PASS : Result::FAIL;
+    }
     // Upstream probes the whole comparison, including CSS and errors, for warning todos.
     if (test.mode == PROBE_TODO && (test.options.todo || test.options.warning_todo)) {
       if (r.kind == Result::PASS) { r.kind = Result::FAIL; r.detail = "unnecessary todo: test unexpectedly passed"; }
       else if (test.options.todo) { r.kind = Result::TODO; r.detail.clear(); }
       else { r.kind = Result::PASS; r.detail.clear(); }
+    } else if (r.kind == Result::FAIL && mismatch) {
+      r.detail = std::string(mismatch) + "\n" + SassTextDiff::format(expected, actual, columns);
     }
     sass_delete_compiler(compiler);
   }
@@ -652,8 +676,9 @@ int worker_main(unsigned int index, unsigned int count) {
   if (_setmode(_fileno(stdin), _O_BINARY) == -1 || _setmode(_fileno(stdout), _O_BINARY) == -1) return 1;
 #endif
   FILE* in = stdin; FILE* out = stdout;
-  unsigned int total = 0; std::string root, error;
-  bool ok = read_string(in, root) && read_number(in, total) && total <= 1000000u;
+  unsigned int total = 0, columns = 0; std::string root, error;
+  bool ok = read_string(in, root) && read_number(in, total) && total <= 1000000u &&
+    read_number(in, columns) && columns >= 1 && columns <= 160;
   FixtureVfs fixtures;
   if (ok && !fixtures.initialize(root, error)) { std::cerr << error << "\n"; ok = false; }
   // Every worker consumes the same manifest, but runs only its modulo partition.
@@ -666,7 +691,7 @@ int worker_main(unsigned int index, unsigned int count) {
       write_string(out, "") && std::fflush(out) == 0;
     if (!ok) break;
     Result r;
-    try { r = run_case(c, root, fixtures.vfs); }
+    try { r = run_case(c, root, fixtures.vfs, columns); }
     catch (const std::exception& e) { r.kind = Result::FAIL; r.detail = std::string("runner exception: ") + e.what(); }
     catch (...) { r.kind = Result::FAIL; r.detail = "unknown runner exception"; }
     ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail) && std::fflush(out) == 0;
@@ -785,6 +810,7 @@ bool spawn_worker(const std::string& executable, unsigned int index, unsigned in
 }
 #ifdef SASS_SPEC_TESTING
 bool test_capture_cli = false;
+unsigned int test_diff_columns = 0;
 unsigned int test_case_milliseconds = 1000;
 unsigned int test_protocol_milliseconds = 30000;
 bool test_fail_watchdog = false;
@@ -1031,6 +1057,10 @@ int main(int argc, char** argv)
 #else
     isatty(fileno(stdout)) != 0;
 #endif
+  unsigned int diff_columns = static_cast<unsigned int>(SassTextDiff::display_width(terminal, terminal ? Terminal::getColumns() : 0));
+#ifdef SASS_SPEC_TESTING
+  if (test_diff_columns) diff_columns = test_diff_columns;
+#endif
   std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
   size_t completed = 0, progress_failed = 0, progress_unsupported = 0, previous_width = 0;
@@ -1128,7 +1158,8 @@ int main(int argc, char** argv)
                 std::fclose(child.input); return;
               }
 #endif
-              write_ok = write_string(child.input, root) && write_number(child.input, static_cast<unsigned int>(cases.size()));
+              write_ok = write_string(child.input, root) && write_number(child.input, static_cast<unsigned int>(cases.size())) &&
+                write_number(child.input, diff_columns);
               for (size_t i = 0; write_ok && i < cases.size(); ++i)
                 write_ok = write_case(child.input, cases[i]) && write_number(child.input, done[i] ? 0u : 1u);
               if (std::fclose(child.input) != 0) write_ok = false;

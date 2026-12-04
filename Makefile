@@ -385,7 +385,7 @@ install-hrx-util: $(HRX_EXE) | $(DESTDIR)$(PREFIX)/bin
 
 SPEC_NATIVE_EXE := bin/test-specs$(if $(filter Windows,$(UNAME)),.exe,)
 CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
-$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp lib/libsass.a | bin
+$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp utils/text_diff.hpp lib/libsass.a | bin
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
 spec spec-native: $(SPEC_NATIVE_EXE)
 SASS_TEST_TIMEOUT ?=

@@ -27,8 +27,125 @@ static void escaped_css_mismatch_is_not_hidden()
   sass_vfs_delete(vfs);
   assert(result.kind == Result::FAIL);
   assert(result.detail.find("CSS mismatch") != std::string::npos);
-  assert(result.detail.find("a//b") != std::string::npos);
-  assert(result.detail.find("a\\\\b") != std::string::npos);
+  assert(result.detail.find("//b") != std::string::npos);
+  assert(result.detail.find("\\\\\\\\b") != std::string::npos);
+}
+
+static void text_diff_formatting()
+{
+  assert(SassTextDiff::display_width(false, 120) == 80);
+  assert(SassTextDiff::display_width(true, 0) == 80);
+  assert(SassTextDiff::display_width(true, 1) == 1);
+  assert(SassTextDiff::display_width(true, 40) == 39);
+  assert(SassTextDiff::display_width(true, 250) == 160);
+  const std::string diff = SassTextDiff::format("first\nold\n\nlast", "first\nnew\ninsert\n\nlast", 53);
+  const std::string border = "+" + std::string(51, '-') + "+\n";
+  const std::string exact = border + "|   | expected" + std::string(11, ' ') + " |   | actual" + std::string(13, ' ') + " |\n" + border +
+    "| 1 | first" + std::string(14, ' ') + " | 1 | first" + std::string(14, ' ') + " |\n" +
+    "| 2 - old" + std::string(16, ' ') + " | 2 + new" + std::string(16, ' ') + " |\n" +
+    "|   | " + std::string(19, ' ') + " | 3 + insert" + std::string(13, ' ') + " |\n" +
+    "| 3 | " + std::string(19, ' ') + " | 4 | " + std::string(19, ' ') + " |\n" +
+    "| 4 | last" + std::string(15, ' ') + " | 5 | last" + std::string(15, ' ') + " |\n" + border;
+  assert(diff == exact);
+  std::istringstream rows(diff); std::string row; size_t count = 0;
+  while (std::getline(rows, row)) { assert(row.size() == 53); assert(row[0] == '|' || row[0] == '+'); assert(row[52] == '|' || row[52] == '+'); ++count; }
+  assert(count == 9);
+  const std::string header = border + "|   | expected" + std::string(11, ' ') + " |   | actual" + std::string(13, ' ') + " |\n" + border;
+  assert(SassTextDiff::format("", "added", 53) == header +
+    "|   | " + std::string(19, ' ') + " | 1 + added" + std::string(14, ' ') + " |\n" + border);
+  assert(SassTextDiff::format("removed", "", 53) == header +
+    "| 1 - removed" + std::string(12, ' ') + " |   | " + std::string(19, ' ') + " |\n" + border);
+  const std::string narrow = SassTextDiff::format("old", "new", 30);
+  const std::string narrow_border = "+" + std::string(28, '-') + "+\n";
+  const std::string narrow_header = narrow_border + "| E   | expected" + std::string(12, ' ') + " |\n" +
+    "| A   | actual" + std::string(14, ' ') + " |\n" + narrow_border;
+  assert(narrow == narrow_header + "| E 1 - old" + std::string(17, ' ') + " |\n" +
+    "| A 1 + new" + std::string(17, ' ') + " |\n" + narrow_border);
+  const std::string narrow_added = SassTextDiff::format("", "added", 30);
+  assert(narrow_added == narrow_header + "| E   | " + std::string(20, ' ') + " |\n| A 1 + added" + std::string(15, ' ') + " |\n" + narrow_border);
+  const std::string narrow_removed = SassTextDiff::format("removed", "", 30);
+  assert(narrow_removed == narrow_header + "| E 1 - removed" + std::string(13, ' ') + " |\n| A   | " + std::string(20, ' ') + " |\n" + narrow_border);
+  assert(SassTextDiff::format("same\nold", "same\nnew", 30) == narrow_header +
+    "| E 1 | same" + std::string(16, ' ') + " |\n| A 1 | same" + std::string(16, ' ') + " |\n" +
+    "| E 2 - old" + std::string(17, ' ') + " |\n| A 2 + new" + std::string(17, ' ') + " |\n" + narrow_border);
+  SassTextDiff::Table two_digits(53, 2);
+  SassTextDiff::Line nine = {0, 3, 9}, ten = {0, 3, 10};
+  two_digits.row("old", &nine, "new", &ten, '!', 0);
+  assert(two_digits.out == border + "|    | expected" + std::string(10, ' ') + " |    | actual" + std::string(12, ' ') + " |\n" + border +
+    "|  9 - old" + std::string(15, ' ') + " | 10 + new" + std::string(15, ' ') + " |\n");
+  std::istringstream narrow_rows(narrow);
+  while (std::getline(narrow_rows, row)) assert(row.size() == 30);
+  assert(SassTextDiff::format("x", "y", 1).find(std::string(24, '-')) != std::string::npos);
+  for (size_t width = 26; width <= 160; ++width) {
+    std::istringstream sizes(SassTextDiff::format("abcdef\n\nx", "abcdef\nwide\nx", width));
+    const size_t expected_width = width >= 52 && width % 2 == 0 ? width - 1 : width;
+    while (std::getline(sizes, row)) assert(row.size() == expected_width);
+  }
+  std::string bytes = "\xE2\x98\x83";
+  bytes += static_cast<char>(0xff); bytes += '\0'; bytes += "\t\\ ";
+  const std::string rendered = SassTextDiff::format(bytes, "other", 160);
+  assert(rendered.find("\\u{2603}\\xFF\\x00\\t\\\\\\x20") != std::string::npos);
+  const std::string long_line(1024 * 1024, 'x');
+  const std::string truncated = SassTextDiff::format(long_line, long_line + "y");
+  assert(truncated.size() < 2000 && truncated.find("~y") != std::string::npos);
+  assert(SassTextDiff::format(long_line, "other").find("~") != std::string::npos);
+  const std::string wide_prefix = "\xF0\x9F\x98\x80\xF0\x9F\x98\x80\xF0\x9F\x98\x80";
+  assert(SassTextDiff::format(wide_prefix + "x", wide_prefix + "y", 53).find("~y") != std::string::npos);
+  assert(SassTextDiff::format(std::string(20, '\\') + "x", std::string(20, '\\') + "y", 53).find("~y") != std::string::npos);
+  assert(SassTextDiff::format("~", "x").find("\\x7E") != std::string::npos);
+  std::string lines;
+  for (size_t i = 0; i < 1000; ++i) lines += "x\n";
+  assert(SassTextDiff::format(lines, "other").find("[diff truncated]") != std::string::npos);
+  assert(normalized_text("a\r\n\r\nb\n\n") == "a\n\nb");
+  assert(normalized_text("a\r\rb\r") == "a\r\rb\r");
+}
+
+static void text_diff_number_width()
+{
+  std::string prefix;
+  for (size_t i = 0; i < 7; ++i) prefix += "same\n";
+  std::string out = SassTextDiff::format(prefix + "old\nend", prefix + "new\nend", 53);
+  assert(out.find("| 8 - old") != std::string::npos && out.find("| 9 | end") != std::string::npos);
+  prefix += "same\n";
+  out = SassTextDiff::format(prefix + "old\nend", prefix + "new\nend", 53);
+  assert(out.find("|  9 - old") != std::string::npos && out.find("| 10 | end") != std::string::npos);
+  out = SassTextDiff::format(prefix + "end", prefix + "insert\nend", 53);
+  assert(out.find("|  9 + insert") != std::string::npos);
+  assert(out.find("|  9 | end") != std::string::npos && out.find("| 10 | end") != std::string::npos);
+  out = SassTextDiff::format(prefix + "insert\nend", prefix + "end", 53);
+  assert(out.find("|  9 - insert") != std::string::npos && out.find(" |    | ") != std::string::npos);
+  assert(out.find("| 10 | end") != std::string::npos && out.find("|  9 | end") != std::string::npos);
+  for (size_t i = 8; i < 97; ++i) prefix += "same\n";
+  out = SassTextDiff::format(prefix + "old\nend", prefix + "new\nend", 53);
+  assert(out.find("| 98 - old") != std::string::npos && out.find("| 99 | end") != std::string::npos);
+  prefix += "same\n";
+  out = SassTextDiff::format(prefix + "old\nend", prefix + "new\nend", 53);
+  assert(out.find("|  99 - old") != std::string::npos && out.find("| 100 | end") != std::string::npos);
+  out = SassTextDiff::format(prefix + "old\nend", prefix + "new\nend", 30);
+  assert(out.find("| E  99 - old") != std::string::npos && out.find("| A 100 | end") != std::string::npos);
+  std::string many;
+  for (size_t i = 0; i < 200; ++i) many += "line\n";
+  out = SassTextDiff::format(many, "", 53);
+  assert(out.find("|  1 - line") != std::string::npos && out.find("| 80 - line") != std::string::npos);
+  assert(out.find("| 81 - line") == std::string::npos && out.find("[diff truncated]") != std::string::npos);
+  out = SassTextDiff::format("", many, 53);
+  assert(out.find("|  1 + line") != std::string::npos && out.find("| 80 + line") != std::string::npos);
+  assert(out.find("| 81 + line") == std::string::npos && out.find("[diff truncated]") != std::string::npos);
+  std::string large_prefix;
+  for (size_t i = 0; i < 100000; ++i) large_prefix += "x\n";
+  out = SassTextDiff::format(large_prefix + "old", large_prefix + "new", 53);
+  assert(out.find("|  99999 | x") != std::string::npos && out.find("| 100001 - old") != std::string::npos);
+  SassTextDiff::Line huge = {0, 1, static_cast<size_t>(100000000)};
+  assert(SassTextDiff::digits(huge.number) == 9);
+  assert(SassTextDiff::number(&huge, 9) == "100000000");
+  const size_t max_number = static_cast<size_t>(-1);
+  SassTextDiff::Line maximum = {0, 1, max_number};
+  assert(SassTextDiff::number(&maximum, SassTextDiff::digits(max_number)) == std::to_string(max_number));
+  SassTextDiff::Table table(26, SassTextDiff::digits(huge.number));
+  table.row("x", &huge, "y", &huge, '!', 0);
+  assert(table.width == 29 && table.out.find("| E 100000000 - x") != std::string::npos);
+  std::istringstream lines(table.out); std::string line;
+  while (std::getline(lines, line)) assert(line.size() == table.width);
 }
 
 static void diagnostic_normalization_preserves_escapes()
@@ -39,6 +156,13 @@ static void diagnostic_normalization_preserves_escapes()
   assert(normalized_text("a\\b\r\n") != normalized_text("a/b\n"));
   assert(normalized_diagnostic("C:/work/rooted/a", "C:/work/root", "/spec") == "C:/work/rooted/a");
   assert(normalized_diagnostic("differentC:/work/root/a", "C:/work/root", "/spec") == "differentC:/work/root/a");
+  assert(normalized_diagnostic("/root/root /root/file x/root/file /rooted", "/root", "/spec") ==
+    "/spec/root /spec/file x/root/file /rooted");
+  std::string repeated;
+  for (size_t i = 0; i < 10000; ++i) repeated += "/root/a\r\n";
+  const std::string result = normalized_diagnostic(repeated, "/root", "/spec");
+  assert(result.size() == 10000 * 8 - 1);
+  assert(result.substr(0, 8) == "/spec/a\n");
 }
 
 static void spec_categories()
@@ -323,9 +447,14 @@ static void cli_subprocess_output()
   assert(cli_run("--timeout", out) != 0 && out.find("requires an argument") != std::string::npos);
   const std::string common = "--root=runner-cli-fixture ";
   assert(cli_run(common + "--jobs=2", out) != 0);
-  assert(out.find("FAIL bad: CSS mismatch") != std::string::npos);
+  assert(out.find("FAIL bad: CSS mismatch\n+") != std::string::npos);
+  assert(out.find("| expected") != std::string::npos && out.find("| actual") != std::string::npos);
+  assert(out.find("wrong") != std::string::npos && out.find("a {") != std::string::npos);
   assert(out.find("PASS ") == std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(out.find("cases=3 pass=2 fail=1") != std::string::npos);
+  assert(cli_run_process(common + "--filter=bad --jobs=1", out) != 0);
+  assert(normalized_text(out).find("CSS mismatch\n+" + std::string(77, '-') + "+\n") != std::string::npos);
+  assert(out.find("cases=1 pass=0 fail=1") != std::string::npos);
   assert(cli_run("-r runner-cli-fixture -j 1 -v -- -dash", out) == 0);
   assert(out.find("PASS -dash") != std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
@@ -339,6 +468,39 @@ static void cli_subprocess_output()
   assert(cli_run(common + "--filter good good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "--filter good ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
   assert(cli_run(common + "-f good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_diagnostic_diffs()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-diffs-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* archive =
+    "<===> warning/input.scss\n@warn 'actual';\na {b: c}\n"
+    "<===> warning/output.css\na {\n  b: c;\n}\n"
+    "<===> warning/warning\nexpected warning\n"
+    "<===> error/input.scss\n@warn 'before';\n@error 'actual';\n"
+    "<===> error/error\nexpected warning\nError: expected error\n";
+  cli_file(created, root + "/diffs.hrx", archive);
+  std::string out;
+  for (int jobs = 1; jobs <= 2; ++jobs) {
+    const std::string j = jobs == 1 ? "-j1" : "-j2";
+    assert(cli_run("--root=runner-diffs-fixture " + j, out) != 0);
+    assert(out.find("FAIL diffs.hrx:warning: warning mismatch\n+") != std::string::npos);
+    assert(out.find("FAIL diffs.hrx:error: formatted error mismatch\n+") != std::string::npos);
+    assert(out.find("expected warning") != std::string::npos && out.find("expected error") != std::string::npos);
+    assert(out.find("WARNING:") != std::string::npos && out.find("Error: ") != std::string::npos);
+    assert(out.find("cases=2 pass=0 fail=2") != std::string::npos);
+  }
+  test_diff_columns = static_cast<unsigned int>(SassTextDiff::display_width(true, 40));
+  assert(cli_run("--root=runner-diffs-fixture -j2", out) != 0);
+  assert(out.find("warning mismatch\n+" + std::string(37, '-') + "+\n") != std::string::npos);
+  assert(out.find("| E 1 - expected warning") != std::string::npos);
+  assert(out.find("| A 1 + WARNING:") != std::string::npos);
+  assert(out.find("cases=2 pass=0 fail=2") != std::string::npos);
+  test_diff_columns = 0;
   assert(hrx_fs::cleanup(created));
 }
 
@@ -684,9 +846,9 @@ int main(int argc, char** argv)
   }
   test_executable = absolute_path(argv[0]);
   typedef void (*Suite)();
-  const char* names[] = { "subprocess", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
+  const char* names[] = { "subprocess", "diffs", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
     "timeout-case", "timeout-protocol", "timeout-disabled", "timeout-raised", "timeout-startup", "timeout-watchdog" };
-  const Suite suites[] = { cli_subprocess_output, cli_attached_options, cli_worker_failures, cli_todo_modes,
+  const Suite suites[] = { cli_subprocess_output, cli_diagnostic_diffs, cli_attached_options, cli_worker_failures, cli_todo_modes,
     cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override,
     cli_timeout_case, cli_timeout_protocol, cli_timeout_disabled, cli_timeout_raised, cli_timeout_startup, cli_timeout_watchdog };
   const size_t count = sizeof(suites) / sizeof(suites[0]);
@@ -719,6 +881,8 @@ int main(int argc, char** argv)
   TEST_RUN(writer_sigpipe_is_thread_local());
 #endif
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
+  TEST_RUN(text_diff_formatting());
+  TEST_RUN(text_diff_number_width());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(progress_formatting());
   TEST_RUN(spec_categories());

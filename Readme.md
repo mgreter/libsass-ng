@@ -181,7 +181,28 @@ be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 The runner compares complete warnings and errors (including warnings
 before an error), normalizing line endings and trailing newlines; this is
 stricter than matching warning identifiers alone. CSS comparison also retains
-internal blank lines, unlike upstream's newline collapsing. It uses
+internal blank lines, unlike upstream's newline collapsing. Mismatches show a
+bordered comparison of normalized lines, expected on the left and actual on
+the right. The separator after each line number and a space is `-` for removed
+expected text, `+` for added actual text, and `|` otherwise. Paired changes use
+both `-` and `+`; the middle divider remains `|`. An empty number field denotes
+an absent line, distinct from a numbered blank line. Both
+sides share a right-aligned number width sized to the largest displayed number,
+including context and insertion/deletion rows. The parent detects stdout terminal
+width once and passes it to workers; redirected output uses an 80-column fallback,
+as does a nonpositive width report. LibSass's
+terminal API uses its default width when detection fails. Tables use at most 160 columns and
+leave the last terminal column unused. Below 52 columns, rows are stacked and
+labeled `E` and `A`; the minimum table width is 26, or larger if needed for very
+large line numbers, which can exceed an extremely narrow terminal. Backslashes,
+tabs, control bytes, literal tildes, trailing spaces
+and invalid UTF-8 bytes are escaped; valid Unicode is shown as `\u{HEX}` so borders
+remain aligned independent of terminal character widths. `~` marks omitted line text.
+The greedy alignment uses limited lookahead and may not be a minimal diff.
+Display is limited to 80 comparison rows after the first difference plus two
+preceding context rows. Long changed lines may show an excerpt near the first
+differing byte; a truncated diff is marked. These limits affect presentation
+only, not comparison. It uses
 LibSass-specific expectations when present. A canonical output/error pair or a
 LibSass-specific output/error pair is rejected as conflicting, even when probing a todo; a
 LibSass-specific expectation may override the opposite canonical kind.
