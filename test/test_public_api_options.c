@@ -4,6 +4,19 @@
 #include <stdio.h>
 #include <string.h>
 #include <sass.h>
+#ifdef _WIN32
+#include <io.h>
+#define test_dup _dup
+#define test_dup2 _dup2
+#define test_close _close
+#define test_fileno _fileno
+#else
+#include <unistd.h>
+#define test_dup dup
+#define test_dup2 dup2
+#define test_close close
+#define test_fileno fileno
+#endif
 
 struct OptionState { int booleans; bool boolean_values[2]; int strings; char values[4][64]; };
 static struct OptionState* state;
@@ -126,15 +139,35 @@ static void check_stdin_argument(void)
   struct SassCompiler* compiler = new_compiler();
   struct SassGetOpt* parser = new_parser(compiler);
   const char* args[] = { "--", "output.css" };
+  const char* source = ".stdin-test { value: from-stdin; }\n";
   const struct SassImport* input;
+  FILE* fixture = tmpfile();
+  int stdin_fd = test_fileno(stdin);
+  int saved_stdin = test_dup(stdin_fd);
+  assert(fixture != NULL && saved_stdin >= 0);
+  assert(fwrite(source, 1, strlen(source), fixture) == strlen(source));
+  assert(fflush(fixture) == 0);
+  rewind(fixture);
+  assert(test_dup2(test_fileno(fixture), stdin_fd) == stdin_fd);
+  clearerr(stdin);
 
   sass_getopt_populate_arguments(parser);
   parse_args(parser, args, sizeof(args) / sizeof(args[0]));
   sass_delete_getopt(parser);
+  assert(test_dup2(saved_stdin, stdin_fd) == stdin_fd);
+  assert(test_close(saved_stdin) == 0);
+  assert(fclose(fixture) == 0);
+  clearerr(stdin);
   assert(sass_compiler_get_status(compiler) == 0);
   input = sass_compiler_get_entry_point(compiler);
   assert(input != NULL && strcmp(sass_import_get_imp_path(input), "stream://stdin") == 0);
   assert(strcmp(sass_compiler_get_output_path(compiler), "output.css") == 0);
+  sass_compiler_parse(compiler);
+  sass_compiler_compile(compiler);
+  sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) == 0);
+  assert(sass_compiler_get_output_string(compiler) != NULL);
+  assert(strstr(sass_compiler_get_output_string(compiler), "value: from-stdin") != NULL);
   sass_delete_compiler(compiler);
 }
 
