@@ -146,11 +146,12 @@ PLUGIN_FIXTURES := $(TEST_BUILD_DIR)/plugin-fixtures/fixture.$(PLUGIN_EXT) $(TES
 .SECONDARY: $(C_OBJECTS)
 NATIVE_TEST_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 NATIVE_TEST_ARGS ?=
+SASS_TEST_TIMEOUT ?=
 NATIVE_RUNNER := $(TEST_BUILD_DIR)/test-native$(EXEEXT)
 NATIVE_BUILD_BINARIES := $(if $(filter yes,$(TEST_WRAP)),$(BINARIES),$(filter-out $(TEST_BUILD_DIR)/test_json_library$(EXEEXT),$(BINARIES)))
 
 test: build-suites
->@$(TEST_RUN_ENV) "$(abspath $(NATIVE_RUNNER))" --jobs $(NATIVE_TEST_JOBS) $(NATIVE_TEST_ARGS)
+>@$(TEST_RUN_ENV) "$(abspath $(NATIVE_RUNNER))" --jobs $(NATIVE_TEST_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(NATIVE_TEST_ARGS)
 
 define NATIVE_MANIFEST
 $(abspath $(TEST_BUILD_DIR))

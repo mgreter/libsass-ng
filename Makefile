@@ -378,15 +378,16 @@ CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
 $(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp lib/libsass.a | bin
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
 spec spec-native: $(SPEC_NATIVE_EXE)
+SASS_TEST_TIMEOUT ?=
 test-spec-native: $(SPEC_NATIVE_EXE)
-	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --jobs 4
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root test/spec-runner-fixtures --jobs 4 $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)")
 
 SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 SASS_SPEC_ARGS ?=
 test-full: SASS_SPEC_MODE = --run-todo
 test-probe: SASS_SPEC_MODE = --probe-todo
 test-specs test-full test-probe: $(SPEC_NATIVE_EXE)
-	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
+	$(if $(CMD_SHELL),$(subst /,\,$(SPEC_NATIVE_EXE)),$(SPEC_NATIVE_EXE)) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 
 # Sequence the aggregates so recursive native builds cannot rewrite the archive
 # while the spec executable is linking.

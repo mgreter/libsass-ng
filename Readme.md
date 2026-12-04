@@ -78,10 +78,12 @@ return a failure status.
 With `make -j24 test-specs`, the runner uses up to 24 workers (one by default).
 Override this with `SASS_SPEC_JOBS`; pass runner selection/output options through
 `SASS_SPEC_ARGS` (for example, `SASS_SPEC_ARGS="--filter precision --verbose"`).
-Each spec case has a 30-second timeout by default; `--timeout 120` changes it
-and `--timeout 0` disables the case timeout. Worker startup and incomplete protocol
-records retain a separate 30-second deadline. Timed-out cases fail and remaining
-cases continue. `make test-full` adds `--run-todo`; `make test-probe` adds `--probe-todo`.
+Each spec case and each native suite has a 30-second timeout by default; use
+`SASS_TEST_TIMEOUT=120` with make to change it for both runners, or
+`SASS_TEST_TIMEOUT=0` to disable it. An explicit `--timeout` in `SASS_SPEC_ARGS`
+or `NATIVE_TEST_ARGS` takes precedence for that runner. Spec worker startup and
+incomplete protocol records retain a separate 30-second deadline. Timed-out tests
+fail and remaining tests continue. `make test-full` adds `--run-todo`; `make test-probe` adds `--probe-todo`.
 
 ### HRX utility
 

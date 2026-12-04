@@ -96,8 +96,10 @@ Windows) launches the executables directly in a separate bounded worker pool.
 `NATIVE_TEST_JOBS` sets the worker limit (by default the numeric make `-j` limit,
 or one); `NATIVE_TEST_ARGS` passes runner options, for example
 `NATIVE_TEST_ARGS="--verbose --filter hash"`. Filtering matches suite names
-case-sensitively. Each suite has a 30-second timeout by default; use `--timeout 120`
-to change it or `--timeout 0` to disable it. Timed-out suites fail and remaining
+case-sensitively. Each suite has a 30-second timeout by default; set
+`SASS_TEST_TIMEOUT=2` to use two seconds or `SASS_TEST_TIMEOUT=0` to disable it.
+An explicit `--timeout` in `NATIVE_TEST_ARGS` takes precedence. The timeout covers
+the entire suite, not individual assertions. Timed-out suites fail and remaining
 suites continue. After building, invoke the runner directly with `--help` for its
 options; it reads `test-native.manifest` beside the executable and does not invoke
 make. The manifest records the build configuration and fixture location, so rebuild
@@ -207,15 +209,20 @@ behavior. Native tests do not support cross-compiling without a runnable host ta
 Initialize the included checkout with `git submodule update --init sass-spec`.
 From LibSass or SassC, use `make -j24 test-specs` for the native spec runner or
 `make -j24 test` for both native and spec tests. Spec workers follow the numeric
-make job limit (one by default); `SASS_SPEC_JOBS` overrides it. `SASS_SPEC_ARGS`
-passes runner options, such as `SASS_SPEC_ARGS="--filter precision --verbose"`.
-Known complete-diagnostic mismatches currently make the full spec run fail;
-they are not suppressed by the aggregate.
+make job limit (one by default); `SASS_SPEC_JOBS` overrides it. Set
+`SASS_TEST_TIMEOUT=2` to limit each spec case to two seconds (default 30;
+`0` disables the case timeout). Worker startup and incomplete protocol records
+retain a separate 30-second deadline. `SASS_SPEC_ARGS` passes runner options,
+such as `SASS_SPEC_ARGS="--filter precision --verbose"`; a `--timeout` there
+comes later and overrides `SASS_TEST_TIMEOUT`. Known complete-diagnostic mismatches
+currently make the full spec run fail; they are not suppressed by the aggregate.
 
 `make test-full` runs todos as ordinary tests; `make test-probe` reports
 unexpectedly passing todos. Both use the native runner and accept the same
-`SASS_SPEC_PATH`, `SASS_SPEC_JOBS`, and `SASS_SPEC_ARGS` overrides. Autotools'
-`make check` and `test-interactive` retain the Node.js runner.
+`SASS_SPEC_PATH`, `SASS_SPEC_JOBS`, `SASS_TEST_TIMEOUT`, and `SASS_SPEC_ARGS`
+overrides. The plain-make `test-spec-native` fixture target also accepts
+`SASS_TEST_TIMEOUT`. Autotools' `make check` and `test-interactive` retain the
+Node.js runner and do not use this variable.
 
 ```bash
 make -C libsass -j5 test-probe SASS_SPEC_PATH=/absolute/path/to/sass-spec

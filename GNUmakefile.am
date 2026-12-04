@@ -93,11 +93,12 @@ install-hrx-util: bin/hrx-util$(EXEEXT)
 spec spec-native: bin/test-specs$(EXEEXT)
 SASS_SPEC_PATH ?= $(abs_top_srcdir)/sass-spec
 SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
+SASS_TEST_TIMEOUT ?=
 SASS_SPEC_ARGS ?=
 test-full: SASS_SPEC_MODE = --run-todo
 test-probe: SASS_SPEC_MODE = --probe-todo
 test-specs test-full test-probe: bin/test-specs$(EXEEXT)
-	./bin/test-specs$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
+	./bin/test-specs$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 .PHONY: hrx hrx-util install-hrx-util spec spec-native test-specs test-full test-probe
 
 EXTRA_DIST = test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
