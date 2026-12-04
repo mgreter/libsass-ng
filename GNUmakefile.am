@@ -103,7 +103,6 @@ test-specs test-full test-probe: bin/test-specs$(EXEEXT)
 
 EXTRA_DIST = test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c test/test_make_clean.py \
-  test/test_hrx_util.py test/test_hrx_serializer.py test/hrx_roundtrip_check.cpp \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \
   test/spec-runner-fixtures/loose/_other.scss test/spec-runner-fixtures/loose/output.css \
