@@ -40,6 +40,26 @@ static void diagnostic_normalization_preserves_escapes()
   assert(normalized_diagnostic("differentC:/work/root/a", "C:/work/root", "/spec") == "differentC:/work/root/a");
 }
 
+static void spec_categories()
+{
+  Archive archive; archive.hrx = NULL;
+  Case test; test.archive = &archive; test.dir = "nested";
+  archive.files["nested/output.css"] = "";
+  assert(spec_category(test) == REGULAR_SPEC);
+  archive.files["nested/warning"] = "warning text";
+  assert(spec_category(test) == WARNING_SPEC);
+  archive.files["nested/warning-libsass"] = "\r\n";
+  assert(spec_category(test) == REGULAR_SPEC);
+  archive.files["nested/error-libsass"] = "error text";
+  assert(spec_category(test) == ERROR_SPEC);
+  archive.files["nested/output-libsass.css"] = "";
+  assert(spec_category(test) == REGULAR_SPEC);
+  archive.files.clear();
+  archive.files["nested/error"] = "error text";
+  archive.files["nested/warning"] = "warning before error";
+  assert(spec_category(test) == ERROR_SPEC);
+}
+
 static void end_version_is_unsupported()
 {
   Options opt;
@@ -82,19 +102,42 @@ static void metadata_yaml_values()
 
 static void progress_formatting()
 {
-  assert(progress_width(80) == 56);
-  assert(progress_width(100) == 60);
-  assert(progress_width(40) == 28);
-  assert(progress_width(0) == 56);
+  assert(progress_width(80) == 79);
+  assert(progress_width(100) == 79);
+  assert(progress_width(40) == 39);
+  assert(progress_width(0) == 79);
+  assert(progress_width(1) == 0);
+  assert(average_text(std::chrono::milliseconds(1000), 4) == "avg=250.000ms/spec");
+  assert(average_text(std::chrono::milliseconds(1000), 0) == "avg=n/a");
+  const std::string final_line = progress_line(100, 100, 0, "1.0s",
+    average_text(std::chrono::milliseconds(1000), 100), 79);
+  assert(final_line.find("avg=10.000ms/spec") != std::string::npos);
   assert(elapsed_text(std::chrono::milliseconds(1234), 3) == "1.234s");
   assert(elapsed_text(std::chrono::milliseconds(1234), 1) == "1.2s");
-  assert(progress_line(1, 5, 0, "1.2s", "color/alpha", 60) == "1/5 1.2s color/alpha");
-  assert(progress_line(1, 5, 2, "1.2s", "color/alpha", 60) == "1/5 1.2s fail=2 color/alpha");
+  assert(progress_line(1, 5, 0, "1.2s", "color/alpha", 60) == "| 1/5     1.2s  fail=0  color/alpha");
+  assert(progress_line(1, 5, 2, "1.2s", "color/alpha", 60) == "| 1/5     1.2s  fail=2  color/alpha");
+  assert(progress_spinner(std::chrono::milliseconds(0)) == '|');
+  assert(progress_spinner(std::chrono::milliseconds(99)) == '|');
+  assert(progress_spinner(std::chrono::milliseconds(100)) == '/');
+  assert(progress_spinner(std::chrono::milliseconds(200)) == '-');
+  assert(progress_spinner(std::chrono::milliseconds(300)) == '\\');
+  assert(progress_spinner(std::chrono::milliseconds(400)) == '|');
+  assert(progress_line(1, 5, 0, "1.2s", "active", 60, '/')[0] == '/');
+  assert(progress_line(5, 5, 0, "1.2s", "avg=240.000ms/spec", 60, ' ').substr(0, 2) == "  ");
+  const std::string early = progress_line(9, 100, 0, "9.9s", "active", 60);
+  const std::string later = progress_line(100, 100, 10, "1000.0s", "active", 60);
+  assert(early.substr(0, 9) == "|   9/100");
+  assert(later.substr(0, 9) == "| 100/100");
+  assert(early.find("fail=") == later.find("fail="));
+  assert(early.find("fail=0    active") != std::string::npos);
+  assert(later.find("fail=10   active") != std::string::npos);
+  assert(early.find("active") == later.find("active"));
+  assert(early.size() == later.size());
   const std::string name = "core_functions/color/very_long_archive_name.hrx:invalid_argument";
   for (short columns = 1; columns <= 200; ++columns) {
     const size_t width = progress_width(columns);
     const std::string line = progress_line(1000000, 1000000, 1000000, "123456.7s", name, width);
-    assert(line.size() <= width && line.size() <= 60);
+    assert(line.size() <= width && line.size() <= 79);
   }
   const std::string shortened = progress_line(10, 100, 0, "1.2s", name, 56);
   assert(shortened.size() == 56 && shortened.find("...") != std::string::npos);
@@ -153,6 +196,13 @@ static int fake_worker(const std::string& mode)
 #ifdef _WIN32
   _setmode(_fileno(stdout), _O_BINARY);
 #endif
+  if (mode == "slow") {
+    if (!write_number(stdout, 0) || !write_number(stdout, CASE_STARTED) ||
+        !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+    return write_number(stdout, 0) && write_number(stdout, Result::PASS) &&
+      write_string(stdout, "") && std::fflush(stdout) == 0 ? 0 : 1;
+  }
   if (mode == "large") {
     std::string detail(1024 * 1024, 'x');
     return write_number(stdout, 0) && write_number(stdout, Result::FAIL) &&
@@ -247,6 +297,9 @@ static void cli_subprocess_output()
   char* timing_end = NULL;
   assert(std::strtod(timing, &timing_end) >= 0 && timing_end != timing);
   assert(normalized_text(timing_end) == "s");
+  assert(out.find("peak-workers=") == std::string::npos);
+  assert(out.find("avg=") == std::string::npos);
+  assert(normalized_text(out).find("todo=0\nregular=1 warnings=0 errors=0") != std::string::npos);
   const std::string attached_output = out.substr(0, elapsed);
   assert(cli_run(common + "--verbose --jobs=2 --filter=good", out) == 0);
   assert(out.substr(0, out.rfind(" elapsed=")) == attached_output);
@@ -481,6 +534,7 @@ int main(int argc, char** argv)
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(progress_formatting());
+  TEST_RUN(spec_categories());
   TEST_RUN(end_version_is_unsupported());
   TEST_RUN(metadata_yaml_values());
   TEST_RUN(cli_subprocess_output());

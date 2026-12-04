@@ -139,13 +139,23 @@ make test-full SASS_SPEC_ARGS="--filter precision"
 
 Run `--help` for selection and filtering options. `-v`/`--verbose` prints all
 cases without progress. By default an interactive terminal displays live
-carriage-return progress: completed/total, elapsed seconds, failures when present,
-and one currently active case (workers run cases in parallel). Long case names
-are shortened with `...`; the entire line uses at most 70% of the detected terminal
-columns, capped at 60 characters, and adapts on subsequent updates after resizing.
-Redirected output contains failures and the final summary only. The summary adds
-`elapsed=1.234s`, measured with a monotonic clock from runner startup through
-discovery, worker execution and result reporting. Positional arguments always
+carriage-return progress: an ASCII spinner, space-padded completed/total, elapsed
+seconds, and failure count in stable columns, followed by one currently active case
+(workers run cases in parallel). The spinner refreshes every 100ms even while a
+long-running case returns no updates. Long case names are shortened with `...`; the entire line uses up
+to 79 columns, leaving one column free on narrower terminals, and adapts on
+subsequent updates after resizing. On completion, the current case is replaced
+by `avg=0.123ms/spec`.
+Redirected output contains failures and the final summary only. The two-line summary
+reports outcome counts through `todo=` on the first line, followed by `regular=`,
+`warnings=`, `errors=`, and `elapsed=1.234s` on the second, without worker counts or
+an average. Categories count all selected specs (including skips/todos) by their
+implementation-specific expectations: errors first, then nonempty warnings, then
+regular specs. These are spec types, not failure counts. Elapsed wall time is measured with a monotonic
+clock from startup through discovery, worker execution and worker shutdown. The
+average divides this wall time by completed cases (including skips/todos), not
+summed per-case execution time; parallel workers therefore reduce this average.
+It is `avg=n/a` when no case completed. Positional arguments always
 select directories or HRX archives relative to `--root`; missing paths are errors.
 Use `--filter TEXT` (or `-f TEXT`) for literal case-name substring matching.
 Filter matching is case-sensitive on every platform, independently of filesystem

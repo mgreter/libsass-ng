@@ -9,9 +9,9 @@
 #include "hrx_filesystem.hpp"
 #include <iomanip>
 #include <algorithm>
-#include <atomic>
 #include <climits>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
@@ -48,7 +48,17 @@ std::string elapsed_text(Clock::duration elapsed, int precision)
 
 size_t progress_width(short columns)
 {
-  return (std::min)(size_t(60), static_cast<size_t>(columns > 0 ? columns : 80) * 7 / 10);
+  return (std::min)(size_t(79), static_cast<size_t>(columns > 0 ? columns : 80) - 1);
+}
+
+std::string average_text(Clock::duration elapsed, size_t completed)
+{
+  if (!completed) return "avg=n/a";
+  std::ostringstream text;
+  text << "avg=" << std::fixed << std::setprecision(3)
+       << std::chrono::duration<double, std::milli>(elapsed).count() / static_cast<double>(completed)
+       << "ms/spec";
+  return text.str();
 }
 
 std::string shorten_progress(const std::string& text, size_t width)
@@ -62,15 +72,22 @@ std::string shorten_progress(const std::string& text, size_t width)
   return safe.substr(0, head) + "..." + safe.substr(safe.size() - (width - 3 - head));
 }
 
-std::string progress_line(size_t completed, size_t total, size_t failed,
-    const std::string& elapsed, const std::string& current, size_t width)
+char progress_spinner(Clock::duration elapsed)
 {
+  const char frames[] = "|/-\\";
+  return frames[(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() / 100) % 4];
+}
+
+std::string progress_line(size_t completed, size_t total, size_t failed,
+    const std::string& elapsed, const std::string& current, size_t width, char spinner = '|')
+{
+  const int count_width = static_cast<int>(std::to_string(total).size());
   std::ostringstream prefix;
-  prefix << completed << "/" << total << " " << elapsed;
-  if (failed) prefix << " fail=" << failed;
+  prefix << spinner << " " << std::setw(count_width) << completed << "/" << total
+         << "  " << std::setw(7) << elapsed << "  fail=" << std::left << std::setw(count_width) << failed;
   const std::string status = prefix.str();
-  if (current.empty() || status.size() + 1 >= width) return shorten_progress(status, width);
-  return status + " " + shorten_progress(current, width - status.size() - 1);
+  if (current.empty() || status.size() + 2 >= width) return shorten_progress(status, width);
+  return status + "  " + shorten_progress(current, width - status.size() - 2);
 }
 
 struct Archive {
@@ -424,6 +441,19 @@ const std::string* find(const Archive& archive, const std::string& path)
 {
   std::map<std::string, std::string>::const_iterator it = archive.files.find(path);
   return it == archive.files.end() ? NULL : &it->second;
+}
+enum SpecCategory { REGULAR_SPEC, WARNING_SPEC, ERROR_SPEC };
+SpecCategory spec_category(const Case& test)
+{
+  const std::string prefix = test.dir.empty() ? "" : test.dir + "/";
+  const Archive& archive = *test.archive;
+  const bool output_override = find(archive, prefix + "output-libsass.css") != NULL;
+  const bool error_override = !output_override && find(archive, prefix + "error-libsass") != NULL;
+  if (error_override || (!output_override && !find(archive, prefix + "output.css") && find(archive, prefix + "error")))
+    return ERROR_SPEC;
+  const std::string* warning = find(archive, prefix + "warning-libsass");
+  if (!warning) warning = find(archive, prefix + "warning");
+  return warning && !normalized_text(*warning).empty() ? WARNING_SPEC : REGULAR_SPEC;
 }
 std::string make_name(const std::string& archive, const std::string& dir)
 { return archive + (dir.empty() ? "" : ":" + dir); }
@@ -1004,16 +1034,20 @@ int main(int argc, char** argv)
 #else
     isatty(fileno(stdout)) != 0;
 #endif
-  std::atomic<size_t> active(0), peak(0);
   std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
   size_t completed = 0, progress_failed = 0, progress_unsupported = 0, previous_width = 0;
   std::vector<size_t> running(jobs, cases.size());
+  std::condition_variable progress_changed;
+  bool progress_done = false;
+  std::string progress_current;
   const auto show_progress = [&](const std::string& current) {
     if (cli.verbose || !terminal) return;
+    progress_current = current;
+    const Clock::duration elapsed = Clock::now() - started;
     const size_t width = progress_width(Terminal::getColumns());
     const std::string line = progress_line(completed, cases.size(), progress_failed + progress_unsupported,
-      elapsed_text(Clock::now() - started, 1), current, width);
+      elapsed_text(elapsed, 1), current, width, progress_done ? ' ' : progress_spinner(elapsed));
     std::cout << "\r" << line << std::string((std::min)(previous_width, width) > line.size()
       ? (std::min)(previous_width, width) - line.size() : 0, ' ') << std::flush;
     previous_width = line.size();
@@ -1022,13 +1056,19 @@ int main(int argc, char** argv)
   std::vector<int> statuses(jobs, -1);
   std::vector<int> errors(jobs, 0);
   bool launch_error = false;
+  std::thread progress;
   try {
     workers.reserve(jobs);
+    if (!cli.verbose && terminal && jobs) {
+      progress = std::thread([&]() {
+        std::unique_lock<std::mutex> lock(result_mutex);
+        while (!progress_changed.wait_for(lock, std::chrono::milliseconds(100), [&]() { return progress_done; }))
+          show_progress(progress_current);
+      });
+    }
     for (unsigned int j = 0; j < jobs; ++j) workers.push_back(std::thread([&, j]() {
       Child child;
       if (!spawn_worker(argv[0], j, jobs, child)) { errors[j] = 1; return; }
-      size_t current = active.fetch_add(1) + 1, previous = peak.load();
-      while (current > previous && !peak.compare_exchange_weak(previous, current)) {}
       bool write_ok = false;
       // Feed the manifest while draining results: either pipe can fill first.
       std::thread writer;
@@ -1079,11 +1119,20 @@ int main(int argc, char** argv)
         std::lock_guard<std::mutex> lock(result_mutex);
         running[j] = cases.size();
       }
-      active.fetch_sub(1);
-    }));
+      }));
   } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }
   for (size_t j = 0; j < workers.size(); ++j) workers[j].join();
-  if (!cli.verbose && terminal && completed) std::cout << "\n";
+  {
+    std::lock_guard<std::mutex> lock(result_mutex);
+    progress_done = true;
+  }
+  progress_changed.notify_one();
+  if (progress.joinable()) progress.join();
+  const Clock::duration run_elapsed = Clock::now() - started;
+  if (!cli.verbose && terminal && (completed || previous_width)) {
+    show_progress(average_text(run_elapsed, completed));
+    std::cout << "\n";
+  }
   for (unsigned int j = 0; j < jobs; ++j) {
     if (statuses[j] != 0 || errors[j]) {
       std::cerr << "worker " << j << " failed (status " << statuses[j] << ", " << (errors[j] ? "pipe or protocol error" : "process error") << ")\n";
@@ -1091,7 +1140,12 @@ int main(int argc, char** argv)
     }
   }
   size_t passed = 0, failed = launch_error ? 1 : 0, skipped = 0, unsupported = 0, todo = 0;
+  size_t regular_specs = 0, warning_specs = 0, error_specs = 0;
   for (size_t i = 0; i < results.size(); ++i) {
+    const SpecCategory category = spec_category(cases[i]);
+    if (category == ERROR_SPEC) ++error_specs;
+    else if (category == WARNING_SPEC) ++warning_specs;
+    else ++regular_specs;
     const Result& r = results[i];
     const char* label = r.kind == Result::PASS ? "PASS" : r.kind == Result::FAIL ? "FAIL" : r.kind == Result::SKIP ? "SKIP" : r.kind == Result::TODO ? "TODO" : "UNSUPPORTED";
     if (r.kind == Result::PASS) ++passed; else if (r.kind == Result::FAIL) ++failed; else if (r.kind == Result::SKIP) ++skipped; else if (r.kind == Result::TODO) ++todo; else ++unsupported;
@@ -1099,7 +1153,8 @@ int main(int argc, char** argv)
       std::cout << label << " " << r.name << (r.detail.empty() ? "" : ": " + r.detail) << "\n";
   }
   for (size_t i = 0; i < archives.size(); ++i) delete archives[i];
-  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo << " peak-workers=" << peak.load()
-            << " elapsed=" << elapsed_text(Clock::now() - started, 3) << "\n";
+  std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo
+            << "\nregular=" << regular_specs << " warnings=" << warning_specs << " errors=" << error_specs
+            << " elapsed=" << elapsed_text(run_elapsed, 3) << "\n";
   return failed || unsupported || cases.empty() ? 1 : 0;
 }
