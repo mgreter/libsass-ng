@@ -72,7 +72,7 @@ repository root:
 
 ```bash
 make -j1 test-native                # build the static library and run native tests
-make -j4 test-native                # same suites; at most four make jobs
+make -j4 test-native                # build and run with up to four workers per phase
 make -C test list                   # exact suite inventory, without executing tests
 make -C test -j4 test_hash_mutation test_public_api_values
 make -C test clean                  # remove only test/build/native by default
@@ -90,18 +90,32 @@ The legacy `test_string_utils` target aliases `test_util_string` without running
 it twice if both names are requested.
 
 Each suite is a phony make target, so a second invocation really executes the
-tests even when no recompilation is needed. GNU make's jobserver schedules both
-compilation and suite execution; there is no separate unbounded runner or nested
-`make -j`. Existing fixed-size thread/ownership tests retain their threads.
+tests even when no recompilation is needed. The aggregate first builds all suite
+binaries using make's jobserver, then `test/build/native/test-native` (`.exe` on
+Windows) launches the executables directly in a separate bounded worker pool.
+`NATIVE_TEST_JOBS` sets the worker limit (by default the numeric make `-j` limit,
+or one); `NATIVE_TEST_ARGS` passes runner options, for example
+`NATIVE_TEST_ARGS="--verbose --filter hash"`. Filtering matches suite names
+case-sensitively. Each suite has a 30-second timeout by default; use `--timeout 120`
+to change it or `--timeout 0` to disable it. Timed-out suites fail and remaining
+suites continue. After building, invoke the runner directly with `--help` for its
+options; it reads `test-native.manifest` beside the executable and does not invoke
+make. The manifest records the build configuration and fixture location, so rebuild
+it after relocating the checkout or changing configuration. `TEST_BUILD_DIR` selects
+an alternative build directory. Interactive output shows a spinner, completed count,
+elapsed time, failures and an active suite; redirected output shows failures, skips
+and the summary.
+On completion, the live line reports wall time per completed suite, including skips.
+Use `--verbose` for every suite's captured output. The summary counts suites, not
+individual cases. Suite logs are retained under `test/build/native/runner-logs`.
 Suites run in private working directories below `test/build/native/run`, with
 separate `output.log` files and copied read-only module fixtures. Plugin fixtures
-are built once and passed by absolute path. Output identifies every suite start,
-pass, failure, and explicitly unsupported test. Fully unsupported programs return
+are built once and passed by absolute path. Fully unsupported programs return
 77 and are reported as `SUITE SKIP`, not `SUITE PASS`; partial skips remain visible
-inside the suite output. `make -k test` can continue other
-suites after a failure; the overall exit status remains nonzero. Separate,
-independently launched make processes must use distinct `TEST_BUILD_DIR` values
-and must not concurrently rebuild the same library (use prebuilt archives).
+in verbose output and suite logs. Failures are printed and the overall exit status
+remains nonzero. Individual make targets retain their detailed output. Separate,
+independently launched make processes or runners must use distinct `TEST_BUILD_DIR`
+values and must not concurrently rebuild the same library (use prebuilt archives).
 Do not run `clean` concurrently with tests in the same build directory.
 
 The repository-authored, MIT-licensed `test/test.h` and `test/test.hpp` provide

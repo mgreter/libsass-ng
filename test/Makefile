@@ -88,6 +88,10 @@ PLUGIN_LIBS :=
 ifeq ($(CMD_SHELL),)
 TEST_RUNTIME_PATH ?= $(dir $(shell command -v $(firstword $(CXX))))
 TEST_RUN_ENV = PATH="$$(cygpath -u '$(TEST_RUNTIME_PATH)'):$$PATH"
+NATIVE_RUNTIME_DIR := $(shell cygpath -m '$(TEST_RUNTIME_PATH)')
+endif
+ifneq ($(CMD_SHELL),)
+NATIVE_RUNTIME_DIR := $(if $(TEST_RUNTIME_PATH),$(TEST_RUNTIME_PATH),$(dir $(subst \,/,$(firstword $(shell where $(firstword $(CXX)))))))
 endif
 # Late-thread teardown deliberately exercises deep recursive destruction.
 THREAD_STACK_FLAGS := -Wl,--stack,67108864
@@ -105,7 +109,7 @@ endif
 
 # Probe the actual linker, not the compiler's brand. Users may disable wrapping.
 ifeq ($(TEST_WRAP),auto)
-TEST_LINKER_VERSION := $(shell $(CXX) -Wl,--version || echo __LINKER_PROBE_FAILED__)
+TEST_LINKER_VERSION := $(shell $(CXX) -Wl,--version 2>&1 || echo __LINKER_PROBE_FAILED__)
 ifneq ($(findstring __LINKER_PROBE_FAILED__,$(TEST_LINKER_VERSION)),)
 $(error Linker version probe failed; check the toolchain or set TEST_WRAP=no)
 endif
@@ -137,11 +141,38 @@ BINARIES := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(NATIVE_TESTS)
 C_OBJECTS := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix .o,$(C_TESTS)))
 PLUGIN_FIXTURES := $(TEST_BUILD_DIR)/plugin-fixtures/fixture.$(PLUGIN_EXT) $(TEST_BUILD_DIR)/plugin-fixtures/no-version.$(PLUGIN_EXT)
 
-.PHONY: test list clean library FORCE $(NATIVE_TESTS) test_string_utils
+.PHONY: test build-suites list clean library FORCE $(NATIVE_TESTS) test_string_utils
 .DELETE_ON_ERROR:
 .SECONDARY: $(C_OBJECTS)
-test: $(NATIVE_TESTS)
->@echo Native test aggregate completed: $(words $(NATIVE_TESTS)) suites, see explicit SKIP diagnostics.
+NATIVE_TEST_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
+NATIVE_TEST_ARGS ?=
+NATIVE_RUNNER := $(TEST_BUILD_DIR)/test-native$(EXEEXT)
+NATIVE_BUILD_BINARIES := $(if $(filter yes,$(TEST_WRAP)),$(BINARIES),$(filter-out $(TEST_BUILD_DIR)/test_json_library$(EXEEXT),$(BINARIES)))
+
+test: build-suites
+>@$(TEST_RUN_ENV) "$(abspath $(NATIVE_RUNNER))" --jobs $(NATIVE_TEST_JOBS) $(NATIVE_TEST_ARGS)
+
+define NATIVE_MANIFEST
+$(abspath $(TEST_BUILD_DIR))
+$(abspath module-comment-fixtures)
+$(TEST_WRAP)
+$(if $(EXEEXT),$(EXEEXT),none)
+$(if $(filter .exe,$(EXEEXT)),$(firstword $(CXX)),-)
+$(if $(NATIVE_RUNTIME_DIR),$(NATIVE_RUNTIME_DIR),-)
+$(PLUGIN_EXT)
+$(NATIVE_TESTS)
+endef
+build-suites: $(NATIVE_BUILD_BINARIES) $(PLUGIN_FIXTURES) $(NATIVE_RUNNER) $(if $(CMD_SHELL),$(TEST_BUILD_DIR)/cmd_runner.exe)
+>$(file >$(TEST_BUILD_DIR)/test-native.manifest,$(NATIVE_MANIFEST))
+ifneq ($(CMD_SHELL),)
+>@if not exist "$(subst /,\,$(TEST_BUILD_DIR)/runner-logs)" mkdir "$(subst /,\,$(TEST_BUILD_DIR)/runner-logs)"
+else
+>@mkdir -p "$(TEST_BUILD_DIR)/runner-logs"
+endif
+
+$(NATIVE_RUNNER): native_runner.cpp ../utils/progress.hpp Makefile $(LIBSASS_TEST_LIB) $(TEST_BUILD_DIR)/.config | $(TEST_BUILD_DIR)
+>$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(if $(filter .exe,$(EXEEXT)),-static) -o "$@" "$<" $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+
 list:
 ifneq ($(CMD_SHELL),)
 >@$(foreach suite,$(NATIVE_TESTS),echo $(suite) & ) rem
@@ -214,6 +245,7 @@ $(TEST_BUILD_DIR)/test_api_995$(EXEEXT): private override LDFLAGS += $(API_995_F
 $(TEST_BUILD_DIR)/test_api_followups_faults$(EXEEXT): private override LDFLAGS += $(API_FOLLOWUP_FLAGS)
 $(TEST_BUILD_DIR)/test_api_public_reachability$(EXEEXT): private override LDFLAGS += $(API_REALLOC_FLAGS)
 $(TEST_BUILD_DIR)/test_hash_entropy_failure$(EXEEXT): private override LDFLAGS += $(HASH_ENTROPY_FLAGS)
+test_native_runner: $(NATIVE_RUNNER)
 
 # The release-only JSON implementation must retain its disabled assertions.
 $(TEST_BUILD_DIR)/test_json$(EXEEXT) $(TEST_BUILD_DIR)/test_json_release$(EXEEXT): $(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp | $(TEST_BUILD_DIR)
@@ -239,7 +271,7 @@ $(TEST_BUILD_DIR)/plugin-fixtures/no-version.$(PLUGIN_EXT): plugin_fixture.c | $
 $(TEST_BUILD_DIR)/test_plugin_loading$(EXEEXT): private override LDLIBS += $(PLUGIN_LIBS)
 test_plugin_loading: $(PLUGIN_FIXTURES)
 
-# Each suite is a make job with private files, not a nested worker pool.
+# Individual targets retain their existing private working directories and logs.
 RUN_TESTS := $(filter-out test_harness,$(NATIVE_TESTS))
 ifneq ($(TEST_WRAP),yes)
 RUN_TESTS := $(filter-out test_json_library,$(RUN_TESTS))

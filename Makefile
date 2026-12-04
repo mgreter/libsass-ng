@@ -237,6 +237,9 @@ debug-shared: shared
 lib:
 	$(MKDIR) lib
 
+bin:
+	$(MKDIR) bin
+
 lib/libsass.a: $(COBJECTS) $(OBJECTS) | lib
 	$(RM) $@
 	$(AR) rcvs $@ $(COBJECTS) $(OBJECTS)
@@ -359,14 +362,20 @@ sassc: $(SASSC_BIN)
 version: $(SASSC_BIN)
 	$(SASSC_BIN) -v
 
-HRX_EXE := lib/hrx$(if $(filter Windows,$(UNAME)),.exe,)
-$(HRX_EXE): utils/hrx.cpp utils/hrx_filesystem.hpp lib/libsass.a
+HRX_EXE := bin/hrx-util$(if $(filter Windows,$(UNAME)),.exe,)
+$(HRX_EXE): utils/hrx.cpp utils/hrx_filesystem.hpp lib/libsass.a | bin
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a $(LDLIBS)
-hrx: $(HRX_EXE)
+hrx hrx-util: $(HRX_EXE)
 
-SPEC_NATIVE_EXE := lib/sass-spec$(if $(filter Windows,$(UNAME)),.exe,)
+$(DESTDIR)$(PREFIX)/bin: | $(DESTDIR)$(PREFIX)
+	$(MKDIR) "$(if $(CMD_SHELL),$(subst /,\,$@),$@)"
+
+install-hrx-util: $(HRX_EXE) | $(DESTDIR)$(PREFIX)/bin
+	$(INSTALL) -v -m0755 "$(HRX_EXE)" "$(DESTDIR)$(PREFIX)/bin/$(notdir $(HRX_EXE))"
+
+SPEC_NATIVE_EXE := bin/test-specs$(if $(filter Windows,$(UNAME)),.exe,)
 CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
-$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp lib/libsass.a
+$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp lib/libsass.a | bin
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
 spec spec-native: $(SPEC_NATIVE_EXE)
 test-spec-native: $(SPEC_NATIVE_EXE)
@@ -410,11 +419,11 @@ lib-opts-static:
 lib-opts-shared:
 	@echo -L"$(SASS_LIBSASS_PATH)/lib -lsass"
 
-.PHONY: all static shared sassc hrx spec spec-native \
+.PHONY: all static shared sassc hrx hrx-util spec spec-native \
         version install-headers \
         clean clean-all clean-objects \
         debug debug-static debug-shared \
-        install install-static install-shared \
+        install install-static install-shared install-hrx-util \
         lib-opts lib-opts-shared lib-opts-static \
         lib-file lib-file-shared lib-file-static \
         test test-native test-specs test-spec-native test-full test-probe

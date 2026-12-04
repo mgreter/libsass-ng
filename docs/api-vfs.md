@@ -1,6 +1,6 @@
 ## Virtual filesystem
 
-The optional native spec runner (`lib/sass-spec`, or `lib\sass-spec.exe`
+The optional native spec runner (`bin/test-specs`, or `bin\test-specs.exe`
 on Windows) uses this public API. See the [native runner guide](../Readme.md#native-sass-spec-runner).
 
 Include `<sass/vfs.h>` or `<sass.h>`. `sass_vfs_create()` sets a 64 MiB payload

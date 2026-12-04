@@ -1,3 +1,4 @@
+#define SASS_SPEC_TESTING 1
 #define main sass_spec_runner_entry
 #include "../utils/sass_spec.cpp"
 #undef main
@@ -146,6 +147,7 @@ static void progress_formatting()
 }
 
 static std::string test_executable;
+static std::string test_cli_log = "runner-cli-output.txt";
 
 FILE* open_binary(const std::string& path, bool write) {
 #ifdef _WIN32
@@ -167,9 +169,9 @@ static void cli_file(std::vector<hrx_fs::CreatedPath>& created, const std::strin
   assert(std::fclose(f) == 0);
 }
 
-static int cli_run(const std::string& args, std::string& output)
+static int cli_run_process(const std::string& args, std::string& output)
 {
-  const std::string log = "runner-cli-output.txt";
+  const std::string& log = test_cli_log;
   assert(file_exists(log) == 0);
   std::string command = "\"" + test_executable + "\" --cli-test " + args + " > " + log + " 2>&1";
 #ifdef _WIN32
@@ -178,6 +180,37 @@ static int cli_run(const std::string& args, std::string& output)
   int status = std::system(command.c_str());
   assert(read_file(log, output));
   assert(std::remove(log.c_str()) == 0);
+  return status;
+}
+
+static int cli_run(const std::string& args, std::string& output)
+{
+  // Exercise the real CLI entry repeatedly without an extra shell and process per invocation.
+  // Quoting and exit behavior are also tested through cli_run_process.
+  std::vector<std::string> tokens(1, test_executable);
+  std::string token;
+  bool quoted = false, started = false;
+  for (size_t i = 0; i < args.size(); ++i) {
+    if (args[i] == '"') { quoted = !quoted; started = true; }
+    else if (args[i] == ' ' && !quoted) {
+      if (started) { tokens.push_back(token); token.clear(); started = false; }
+    } else { token += args[i]; started = true; }
+  }
+  assert(!quoted);
+  if (started) tokens.push_back(token);
+  std::vector<char*> argv;
+  for (size_t i = 0; i < tokens.size(); ++i) argv.push_back(const_cast<char*>(tokens[i].c_str()));
+  const int argc = static_cast<int>(argv.size());
+  argv.push_back(NULL);
+  test_capture_cli = true;
+  std::ostringstream capture;
+  std::streambuf* old_out = std::cout.rdbuf(capture.rdbuf());
+  std::streambuf* old_err = std::cerr.rdbuf(capture.rdbuf());
+  int status = sass_spec_runner_entry(argc, argv.data());
+  std::cout.rdbuf(old_out);
+  std::cerr.rdbuf(old_err);
+  test_capture_cli = false;
+  output = capture.str();
   return status;
 }
 
@@ -194,15 +227,9 @@ static void test_worker_mode(const char* mode)
 static int fake_worker(const std::string& mode)
 {
 #ifdef _WIN32
+  _setmode(_fileno(stdin), _O_BINARY);
   _setmode(_fileno(stdout), _O_BINARY);
 #endif
-  if (mode == "slow") {
-    if (!write_number(stdout, 0) || !write_number(stdout, CASE_STARTED) ||
-        !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
-    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-    return write_number(stdout, 0) && write_number(stdout, Result::PASS) &&
-      write_string(stdout, "") && std::fflush(stdout) == 0 ? 0 : 1;
-  }
   if (mode == "large") {
     std::string detail(1024 * 1024, 'x');
     return write_number(stdout, 0) && write_number(stdout, Result::FAIL) &&
@@ -231,10 +258,8 @@ static int fake_worker(const std::string& mode)
   return 1;
 }
 
-static void cli_subprocess_output()
+static void cli_fixture(std::vector<hrx_fs::CreatedPath>& created, const std::string& root)
 {
-  std::vector<hrx_fs::CreatedPath> created;
-  const std::string root = "runner-cli-fixture";
   assert(hrx_fs::create_dir(root) == 0);
   created.push_back(hrx_fs::CreatedPath{root, true});
   const char* dirs[] = { "good", "bad", "-dash" };
@@ -245,8 +270,15 @@ static void cli_subprocess_output()
     cli_file(created, dir + "/input.scss", "a {b: c}\n");
     cli_file(created, dir + "/output.css", i == 1 ? "wrong\n" : "a {\n  b: c;\n}\n");
   }
+}
+
+static void cli_subprocess_output()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-cli-fixture";
+  cli_fixture(created, root);
   std::string out;
-  assert(cli_run("--help", out) == 0 && out.find("usage: sass-spec ") != std::string::npos);
+  assert(cli_run_process("--help", out) == 0 && out.find("usage: test-specs ") != std::string::npos);
   assert(out.find("--work-dir") == std::string::npos);
   assert(out.find("Perl") == std::string::npos && out.find("perl") == std::string::npos);
   const std::string help_output = normalized_text(out);
@@ -255,13 +287,13 @@ static void cli_subprocess_output()
   assert(help_output.find("[PATH ... | FILTER]") == std::string::npos);
   assert(help_output.find("Root defaults to ./sass-spec/spec, or $SASS_SPEC_PATH/spec if set.") != std::string::npos);
   assert(help_output.find("Examples:\n  Run all cases, including todos, with 24 workers:\n"
-    "    sass-spec --run-todo -j24\n"
+    "    test-specs --run-todo -j24\n"
     "  Run a directory and an archive:\n"
-    "    sass-spec directives/import core_functions/color/alpha.hrx\n"
+    "    test-specs directives/import core_functions/color/alpha.hrx\n"
     "  Filter cases within the color directory:\n"
-    "    sass-spec --filter \"alpha\" core_functions/color\n"
+    "    test-specs --filter \"alpha\" core_functions/color\n"
     "  Probe todos matching a filter across the entire root:\n"
-    "    sass-spec --probe-todo --filter=\"precision\"") != std::string::npos);
+    "    test-specs --probe-todo --filter=\"precision\"") != std::string::npos);
   assert(help_output.find("quotes are handled") == std::string::npos);
   assert(cli_run("--unknown", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run("--work-dir=runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
@@ -269,6 +301,11 @@ static void cli_subprocess_output()
   assert(file_exists("runner-cli-work") == 0);
   assert(cli_run("--jobs", out) != 0 && out.find("requires an argument") != std::string::npos);
   assert(cli_run("--jobs=0", out) != 0 && out.find("1 to 256") != std::string::npos);
+  assert(help_output.find("--timeout") != std::string::npos);
+  const char* invalid_timeout[] = { "-1", "+1", "1.5", "abc", "999999999999999999999" };
+  for (size_t i = 0; i < sizeof(invalid_timeout) / sizeof(invalid_timeout[0]); ++i)
+    assert(cli_run(std::string("--timeout=") + invalid_timeout[i], out) != 0 && out.find("--timeout must") != std::string::npos);
+  assert(cli_run("--timeout", out) != 0 && out.find("requires an argument") != std::string::npos);
   const std::string common = "--root=runner-cli-fixture ";
   assert(cli_run(common + "--jobs=2", out) != 0);
   assert(out.find("FAIL bad: CSS mismatch") != std::string::npos);
@@ -279,17 +316,27 @@ static void cli_subprocess_output()
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "--filter=GOOD", out) != 0);
   assert(out.find("cases=0") != std::string::npos);
-  assert(cli_run(common + "--filter \"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run(common + "--filter=\"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run_process(common + "--filter \"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run_process(common + "--filter=\"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
   assert(cli_run(common + "--filter ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "--filter good good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "--filter good ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
   assert(cli_run(common + "-f good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run("-rrunner-cli-fixture -j24 -fgood", out) == 0);
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_attached_options()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-attached-fixture";
+  cli_fixture(created, root);
+  const std::string common = "--root=" + root + " ";
+  std::string out;
+  assert(cli_run("-rrunner-attached-fixture -j24 -fgood", out) == 0);
   assert(out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run("-rrunner-cli-fixture -vj2 -fgood", out) == 0);
+  assert(cli_run("-rrunner-attached-fixture -vj2 -fgood", out) == 0);
   assert(out.find("PASS good") != std::string::npos);
   const size_t elapsed = out.rfind(" elapsed=");
   assert(elapsed != std::string::npos);
@@ -305,13 +352,23 @@ static void cli_subprocess_output()
   assert(out.substr(0, out.rfind(" elapsed=")) == attached_output);
   assert(cli_run(common + "-vj 2 -fgood", out) == 0 && out.find("PASS good") != std::string::npos);
   assert(cli_run(common + "-j=2 -fgood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
-  assert(cli_run("-vh", out) == 0 && out.find("usage: sass-spec") != std::string::npos);
+  assert(cli_run("-vh", out) == 0 && out.find("usage: test-specs") != std::string::npos);
   assert(cli_run(common + "-j-1", out) != 0 && out.find("1 to 256") != std::string::npos);
   assert(cli_run(common + "-j0", out) != 0 && out.find("1 to 256") != std::string::npos);
   assert(cli_run(common + "-xj24", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run(common + "-j --", out) != 0 && out.find("requires an argument") != std::string::npos);
   assert(cli_run(common + "-v -- -dash", out) == 0 && out.find("PASS -dash") != std::string::npos);
   assert(cli_run(common + "--unpack-once", out) != 0 && out.find("unrecognized option") != std::string::npos);
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_worker_failures()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-failures-fixture";
+  cli_fixture(created, root);
+  const std::string common = "--root=" + root + " ";
+  std::string out;
   const char* broken[] = { "crash", "truncated", "oversized", "duplicate", "invalid-index", "duplicate-start", "unfinished-start" };
   for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); ++i) {
     test_worker_mode(broken[i]);
@@ -324,10 +381,8 @@ static void cli_subprocess_output()
   assert(cli_run(common + "--jobs=1", out) != 0);
   assert(out.find(std::string(1024 * 1024, 'x')) != std::string::npos);
   test_worker_mode("");
-
   assert(hrx_fs::cleanup(created));
 }
-
 
 static void cli_todo_modes()
 {
@@ -376,6 +431,17 @@ static void cli_todo_modes()
   assert(cli_run(common + "--run-todo --filter=todo-fail", out) != 0);
   assert(cli_run(common + "--run-todo --probe-todo", out) != 0 && out.find("conflict") != std::string::npos);
   assert(cli_run(common + "--run-todo=invalid", out) != 0);
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_todo_overrides()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-todo-extra-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const std::string common = "--root=" + root + " --verbose ";
+  std::string out;
   const char* extra =
     "<===> options.yml\n:todo: [libsass]\n"
     "<===> override/input.scss\na {b: c}\n"
@@ -522,26 +588,91 @@ static void cli_version_override()
   assert(hrx_fs::cleanup(created));
 }
 
+#ifndef _WIN32
+static void writer_sigpipe_is_thread_local()
+{
+  struct sigaction before, after;
+  assert(sigaction(SIGPIPE, NULL, &before) == 0);
+  int fds[2];
+  assert(pipe(fds) == 0);
+  assert(close(fds[0]) == 0);
+  bool blocked = false; ssize_t written = 0; int error = 0;
+  std::thread writer([&]() {
+    blocked = block_writer_sigpipe();
+    if (blocked) { written = write(fds[1], "x", 1); error = errno; }
+    close(fds[1]);
+  });
+  writer.join();
+  assert(blocked && written == -1 && error == EPIPE);
+  assert(sigaction(SIGPIPE, NULL, &after) == 0);
+  assert(before.sa_handler == after.sa_handler && before.sa_flags == after.sa_flags);
+}
+#endif
+
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
     const char* mode = std::getenv("SASS_SPEC_TEST_WORKER");
     return mode && *mode ? fake_worker(mode) : sass_spec_runner_entry(argc, argv);
   }
-  if (argc > 1 && std::string(argv[1]) == "--cli-test") { argv[1] = argv[0]; return sass_spec_runner_entry(argc - 1, argv + 1); }
+  if (argc > 1 && std::string(argv[1]) == "--cli-test") {
+    argv[1] = argv[0]; return sass_spec_runner_entry(argc - 1, argv + 1);
+  }
   test_executable = absolute_path(argv[0]);
+  typedef void (*Suite)();
+  const char* names[] = { "subprocess", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version" };
+  const Suite suites[] = { cli_subprocess_output, cli_attached_options, cli_worker_failures, cli_todo_modes,
+    cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override };
+  const size_t count = sizeof(suites) / sizeof(suites[0]);
+  if (argc == 3 && std::string(argv[1]) == "--suite-group") {
+    for (size_t i = 0; i < count; ++i) if (argv[2] == std::string(names[i])) {
+      test_cli_log = std::string("runner-cli-") + names[i] + ".log";
+      TEST_BEGIN();
+      TEST_CASE(names[i], suites[i]);
+      return TEST_END();
+    }
+    return 2;
+  }
   TEST_BEGIN();
+  // Separate processes isolate the CLI globals, environment and fixture paths.
+  std::vector<std::thread> groups;
+  std::vector<int> statuses(count, -1);
+  for (size_t i = 0; i < count; ++i)
+    assert(file_exists(std::string("runner-group-") + names[i] + ".log") == 0);
+  for (size_t i = 0; i < count; ++i) {
+    groups.push_back(std::thread([&, i]() {
+      const std::string log = std::string("runner-group-") + names[i] + ".log";
+      std::string command = "\"" + test_executable + "\" --suite-group " + names[i] + " > " + log + " 2>&1";
+#ifdef _WIN32
+      command = "\"" + command + "\"";
+#endif
+      statuses[i] = std::system(command.c_str());
+    }));
+  }
+#ifndef _WIN32
+  TEST_RUN(writer_sigpipe_is_thread_local());
+#endif
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(progress_formatting());
   TEST_RUN(spec_categories());
   TEST_RUN(end_version_is_unsupported());
   TEST_RUN(metadata_yaml_values());
-  TEST_RUN(cli_subprocess_output());
-  TEST_RUN(cli_todo_modes());
-  TEST_RUN(cli_conflicting_expectations());
-  TEST_RUN(cli_missing_expectations());
-  TEST_RUN(cli_metadata_values());
-  TEST_RUN(cli_version_override());
+  for (size_t i = 0; i < count; ++i) groups[i].join();
+  std::vector<std::string> outputs(count);
+  std::vector<bool> read_ok(count), removed(count);
+  for (size_t i = 0; i < count; ++i) {
+    const std::string log = std::string("runner-group-") + names[i] + ".log";
+    read_ok[i] = read_file(log, outputs[i]);
+    removed[i] = std::remove(log.c_str()) == 0;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    TEST_CASE(names[i], [&]() {
+      assert(read_ok[i]);
+      std::cout << outputs[i];
+      assert(removed[i]);
+      assert(statuses[i] == 0);
+    });
+  }
   return TEST_END();
 }

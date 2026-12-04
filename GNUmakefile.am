@@ -77,26 +77,30 @@ test-interactive:
 
 endif
 
-EXTRA_PROGRAMS = hrx lib/sass-spec
-hrx_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
-hrx_LDADD = src/libsass.la
-lib_sass_spec_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp
-lib_sass_spec_LDADD = src/libsass.la -pthread
-lib_sass_spec_CXXFLAGS = $(AM_CXXFLAGS) -pthread
-lib/sass-spec$(EXEEXT): | lib
-lib:
+EXTRA_PROGRAMS = bin/hrx-util bin/test-specs
+bin_hrx_util_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
+bin_hrx_util_LDADD = src/libsass.la
+bin_test_specs_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp
+bin_test_specs_LDADD = src/libsass.la -pthread
+bin_test_specs_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+bin/hrx-util$(EXEEXT) bin/test-specs$(EXEEXT): | bin
+bin:
 	$(MKDIR_P) $@
-spec spec-native: lib/sass-spec$(EXEEXT)
+hrx hrx-util: bin/hrx-util$(EXEEXT)
+install-hrx-util: bin/hrx-util$(EXEEXT)
+	$(MKDIR_P) "$(DESTDIR)$(bindir)"
+	$(LIBTOOL) --mode=install $(INSTALL_PROGRAM) bin/hrx-util$(EXEEXT) "$(DESTDIR)$(bindir)/hrx-util$(EXEEXT)"
+spec spec-native: bin/test-specs$(EXEEXT)
 SASS_SPEC_PATH ?= $(abs_top_srcdir)/sass-spec
 SASS_SPEC_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 SASS_SPEC_ARGS ?=
 test-full: SASS_SPEC_MODE = --run-todo
 test-probe: SASS_SPEC_MODE = --probe-todo
-test-specs test-full test-probe: lib/sass-spec$(EXEEXT)
-	./lib/sass-spec$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
-.PHONY: spec spec-native test-specs test-full test-probe
+test-specs test-full test-probe: bin/test-specs$(EXEEXT)
+	./bin/test-specs$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
+.PHONY: hrx hrx-util install-hrx-util spec spec-native test-specs test-full test-probe
 
-EXTRA_DIST = test/Makefile test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
+EXTRA_DIST = test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \

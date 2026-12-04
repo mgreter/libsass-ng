@@ -7,6 +7,7 @@
 #include "terminal.hpp"
 #include <sass.h>
 #include "hrx_filesystem.hpp"
+#include "progress.hpp"
 #include <iomanip>
 #include <algorithm>
 #include <climits>
@@ -33,62 +34,11 @@
 #include <dirent.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <pthread.h>
 #endif
 
 namespace {
-using Clock = std::chrono::steady_clock;
-
-std::string elapsed_text(Clock::duration elapsed, int precision)
-{
-  std::ostringstream text;
-  text << std::fixed << std::setprecision(precision)
-       << std::chrono::duration<double>(elapsed).count() << "s";
-  return text.str();
-}
-
-size_t progress_width(short columns)
-{
-  return (std::min)(size_t(79), static_cast<size_t>(columns > 0 ? columns : 80) - 1);
-}
-
-std::string average_text(Clock::duration elapsed, size_t completed)
-{
-  if (!completed) return "avg=n/a";
-  std::ostringstream text;
-  text << "avg=" << std::fixed << std::setprecision(3)
-       << std::chrono::duration<double, std::milli>(elapsed).count() / static_cast<double>(completed)
-       << "ms/spec";
-  return text.str();
-}
-
-std::string shorten_progress(const std::string& text, size_t width)
-{
-  std::string safe = text;
-  for (size_t i = 0; i < safe.size(); ++i)
-    if (static_cast<unsigned char>(safe[i]) < 32 || static_cast<unsigned char>(safe[i]) > 126) safe[i] = '?';
-  if (safe.size() <= width) return safe;
-  if (width <= 3) return safe.substr(0, width);
-  const size_t head = (width - 3) / 3;
-  return safe.substr(0, head) + "..." + safe.substr(safe.size() - (width - 3 - head));
-}
-
-char progress_spinner(Clock::duration elapsed)
-{
-  const char frames[] = "|/-\\";
-  return frames[(std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count() / 100) % 4];
-}
-
-std::string progress_line(size_t completed, size_t total, size_t failed,
-    const std::string& elapsed, const std::string& current, size_t width, char spinner = '|')
-{
-  const int count_width = static_cast<int>(std::to_string(total).size());
-  std::ostringstream prefix;
-  prefix << spinner << " " << std::setw(count_width) << completed << "/" << total
-         << "  " << std::setw(7) << elapsed << "  fail=" << std::left << std::setw(count_width) << failed;
-  const std::string status = prefix.str();
-  if (current.empty() || status.size() + 2 >= width) return shorten_progress(status, width);
-  return status + "  " + shorten_progress(current, width - status.size() - 2);
-}
+using namespace SassProgress;
 
 struct Archive {
   std::string path;
@@ -708,8 +658,9 @@ int worker_main(unsigned int index, unsigned int count) {
   // Every worker consumes the same manifest, but runs only its modulo partition.
   for (unsigned int i = 0; ok && i < total; ++i) {
     Archive archive; Case c;
-    ok = read_case(in, c, archive);
-    if (!ok || i % count != index) continue;
+    unsigned int selected = 0;
+    ok = read_case(in, c, archive) && read_number(in, selected) && selected <= 1;
+    if (!ok || !selected || i % count != index) continue;
     ok = write_number(out, i) && write_number(out, CASE_STARTED) &&
       write_string(out, "") && std::fflush(out) == 0;
     if (!ok) break;
@@ -722,15 +673,16 @@ int worker_main(unsigned int index, unsigned int count) {
   return ok ? 0 : 1;
 }
 struct CommandLine {
-  std::string root, filter, jobs_text;
+  std::string root, filter, jobs_text, timeout_text;
   std::vector<std::string> paths;
   bool help, verbose, run_todo, probe_todo;
-  CommandLine() : jobs_text("1"), help(false), verbose(false), run_todo(false), probe_todo(false) {}
+  CommandLine() : jobs_text("1"), timeout_text("30"), help(false), verbose(false), run_todo(false), probe_todo(false) {}
 };
 CommandLine* command_line = NULL;
 void cli_root(SassGetOpt*, SassOptionValue v) { command_line->root = v.string ? v.string : ""; }
 void cli_filter(SassGetOpt*, SassOptionValue v) { command_line->filter = v.string ? v.string : ""; }
 void cli_jobs(SassGetOpt*, SassOptionValue v) { command_line->jobs_text = v.string ? v.string : ""; }
+void cli_timeout(SassGetOpt*, SassOptionValue v) { command_line->timeout_text = v.string ? v.string : ""; }
 void cli_help(SassGetOpt*, SassOptionValue v) { command_line->help = v.boolean; }
 void cli_verbose(SassGetOpt*, SassOptionValue v) { command_line->verbose = v.boolean; }
 void cli_run_todo(SassGetOpt*, SassOptionValue v) { command_line->run_todo = v.boolean; }
@@ -830,16 +782,42 @@ bool spawn_worker(const std::string& executable, unsigned int index, unsigned in
 #endif
   return true;
 }
-int wait_worker(Child& child) {
+#ifdef SASS_SPEC_TESTING
+bool test_capture_cli = false;
+#endif
+std::chrono::milliseconds case_timeout_duration(unsigned int seconds) {
+  return std::chrono::milliseconds(static_cast<int64_t>(seconds) * 1000);
+}
+#ifndef _WIN32
+bool block_writer_sigpipe() {
+  sigset_t blocked;
+  sigemptyset(&blocked); sigaddset(&blocked, SIGPIPE);
+  return pthread_sigmask(SIG_BLOCK, &blocked, NULL) == 0;
+}
+#endif
+bool terminate_worker(Child& child) {
 #ifdef _WIN32
-  DWORD status = 1;
-  if (WaitForSingleObject(child.process, INFINITE) != WAIT_OBJECT_0 || !GetExitCodeProcess(child.process, &status)) status = 1;
-  CloseHandle(child.process);
-  return static_cast<int>(status);
+  return TerminateProcess(child.process, 1) != FALSE ||
+    WaitForSingleObject(child.process, 0) == WAIT_OBJECT_0;
 #else
-  int status;
-  while (waitpid(child.process, &status, 0) < 0) { if (errno != EINTR) return -1; }
-  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  int result;
+  do { result = kill(child.process, SIGKILL); } while (result < 0 && errno == EINTR);
+  return result == 0 || errno == ESRCH;
+#endif
+}
+// Called under the watchdog mutex, so a reaped PID cannot be signalled later.
+bool poll_worker(Child& child, int& result) {
+#ifdef _WIN32
+  DWORD wait = WaitForSingleObject(child.process, 0), status = 1;
+  if (wait == WAIT_TIMEOUT) return false;
+  if (wait != WAIT_OBJECT_0 || !GetExitCodeProcess(child.process, &status)) status = 1;
+  CloseHandle(child.process); result = static_cast<int>(status); return true;
+#else
+  int status = 0;
+  pid_t r = waitpid(child.process, &status, WNOHANG);
+  if (r == 0 || (r < 0 && errno == EINTR)) return false;
+  result = r > 0 && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  return true;
 #endif
 }
 
@@ -870,6 +848,7 @@ int main(int argc, char** argv)
   sass_getopt_register_option(parser, 0, "run-todo", "Run todos as ordinary tests, including warning checks.", true, NULL, false, NULL, NULL, cli_run_todo);
   sass_getopt_register_option(parser, 0, "probe-todo", "Report unexpectedly passing todos; tolerate expected failures.", true, NULL, false, NULL, NULL, cli_probe_todo);
   sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
+  sass_getopt_register_option(parser, 0, "timeout", "Seconds per case (default 30; 0 disables case timeout).", false, "SECONDS", false, NULL, NULL, cli_timeout);
   sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
   sass_getopt_register_option(parser, 'f', "filter", "Case-sensitive substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
@@ -889,7 +868,7 @@ int main(int argc, char** argv)
   sass_delete_compiler(parser_compiler); command_line = NULL;
   for (int i = end_options + 1; i < argc; ++i) cli.paths.push_back(argv[i]);
   if (cli.help) {
-    std::cout << "usage: sass-spec [OPTIONS] [PATH ...]\n\n"
+    std::cout << "usage: test-specs [OPTIONS] [PATH ...]\n\n"
       << "Selection:\n"
       << "  [PATH ...] selects one or more directories or HRX archives under --root.\n"
       << "    Directories are searched recursively; paths are relative to --root.\n"
@@ -899,7 +878,9 @@ int main(int argc, char** argv)
       << "    Without PATHs, filter across the entire spec root.\n"
       << "  With neither PATHs nor --filter, run the entire spec root.\n\n"
       << "Options:\n"
-      << "  Use -- to end option parsing.\n";
+      << "  Use -- to end option parsing.\n"
+      << "  Worker startup and incomplete protocol records are limited to 30 seconds,\n"
+      << "    even when case timeouts are disabled.\n";
     if (help) {
       std::istringstream lines(help);
       std::string line;
@@ -908,13 +889,13 @@ int main(int argc, char** argv)
     }
     std::cout << "\nExamples:\n"
       << "  Run all cases, including todos, with 24 workers:\n"
-      << "    sass-spec --run-todo -j24\n"
+      << "    test-specs --run-todo -j24\n"
       << "  Run a directory and an archive:\n"
-      << "    sass-spec directives/import core_functions/color/alpha.hrx\n"
+      << "    test-specs directives/import core_functions/color/alpha.hrx\n"
       << "  Filter cases within the color directory:\n"
-      << "    sass-spec --filter \"alpha\" core_functions/color\n"
+      << "    test-specs --filter \"alpha\" core_functions/color\n"
       << "  Probe todos matching a filter across the entire root:\n"
-      << "    sass-spec --probe-todo --filter=\"precision\"\n";
+      << "    test-specs --probe-todo --filter=\"precision\"\n";
     return 0;
   }
   if (cli.run_todo && cli.probe_todo) { std::cerr << "--run-todo and --probe-todo conflict\n"; return 2; }
@@ -922,6 +903,15 @@ int main(int argc, char** argv)
   long n = std::strtol(cli.jobs_text.c_str(), &end, 10);
   if (cli.jobs_text.empty() || *end || n < 1 || n > 256) { std::cerr << "--jobs must be an integer from 1 to 256\n"; return 2; }
   unsigned int jobs = static_cast<unsigned int>(n);
+  unsigned int timeout = 0;
+  if (cli.timeout_text.empty()) { std::cerr << "--timeout must be a non-negative integer number of seconds\n"; return 2; }
+  for (size_t i = 0; i < cli.timeout_text.size(); ++i) {
+    char c = cli.timeout_text[i];
+    if (c < '0' || c > '9' || timeout > (static_cast<unsigned int>(INT_MAX) - static_cast<unsigned int>(c - '0')) / 10) {
+      std::cerr << "--timeout must be a non-negative integer number of seconds\n"; return 2;
+    }
+    timeout = timeout * 10 + static_cast<unsigned int>(c - '0');
+  }
   std::string root = absolute_path(cli.root), filter = cli.filter;
   std::vector<std::string> paths = cli.paths;
   if (root.empty()) { std::cerr << "cannot resolve spec root\n"; return 2; }
@@ -1024,11 +1014,10 @@ int main(int argc, char** argv)
     results[i].kind = Result::FAIL; results[i].detail = "worker did not return a result";
   }
   jobs = static_cast<unsigned int>((std::min)(static_cast<size_t>(jobs), cases.size()));
-#ifndef _WIN32
-  // A crashed child must not terminate the parent while it writes the manifest.
-  signal(SIGPIPE, SIG_IGN);
-#endif
   const bool terminal =
+#ifdef SASS_SPEC_TESTING
+    !test_capture_cli &&
+#endif
 #ifdef _WIN32
     _isatty(_fileno(stdout)) != 0;
 #else
@@ -1067,57 +1056,159 @@ int main(int argc, char** argv)
       });
     }
     for (unsigned int j = 0; j < jobs; ++j) workers.push_back(std::thread([&, j]() {
-      Child child;
-      if (!spawn_worker(argv[0], j, jobs, child)) { errors[j] = 1; return; }
-      bool write_ok = false;
-      // Feed the manifest while draining results: either pipe can fill first.
-      std::thread writer;
-      try {
-        if (child.input) {
-          writer = std::thread([&]() {
-            write_ok = write_string(child.input, root) && write_number(child.input, static_cast<unsigned int>(cases.size()));
-            for (size_t i = 0; write_ok && i < cases.size(); ++i) write_ok = write_case(child.input, cases[i]);
-            if (std::fclose(child.input) != 0) write_ok = false;
-          });
+      // A replacement worker receives the same manifest with already completed cases masked out.
+      std::vector<bool> done(cases.size(), false);
+      unsigned int startup_stalls = 0;
+      while (true) {
+        Child child;
+        if (!spawn_worker(argv[0], j, jobs, child)) { errors[j] = 1; return; }
+        std::mutex watch_mutex;
+        std::condition_variable watch_changed;
+        bool watch_done = false, killed = false, case_expired = false, partial = false;
+        bool termination_error = false;
+        size_t active = cases.size();
+        Clock::time_point activity = Clock::now(), case_started = activity;
+        const std::chrono::seconds protocol_limit(30);
+        const std::chrono::milliseconds watch_interval(50);
+        const std::chrono::milliseconds case_limit = case_timeout_duration(timeout);
+        std::thread watchdog;
+        try {
+        watchdog = std::thread([&]() {
+          std::unique_lock<std::mutex> lock(watch_mutex);
+          while (!watch_done) {
+            Clock::time_point now = Clock::now();
+            const bool expired_case = active != cases.size() && timeout &&
+              now - case_started >= case_limit;
+            const bool expired_protocol = (active == cases.size() || partial) && now - activity >= protocol_limit;
+            if (!killed && (expired_case || expired_protocol)) {
+              if (terminate_worker(child)) { killed = true; case_expired = expired_case; }
+              else if (!termination_error) {
+                termination_error = true;
+                std::cerr << "worker " << j << ": cannot terminate process; retrying\n";
+              }
+            }
+            watch_changed.wait_for(lock, watch_interval);
+          }
+        });
+        } catch (const std::exception& e) {
+          std::cerr << "worker " << j << ": cannot create watchdog: " << e.what() << "\n";
+          if (child.input) std::fclose(child.input);
+          if (child.output) std::fclose(child.output);
+          bool reported = false;
+          while (!terminate_worker(child)) {
+            if (!reported) { std::cerr << "worker " << j << ": cannot terminate process; retrying\n"; reported = true; }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+          }
+          while (!poll_worker(child, statuses[j])) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+          errors[j] = 1; return;
         }
-      } catch (const std::exception&) { if (child.input) std::fclose(child.input); child.input = NULL; }
-      bool read_ok = child.output != NULL;
-      while (read_ok) {
-        // EOF is valid only between records; a truncated record is a protocol error.
-        int first = std::fgetc(child.output);
-        if (first == EOF) { if (std::ferror(child.output)) read_ok = false; break; }
-        if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
-        unsigned int index, kind; std::string detail;
-        if (!read_number(child.output, index) || !read_number(child.output, kind) ||
-            index >= cases.size() || index % jobs != j || kind > CASE_STARTED || !read_string(child.output, detail)) {
-          read_ok = false; break;
+        bool write_ok = false;
+        std::thread writer;
+        try {
+          if (child.input) {
+            writer = std::thread([&]() {
+#ifndef _WIN32
+              // SIGPIPE from this thread's pipe writes is discarded when the thread exits.
+              if (!block_writer_sigpipe()) {
+                std::fclose(child.input); return;
+              }
+#endif
+              write_ok = write_string(child.input, root) && write_number(child.input, static_cast<unsigned int>(cases.size()));
+              for (size_t i = 0; write_ok && i < cases.size(); ++i)
+                write_ok = write_case(child.input, cases[i]) && write_number(child.input, done[i] ? 0u : 1u);
+              if (std::fclose(child.input) != 0) write_ok = false;
+            });
+          }
+        } catch (const std::exception&) { if (child.input) std::fclose(child.input); child.input = NULL; }
+        bool read_ok = child.output != NULL;
+        while (read_ok) {
+          int first = std::fgetc(child.output);
+          if (first == EOF) { if (std::ferror(child.output)) read_ok = false; break; }
+          {
+            std::lock_guard<std::mutex> lock(watch_mutex);
+            partial = true; activity = Clock::now();
+          }
+          if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
+          unsigned int index, kind; std::string detail;
+          if (!read_number(child.output, index) || !read_number(child.output, kind) ||
+              index >= cases.size() || index % jobs != j || kind > CASE_STARTED || !read_string(child.output, detail)) {
+            read_ok = false; break;
+          }
+          std::lock_guard<std::mutex> lock(result_mutex);
+          std::lock_guard<std::mutex> watch_lock(watch_mutex);
+          if (killed) break;
+          if (active != cases.size() && timeout && Clock::now() - case_started >= case_limit) {
+            if (terminate_worker(child)) { killed = true; case_expired = true; }
+            else if (!termination_error) {
+              termination_error = true;
+              std::cerr << "worker " << j << ": cannot terminate process; retrying\n";
+            }
+            break;
+          }
+          partial = false; activity = Clock::now();
+          if (received[index]) { read_ok = false; break; }
+          if (kind == CASE_STARTED) {
+            if (running[j] != cases.size() || !detail.empty()) { read_ok = false; break; }
+            running[j] = index;
+            active = index; case_started = Clock::now();
+            show_progress(results[index].name);
+            continue;
+          }
+          if (running[j] != cases.size() && running[j] != index) { read_ok = false; break; }
+          running[j] = cases.size();
+          active = cases.size(); activity = Clock::now();
+          received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail.swap(detail);
+          ++completed;
+          if (kind == Result::FAIL) ++progress_failed;
+          else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
+          std::string current;
+          for (size_t k = 0; k < running.size(); ++k)
+            if (running[k] != cases.size()) { current = results[running[k]].name; break; }
+          show_progress(current);
         }
-        std::lock_guard<std::mutex> lock(result_mutex);
-        if (received[index]) { read_ok = false; break; }
-        if (kind == CASE_STARTED) {
-          if (running[j] != cases.size() || !detail.empty()) { read_ok = false; break; }
-          running[j] = index;
-          show_progress(results[index].name);
-          continue;
+        {
+          std::lock_guard<std::mutex> lock(watch_mutex);
+          // EOF, a malformed record, or a blocked writer must not defeat the protocol deadline.
+          partial = true; activity = Clock::now();
+          if (active != cases.size()) read_ok = false;
         }
-        if (running[j] != cases.size() && running[j] != index) { read_ok = false; break; }
-        running[j] = cases.size();
-        received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail.swap(detail);
-        ++completed;
-        if (kind == Result::FAIL) ++progress_failed;
-        else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
-        std::string current;
-        for (size_t k = 0; k < running.size(); ++k)
-          if (running[k] != cases.size()) { current = results[running[k]].name; break; }
-        show_progress(current);
-      }
-      if (child.output && std::fclose(child.output) != 0) read_ok = false;
-      if (writer.joinable()) writer.join();
-      statuses[j] = wait_worker(child);
-      if (!read_ok || !write_ok) errors[j] = 1;
-      {
-        std::lock_guard<std::mutex> lock(result_mutex);
-        running[j] = cases.size();
+        if (child.output && std::fclose(child.output) != 0) read_ok = false;
+        if (writer.joinable()) writer.join();
+        // A worker can close its pipes and still hang; keep the watchdog alive until reaped.
+        while (true) {
+          std::unique_lock<std::mutex> lock(watch_mutex);
+          if (poll_worker(child, statuses[j])) { watch_done = true; watch_changed.notify_one(); break; }
+          watch_changed.wait_for(lock, watch_interval);
+        }
+        watchdog.join();
+        size_t timed_out = cases.size();
+        {
+          std::lock_guard<std::mutex> lock(result_mutex);
+          if (killed && running[j] != cases.size()) {
+            timed_out = running[j];
+            results[timed_out].kind = Result::FAIL;
+            results[timed_out].detail = case_expired ? "case timed out after " + std::to_string(timeout) + " seconds" : "worker protocol timed out";
+            received[timed_out] = true; ++completed; ++progress_failed;
+          }
+          running[j] = cases.size();
+          for (size_t i = j; i < cases.size(); i += jobs) done[i] = received[i];
+        }
+        if (termination_error) errors[j] = 1;
+        if (timed_out != cases.size()) {
+          startup_stalls = 0;
+          bool remaining = false;
+          for (size_t i = j; i < cases.size(); i += jobs) if (!done[i]) { remaining = true; break; }
+          if (remaining) continue;
+          statuses[j] = 0;
+          break;
+        }
+        if (killed && startup_stalls++ == 0) {
+          bool remaining = false;
+          for (size_t i = j; i < cases.size(); i += jobs) if (!done[i]) { remaining = true; break; }
+          if (remaining) continue;
+        }
+        if (killed || termination_error || !read_ok || !write_ok) errors[j] = 1;
+        break;
       }
       }));
   } catch (const std::exception& e) { std::cerr << "cannot launch worker: " << e.what() << "\n"; launch_error = true; }

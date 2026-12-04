@@ -35,10 +35,10 @@ static int error(enum SassHrxStatus status, size_t offset)
 
 static int usage()
 {
-  std::cerr << "usage: hrx pack [PATH SOURCE ...] > archive.hrx\n"
-               "       hrx list ARCHIVE\n"
-               "       hrx cat ARCHIVE PATH > file\n"
-               "       hrx unpack ARCHIVE NEW_DIRECTORY\n";
+  std::cerr << "usage: hrx-util pack [PATH SOURCE ...] > archive.hrx\n"
+               "       hrx-util list ARCHIVE\n"
+               "       hrx-util cat ARCHIVE PATH > file\n"
+               "       hrx-util unpack ARCHIVE NEW_DIRECTORY\n";
   return 2;
 }
 

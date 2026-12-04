@@ -78,25 +78,31 @@ return a failure status.
 With `make -j24 test-specs`, the runner uses up to 24 workers (one by default).
 Override this with `SASS_SPEC_JOBS`; pass runner selection/output options through
 `SASS_SPEC_ARGS` (for example, `SASS_SPEC_ARGS="--filter precision --verbose"`).
-`make test-full` adds `--run-todo`; `make test-probe` adds `--probe-todo`.
+Each spec case has a 30-second timeout by default; `--timeout 120` changes it
+and `--timeout 0` disables the case timeout. Worker startup and incomplete protocol
+records retain a separate 30-second deadline. Timed-out cases fail and remaining
+cases continue. `make test-full` adds `--run-todo`; `make test-probe` adds `--probe-todo`.
 
 ### HRX utility
 
-`make hrx` builds the optional `lib/hrx` executable (`lib/hrx.exe` on Windows).
-`hrx list archive.hrx` lists entries, `hrx cat archive.hrx path` writes one
-file to standard output, and `hrx pack path source [path source ...]` writes
-an archive to standard output. Redirect output as needed. Pack accepts UTF-8
-text and does not infer directory entries; it rejects invalid or duplicate HRX
-paths. When reading archives, duplicate paths warn on stderr and the last entry
-wins; file/ancestor conflicts remain invalid. `hrx unpack archive.hrx new-directory`
-requires a destination that does not already exist, and never overwrites existing files. Use a parent directory
+`make hrx` builds the optional `bin/hrx-util` executable (`.exe` on Windows).
+`make install-hrx-util` installs it separately to `$(DESTDIR)$(PREFIX)/bin`
+(or `$(DESTDIR)$(bindir)` with Autotools); normal library installation does not
+install it. `hrx-util list archive.hrx`
+lists entries, `hrx-util cat archive.hrx path` writes one file to standard output,
+and `hrx-util pack path source [path source ...]` writes an archive to standard
+output. Redirect output as needed. Pack accepts UTF-8 text and does not infer
+directory entries; it rejects invalid or duplicate HRX paths. When reading archives,
+duplicate paths warn on stderr and the last entry wins; file/ancestor conflicts
+remain invalid. `hrx-util unpack archive.hrx new-directory` requires a destination
+that does not already exist, and never overwrites existing files. Use a parent directory
 that is not writable by untrusted users: extraction does not defend against an
 attacker concurrently replacing its directories. Failures can leave a partial
 new directory for inspection.
 
 ### Native Sass spec runner
 
-`make spec` (also `make spec-native`) builds `lib/sass-spec` (`.exe` on Windows), an
+`make spec` (also `make spec-native`) builds `bin/test-specs` (`.exe` on Windows), an
 optional runner using only LibSass's public C API. `make test-spec-native`
 runs its small self-test; it does not run the full Sass spec suite. Set
 `SASS_SPEC_PATH` to the Sass spec checkout (default: `sass-spec` under the
@@ -107,7 +113,7 @@ submodules recursively. For example, from LibSass on Windows:
 
 ```text
 gmake -j24 spec
-lib\sass-spec.exe --jobs 24 libsass\precision
+bin\test-specs.exe --jobs 24 libsass\precision
 ```
 
 Workers exchange their manifest and streamed results through anonymous pipes;
@@ -133,7 +139,7 @@ output/error expectations are comparison failures and follow the same probe
 rules. Ignored and version-skipped cases remain skipped. The two switches conflict. For example:
 
 ```text
-lib\sass-spec.exe --root path\to\spec --probe-todo --jobs 4
+bin\test-specs.exe --root path\to\spec --probe-todo --jobs 4
 make test-full SASS_SPEC_ARGS="--filter precision"
 ```
 
@@ -161,8 +167,8 @@ Use `--filter TEXT` (or `-f TEXT`) for literal case-name substring matching.
 Filter matching is case-sensitive on every platform, independently of filesystem
 case-sensitivity settings.
 It filters within the selected paths, or across the entire root when none are
-supplied. For example, `sass-spec --filter alpha core_functions/color` searches
-only the color directory; `sass-spec --filter precision` searches the entire root.
+supplied. For example, `test-specs --filter alpha core_functions/color` searches
+only the color directory; `test-specs --filter precision` searches the entire root.
 With no selections or filter, discovery is recursive across the entire root. Short options accepting values may
 be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 `--` ends option parsing. `--jobs` bounds isolated compiler processes to
