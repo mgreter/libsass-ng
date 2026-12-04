@@ -200,13 +200,19 @@ static void cli_subprocess_output()
   assert(out.find("--work-dir") == std::string::npos);
   assert(out.find("Perl") == std::string::npos && out.find("perl") == std::string::npos);
   const std::string help_output = normalized_text(out);
-  assert(help_output.find("Selection:\n  PATH") != std::string::npos);
-  assert(help_output.find("--filter TEXT selects cases whose full name contains") != std::string::npos);
+  assert(help_output.find("Selection:\n  [PATH ...]") != std::string::npos);
+  assert(help_output.find("--filter TEXT matches a case-sensitive substring of the full spec test name.") != std::string::npos);
   assert(help_output.find("[PATH ... | FILTER]") == std::string::npos);
-  assert(help_output.find("    sass-spec core_functions/color/alpha.hrx\n") != std::string::npos);
-  assert(help_output.find("    sass-spec directives/import directives/use\n") != std::string::npos);
-  assert(help_output.find("    sass-spec --filter precision\n") != std::string::npos);
-  assert(help_output.find("    sass-spec --filter alpha core_functions/color\n") != std::string::npos);
+  assert(help_output.find("Root defaults to ./sass-spec/spec, or $SASS_SPEC_PATH/spec if set.") != std::string::npos);
+  assert(help_output.find("Examples:\n  Run all cases, including todos, with 24 workers:\n"
+    "    sass-spec --run-todo -j24\n"
+    "  Run a directory and an archive:\n"
+    "    sass-spec directives/import core_functions/color/alpha.hrx\n"
+    "  Filter cases within the color directory:\n"
+    "    sass-spec --filter \"alpha\" core_functions/color\n"
+    "  Probe todos matching a filter across the entire root:\n"
+    "    sass-spec --probe-todo --filter=\"precision\"") != std::string::npos);
+  assert(help_output.find("quotes are handled") == std::string::npos);
   assert(cli_run("--unknown", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run("--work-dir=runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
   assert(cli_run("-w runner-cli-work", out) != 0 && out.find("unrecognized option") != std::string::npos);
@@ -221,6 +227,10 @@ static void cli_subprocess_output()
   assert(cli_run("-r runner-cli-fixture -j 1 -v -- -dash", out) == 0);
   assert(out.find("PASS -dash") != std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run(common + "--filter=GOOD", out) != 0);
+  assert(out.find("cases=0") != std::string::npos);
+  assert(cli_run(common + "--filter \"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
+  assert(cli_run(common + "--filter=\"good\"", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
   assert(cli_run(common + "ood", out) != 0 && out.find("not an archive or directory: ood") != std::string::npos);
   assert(cli_run(common + "--filter ood", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);

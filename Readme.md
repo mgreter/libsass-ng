@@ -148,6 +148,8 @@ Redirected output contains failures and the final summary only. The summary adds
 discovery, worker execution and result reporting. Positional arguments always
 select directories or HRX archives relative to `--root`; missing paths are errors.
 Use `--filter TEXT` (or `-f TEXT`) for literal case-name substring matching.
+Filter matching is case-sensitive on every platform, independently of filesystem
+case-sensitivity settings.
 It filters within the selected paths, or across the entire root when none are
 supplied. For example, `sass-spec --filter alpha core_functions/color` searches
 only the color directory; `sass-spec --filter precision` searches the entire root.

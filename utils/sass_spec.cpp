@@ -841,7 +841,7 @@ int main(int argc, char** argv)
   sass_getopt_register_option(parser, 0, "probe-todo", "Report unexpectedly passing todos; tolerate expected failures.", true, NULL, false, NULL, NULL, cli_probe_todo);
   sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
   sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
-  sass_getopt_register_option(parser, 'f', "filter", "Literal substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
+  sass_getopt_register_option(parser, 'f', "filter", "Case-sensitive substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
   int end_options = argc;
   for (int i = 1; i < argc; ++i) {
@@ -861,9 +861,10 @@ int main(int argc, char** argv)
   if (cli.help) {
     std::cout << "usage: sass-spec [OPTIONS] [PATH ...]\n\n"
       << "Selection:\n"
-      << "  PATH ... selects one or more directories or HRX archives under --root.\n"
+      << "  [PATH ...] selects one or more directories or HRX archives under --root.\n"
       << "    Directories are searched recursively; paths are relative to --root.\n"
-      << "  --filter TEXT selects cases whose full name contains the literal text.\n"
+      << "    Root defaults to ./sass-spec/spec, or $SASS_SPEC_PATH/spec if set.\n"
+      << "  --filter TEXT matches a case-sensitive substring of the full spec test name.\n"
       << "    With PATHs, filter only within those selections.\n"
       << "    Without PATHs, filter across the entire spec root.\n"
       << "  With neither PATHs nor --filter, run the entire spec root.\n\n"
@@ -876,20 +877,14 @@ int main(int argc, char** argv)
       sass_free_c_string(help);
     }
     std::cout << "\nExamples:\n"
-      << "  All cases, including todos, with 24 workers:\n"
+      << "  Run all cases, including todos, with 24 workers:\n"
       << "    sass-spec --run-todo -j24\n"
-      << "  One directory (PATH):\n"
-      << "    sass-spec core_functions/color\n"
-      << "  One archive (PATH):\n"
-      << "    sass-spec core_functions/color/alpha.hrx\n"
-      << "  Multiple selections (PATH ...):\n"
-      << "    sass-spec directives/import directives/use\n"
-      << "  Case-name substring across the entire root:\n"
-      << "    sass-spec --filter precision\n"
-      << "  Filter within a directory:\n"
-      << "    sass-spec --filter alpha core_functions/color\n"
+      << "  Run a directory and an archive:\n"
+      << "    sass-spec directives/import core_functions/color/alpha.hrx\n"
+      << "  Filter cases within the color directory:\n"
+      << "    sass-spec --filter \"alpha\" core_functions/color\n"
       << "  Probe todos matching a filter across the entire root:\n"
-      << "    sass-spec --probe-todo --filter precision\n";
+      << "    sass-spec --probe-todo --filter=\"precision\"\n";
     return 0;
   }
   if (cli.run_todo && cli.probe_todo) { std::cerr << "--run-todo and --probe-todo conflict\n"; return 2; }
