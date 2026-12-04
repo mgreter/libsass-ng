@@ -246,6 +246,7 @@ $(TEST_BUILD_DIR)/test_api_995$(EXEEXT): private override LDFLAGS += $(API_995_F
 $(TEST_BUILD_DIR)/test_api_followups_faults$(EXEEXT): private override LDFLAGS += $(API_FOLLOWUP_FLAGS)
 $(TEST_BUILD_DIR)/test_api_public_reachability$(EXEEXT): private override LDFLAGS += $(API_REALLOC_FLAGS)
 $(TEST_BUILD_DIR)/test_hash_entropy_failure$(EXEEXT): private override LDFLAGS += $(HASH_ENTROPY_FLAGS)
+$(TEST_BUILD_DIR)/test_native_runner$(EXEEXT): native_runner.cpp ../utils/progress.hpp
 test_native_runner: $(NATIVE_RUNNER)
 
 # The release-only JSON implementation must retain its disabled assertions.

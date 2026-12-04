@@ -22,6 +22,7 @@
 #include <cerrno>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -211,10 +212,19 @@ bool copy_tree(const std::string& from, const std::string& to) {
 }
 
 const int timeout_status = -2;
+#ifdef NATIVE_RUNNER_TESTING
+unsigned int test_deadline_milliseconds = 1000;
+#endif
 struct Deadline {
   int seconds;
   Clock::time_point end;
-  explicit Deadline(int limit) : seconds(limit), end(Clock::now() + std::chrono::seconds(limit)) {}
+  explicit Deadline(int limit) : seconds(limit), end(Clock::now() +
+#ifdef NATIVE_RUNNER_TESTING
+    std::chrono::milliseconds(static_cast<int64_t>(limit) * test_deadline_milliseconds)
+#else
+    std::chrono::seconds(limit)
+#endif
+  ) {}
   bool expired() const { return seconds != 0 && Clock::now() >= end; }
 };
 

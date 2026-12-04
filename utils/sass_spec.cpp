@@ -24,6 +24,7 @@
 #include <map>
 #include <mutex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -784,9 +785,16 @@ bool spawn_worker(const std::string& executable, unsigned int index, unsigned in
 }
 #ifdef SASS_SPEC_TESTING
 bool test_capture_cli = false;
+unsigned int test_case_milliseconds = 1000;
+unsigned int test_protocol_milliseconds = 30000;
+bool test_fail_watchdog = false;
 #endif
 std::chrono::milliseconds case_timeout_duration(unsigned int seconds) {
+#ifdef SASS_SPEC_TESTING
+  return std::chrono::milliseconds(static_cast<int64_t>(seconds) * test_case_milliseconds);
+#else
   return std::chrono::milliseconds(static_cast<int64_t>(seconds) * 1000);
+#endif
 }
 #ifndef _WIN32
 bool block_writer_sigpipe() {
@@ -1068,11 +1076,18 @@ int main(int argc, char** argv)
         bool termination_error = false;
         size_t active = cases.size();
         Clock::time_point activity = Clock::now(), case_started = activity;
+#ifdef SASS_SPEC_TESTING
+        const std::chrono::milliseconds protocol_limit(test_protocol_milliseconds);
+#else
         const std::chrono::seconds protocol_limit(30);
+#endif
         const std::chrono::milliseconds watch_interval(50);
         const std::chrono::milliseconds case_limit = case_timeout_duration(timeout);
         std::thread watchdog;
         try {
+#ifdef SASS_SPEC_TESTING
+        if (test_fail_watchdog) throw std::runtime_error("injected watchdog failure");
+#endif
         watchdog = std::thread([&]() {
           std::unique_lock<std::mutex> lock(watch_mutex);
           while (!watch_done) {

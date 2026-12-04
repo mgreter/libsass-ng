@@ -230,6 +230,21 @@ static int fake_worker(const std::string& mode)
   _setmode(_fileno(stdin), _O_BINARY);
   _setmode(_fileno(stdout), _O_BINARY);
 #endif
+  if (mode.compare(0, 8, "timeout-") == 0) {
+    if (mode == "timeout-case" || mode == "timeout-protocol" || mode == "timeout-startup") {
+      FILE* marker = std::fopen((mode + ".marker").c_str(), "wb");
+      if (!marker || std::fclose(marker) != 0) return 1;
+    }
+    if (mode != "timeout-startup") {
+      if (!write_number(stdout, 0) || !write_number(stdout, CASE_STARTED) ||
+          !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
+      if (mode == "timeout-protocol" && (std::fputc(0, stdout) == EOF || std::fflush(stdout) != 0)) return 1;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    if (mode == "timeout-startup") return 0;
+    return write_number(stdout, 0) && write_number(stdout, Result::PASS) &&
+      write_string(stdout, "") && std::fflush(stdout) == 0 ? 0 : 1;
+  }
   if (mode == "large") {
     std::string detail(1024 * 1024, 'x');
     return write_number(stdout, 0) && write_number(stdout, Result::FAIL) &&
@@ -383,6 +398,52 @@ static void cli_worker_failures()
   test_worker_mode("");
   assert(hrx_fs::cleanup(created));
 }
+
+static void cli_deadline(const char* mode)
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string kind(mode), root = "runner-" + kind, marker = kind + ".marker";
+  assert(file_exists(marker) == 0);
+  assert(case_timeout_duration(30) == std::chrono::seconds(30));
+  assert(test_protocol_milliseconds == 30000);
+  cli_fixture(created, root);
+  test_case_milliseconds = 150;
+  test_protocol_milliseconds = 200;
+  test_worker_mode(mode);
+  std::string output;
+  const std::string common = "--root=" + root + " --jobs=1 --verbose ";
+  if (kind == "timeout-case" || kind == "timeout-protocol") {
+    assert(cli_run(common + (kind == "timeout-case" ? "--timeout=1" : "--timeout=0"), output) != 0);
+    assert(output.find(std::string("FAIL -dash: ") + (kind == "timeout-case" ?
+      "case timed out after 1 seconds" : "worker protocol timed out")) != std::string::npos);
+    assert(output.find("PASS good") != std::string::npos);
+    assert(std::remove(marker.c_str()) == 0);
+  } else if (kind == "timeout-startup") {
+    assert(cli_run(common + "--timeout=0 --filter=good", output) == 0);
+    assert(output.find("PASS good") != std::string::npos);
+    assert(std::remove(marker.c_str()) == 0);
+  } else if (kind == "timeout-watchdog") {
+    test_fail_watchdog = true;
+    assert(cli_run(common + "--filter=good", output) != 0);
+    assert(output.find("cannot create watchdog: injected watchdog failure") != std::string::npos);
+    assert(output.find("worker 0 failed") != std::string::npos);
+    test_fail_watchdog = false;
+  } else {
+    assert(cli_run(common + (kind == "timeout-disabled" ? "--timeout=0" : "--timeout=4") + " --filter=good", output) == 0);
+    assert(output.find("PASS good") != std::string::npos);
+  }
+  test_worker_mode("");
+  test_case_milliseconds = 1000;
+  test_protocol_milliseconds = 30000;
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_timeout_case() { cli_deadline("timeout-case"); }
+static void cli_timeout_protocol() { cli_deadline("timeout-protocol"); }
+static void cli_timeout_disabled() { cli_deadline("timeout-disabled"); }
+static void cli_timeout_raised() { cli_deadline("timeout-raised"); }
+static void cli_timeout_startup() { cli_deadline("timeout-startup"); }
+static void cli_timeout_watchdog() { cli_deadline("timeout-watchdog"); }
 
 static void cli_todo_modes()
 {
@@ -613,6 +674,9 @@ int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--internal-worker") {
     const char* mode = std::getenv("SASS_SPEC_TEST_WORKER");
+    if (mode && (std::string(mode) == "timeout-case" || std::string(mode) == "timeout-protocol" ||
+        std::string(mode) == "timeout-startup") && file_exists(std::string(mode) + ".marker") == 1)
+      return sass_spec_runner_entry(argc, argv);
     return mode && *mode ? fake_worker(mode) : sass_spec_runner_entry(argc, argv);
   }
   if (argc > 1 && std::string(argv[1]) == "--cli-test") {
@@ -620,9 +684,11 @@ int main(int argc, char** argv)
   }
   test_executable = absolute_path(argv[0]);
   typedef void (*Suite)();
-  const char* names[] = { "subprocess", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version" };
+  const char* names[] = { "subprocess", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
+    "timeout-case", "timeout-protocol", "timeout-disabled", "timeout-raised", "timeout-startup", "timeout-watchdog" };
   const Suite suites[] = { cli_subprocess_output, cli_attached_options, cli_worker_failures, cli_todo_modes,
-    cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override };
+    cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override,
+    cli_timeout_case, cli_timeout_protocol, cli_timeout_disabled, cli_timeout_raised, cli_timeout_startup, cli_timeout_watchdog };
   const size_t count = sizeof(suites) / sizeof(suites[0]);
   if (argc == 3 && std::string(argv[1]) == "--suite-group") {
     for (size_t i = 0; i < count; ++i) if (argv[2] == std::string(names[i])) {

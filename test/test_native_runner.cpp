@@ -1,4 +1,8 @@
 /* SPDX-License-Identifier: MIT */
+#define NATIVE_RUNNER_TESTING 1
+#define main native_runner_entry
+#include "native_runner.cpp"
+#undef main
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -22,6 +26,12 @@ static void make_directory(const char* path)
 }
 static void copy_binary(const std::string& source, const std::string& path)
 {
+  assert(std::remove(path.c_str()) == 0 || errno == ENOENT);
+#ifdef _WIN32
+  if (CreateHardLinkW(wide(path).c_str(), wide(source).c_str(), NULL)) return;
+#else
+  if (link(source.c_str(), path.c_str()) == 0) return;
+#endif
   std::ifstream in(source.c_str(), std::ios::binary);
   std::ofstream out(path.c_str(), std::ios::binary | std::ios::trunc);
   assert(in.is_open() && out.is_open());
@@ -53,8 +63,11 @@ static int invoke(const std::string& args, std::string& output)
   return status;
 }
 
+static void timeout_execution();
+
 static void cli_and_outcomes()
 {
+  std::thread timeout_checks(timeout_execution);
   char cwd[32768];
 #ifdef _WIN32
   assert(_getcwd(cwd, sizeof(cwd)) != NULL);
@@ -68,6 +81,7 @@ static void cli_and_outcomes()
   copy_binary(executable, build + "/pass" + ext);
   copy_binary(executable, build + "/skip" + ext);
   copy_binary(executable, build + "/fail" + ext);
+  copy_binary(executable, build + "/slow" + ext);
   copy_binary(executable, build + "/test_api_995" + ext);
   copy_binary(executable, build + "/test_plugin_loading" + ext);
   copy_binary("../../test-native" + ext, build + "/test-native" + ext);
@@ -79,7 +93,12 @@ static void cli_and_outcomes()
   }
   std::string out;
   assert(invoke("--help", out) == 0 && out.find("--filter") != std::string::npos);
+  assert(out.find("--timeout") != std::string::npos);
   assert(invoke("--jobs=0", out) != 0 && out.find("1 to 256") != std::string::npos);
+  const char* invalid_timeout[] = { "-1", "+1", "1.5", "abc", "999999999999999999999" };
+  for (size_t i = 0; i < sizeof(invalid_timeout) / sizeof(invalid_timeout[0]); ++i)
+    assert(invoke(std::string("--timeout=") + invalid_timeout[i], out) != 0 && out.find("--timeout must") != std::string::npos);
+  assert(invoke("--timeout", out) != 0 && out.find("requires an argument") != std::string::npos);
   const std::string common = "\"" + build + "\" \"" + cwd + "/module-comment-fixtures\" yes " + (ext.empty() ? "none" : ext) + " - - so ";
   {
     std::string command = "\"" + build + "/test-native" + ext + "\" --filter=pass > standalone.log 2>&1";
@@ -117,17 +136,96 @@ static void cli_and_outcomes()
   std::string nowrap = "\"" + build + "\" \"" + cwd + "/module-comment-fixtures\" no " + (ext.empty() ? "none" : ext) + " - - so ";
   assert(invoke(nowrap + "test_json_library", out) == 0);
   assert(out.find("TEST_WRAP=no") != std::string::npos);
+  std::string command = "\"" + absolute_path(executable) + "\" --runner-test --jobs=1 --timeout=1 " + common + "slow pass > timeout-runner.log 2>&1";
+#ifdef _WIN32
+  command = "\"" + command + "\"";
+#endif
+  assert(std::system(command.c_str()) != 0);
+  assert(read_file("timeout-runner.log", out));
+  assert(out.find("suite slow timed out after 1 seconds") != std::string::npos);
+  assert(out.find("child started") != std::string::npos);
+  assert(out.find("descendant started") != std::string::npos);
+  assert(out.find("descendant finished") == std::string::npos);
+  assert(out.find("suites=2 pass=1 fail=1 skip=0") != std::string::npos);
+  std::string suite_log;
+  assert(read_file(build + "/runner-logs/slow.log", suite_log));
+  assert(suite_log.find("child started") != std::string::npos);
+  assert(suite_log.find("timed out after 1 seconds") != std::string::npos);
+  std::string child_log;
+  assert(read_file("fake-build/run/slow/output.log", child_log));
+  assert(child_log.find("descendant started") != std::string::npos);
+  assert(child_log.find("descendant finished") == std::string::npos);
+  assert(std::remove("timeout-runner.log") == 0);
+  timeout_checks.join();
   assert(std::remove((build + "/test-native.manifest").c_str()) == 0);
   assert(std::remove((build + "/test-native" + ext).c_str()) == 0);
   assert(std::remove((build + "/pass" + ext).c_str()) == 0);
   assert(std::remove((build + "/skip" + ext).c_str()) == 0);
   assert(std::remove((build + "/fail" + ext).c_str()) == 0);
+  assert(std::remove((build + "/slow" + ext).c_str()) == 0);
   assert(std::remove((build + "/test_api_995" + ext).c_str()) == 0);
   assert(std::remove((build + "/test_plugin_loading" + ext).c_str()) == 0);
 }
 
+static void timeout_execution()
+{
+  const std::string cwd = absolute_path("."), exe = absolute_path(executable);
+  assert(!cwd.empty() && !exe.empty());
+  const char* logs[] = { "timeout-expired.log", "timeout-disabled.log", "timeout-raised.log" };
+  int status[] = { -1, -1, -1 };
+  std::string diagnostics[3];
+  std::vector<std::thread> threads;
+  for (size_t i = 0; i < 3; ++i) {
+    threads.push_back(std::thread([&, i]() {
+      Deadline deadline(i == 1 ? 0 : 1);
+      if (i == 0) deadline.end = Clock::now() + std::chrono::milliseconds(160);
+      std::vector<std::string> args(1, "--timeout-child");
+      status[i] = execute(exe, args, cwd, cwd + "/" + logs[i], deadline, diagnostics[i]);
+    }));
+  }
+  for (size_t i = 0; i < threads.size(); ++i) threads[i].join();
+  for (size_t i = 0; i < 3; ++i) {
+    std::string output;
+    assert(read_file(logs[i], output));
+    assert(diagnostics[i].empty());
+    assert(output.find("child started") != std::string::npos);
+    if (i == 0) {
+      assert(status[i] == timeout_status);
+      assert(output.find("child finished") == std::string::npos);
+    } else {
+      assert(status[i] == 0);
+      assert(output.find("child finished") != std::string::npos);
+    }
+    assert(std::remove(logs[i]) == 0);
+  }
+}
+
 int main(int argc, char** argv)
 {
+  if (argc > 1 && std::string(argv[1]) == "--runner-test") {
+    test_deadline_milliseconds = 180;
+    return native_runner_entry(argc - 1, argv + 1);
+  }
+  const std::string invoked = argv[0];
+  const size_t name_start = invoked.find_last_of("/\\");
+  const std::string invoked_name = invoked.substr(name_start == std::string::npos ? 0 : name_start + 1);
+  if (argc == 1 && (invoked_name == "slow" || invoked_name == "slow.exe")) {
+    std::puts("child started");
+    std::fflush(stdout);
+    std::string command = "\"" + invoked + "\" --timeout-descendant";
+#ifdef _WIN32
+    command = "\"" + command + "\"";
+#endif
+    return std::system(command.c_str());
+  }
+  if (argc == 2 && (std::string(argv[1]) == "--timeout-child" || std::string(argv[1]) == "--timeout-descendant")) {
+    const bool descendant = std::string(argv[1]) == "--timeout-descendant";
+    std::puts(descendant ? "descendant started" : "child started");
+    std::fflush(stdout);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::puts(descendant ? "descendant finished" : "child finished");
+    return 0;
+  }
   executable = argv[0];
   size_t slash = executable.find_last_of("/\\");
   std::string name = executable.substr(slash == std::string::npos ? 0 : slash + 1);
