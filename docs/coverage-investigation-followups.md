@@ -180,22 +180,35 @@ Production/test inputs and command results are frozen under
 
 - Evaluator leads 1, 4 and 5 remain open and were not retried. The incomplete
   service-rejected patch remains excluded.
-- Generic pseudo identity is still case-sensitive (`:hover` versus `:HOVER`,
-  including argument-only nth selectors). Correcting equality requires matching
-  hash and ordering changes; the bounded dispatch fix does not claim to solve it.
+- Generic pseudo identity was case-sensitive in this historical pass. Follow-up
+  commit `d17037be` folds pseudo names consistently for equality, ordering and
+  hashing, while preserving case-sensitive arguments and output spelling.
 - Borrowed output owners must outlive emitters, including moved emitters.
   Arbitrary forwarding/conversion wrappers can hide temporary options. Rendering
   source-less diagnostic spans remains unsupported. Tests enforce the supported
   contract rather than inventing a public failure or a success-shaped fallback.
-- Complete stderr audit: 201 cases in 26 older archives, no skipped cases. Twelve
-  fixture differences are solely extra pre-error warnings: five `color-opacity`
-  and seven `global-builtin`. Every error suffix matches exactly after CRLF and
-  trailing-newline normalization. The previous and final clean compilers produce
-  the same counts. Fresh Dart controls suppress alpha/opacity invalid-type and
-  darken invalid-arity warnings, but do emit a global-builtin warning for the
-  invalid-color darken case. Thus these are not twelve new output regressions or
-  a uniform Dart incompatibility. Canonical fixtures were left unchanged;
-  warning-order compatibility remains a separate evaluator/function-call concern.
+- Historical complete-stderr audit: 201 cases in 26 older archives, no skipped
+  cases. Twelve fixture differences were solely extra pre-error warnings: five
+  `color-opacity` and seven `global-builtin`; every error suffix matched exactly
+  after CRLF and trailing-newline normalization. Previous and final clean
+  compilers produced the same counts. Fresh Dart Sass 1.108.2 controls suppress
+  alpha/opacity invalid-type and darken invalid-arity warnings but emit a
+  global-builtin warning for invalid-color darken.
+- Follow-up verification (2026-12-04): the five color-opacity differences were
+  emitted before color type validation. The module `color.alpha(1)` and
+  `color.opacity(var(--c))` Dart Sass 1.108.2 control outputs contain only a type
+  error, so module `alphaOne` and `opacity` deprecations now follow type
+  validation; valid legacy module calls still warn. Global aliases retain their
+  prior warning order. The new `test_logger_diagnostics` cases cover both error
+  controls and both valid calls. The historical global-builtin count is also
+  stale: two of seven were arity errors; current native controls show missing
+  and extra `darken` arguments emit no warning while the invalid color argument
+  still warns, matching Dart Sass 1.108.2. No global warning policy was changed.
+  A fresh complete-stderr audit of the same 201 cases found 10 differences before
+  this fix and five afterward, with no new differing cases. The five remaining
+  differences are global-builtin warnings also emitted by Dart for those inputs.
+  Error suffixes matched the fixtures after CRLF and trailing-newline normalization.
+  Canonical fixtures were left unchanged.
 
 ### Clean second-pass verification
 
@@ -533,12 +546,12 @@ while preparing this handoff.
 
 ### Correctness and compatibility priorities
 
-1. **Generic pseudo identity, hashing and ordering (observed residual).** The
-   structural dispatch fix does not normalize equality for `:hover`/`:HOVER` or
-   argument-only nth selectors. Check selector equality, deduplication, extension
-   indexing and containment together. Establish public witnesses first; any
-   equality change must preserve equal-key hash and ordering invariants and must
-   not merge distinct vendor prefixes or case-sensitive argument contents.
+1. **Generic pseudo identity, hashing and ordering (resolved 2026-12-04).**
+   Commit `d17037be` makes pseudo names ASCII-case-insensitive consistently in
+   equality, hashing and ordering. The change intentionally differs from Dart
+   Sass 1.108.2 for mixed-case selector operations; arguments and distinct vendor
+   prefixes remain distinct. Both baseline and modified builds passed 1,381
+   selector-related specs, and targeted public and internal controls passed.
 2. **Module forwarding/configuration (reproduced, still blocked).** Preserve
    original lead 4 and its configuration-consumption reproducer. Separately
    recover the diagnostic-priority probe before claiming it is reproduced.
@@ -721,8 +734,8 @@ original historical descriptions remain earlier in this document.
    them. Do not apply the incomplete saved patch as a shortcut.
 2. Design and verify module-configuration and at-root semantic fixes; retain
    descriptive variable names and full differential diagnostics.
-3. Address generic pseudo equality only together with consistent hashing and
-   ordering; preserve the now-tested case-insensitive parser/semantic dispatch.
+3. Generic pseudo equality, hashing and ordering were addressed in `d17037be`;
+   preserve the associated mixed-case and case-sensitive argument controls.
 4. Consider stronger enforcement of source-backed diagnostic spans and borrowed
    option lifetimes through arbitrary forwarding wrappers only when a supported
    failing caller justifies the ownership change.

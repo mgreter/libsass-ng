@@ -61,5 +61,36 @@ int main()
       sass_delete_compiler(compiler);
     }
   });
+  TEST_CASE("color opacity warnings follow type validation", [] {
+    struct Case { const char* input; const char* error; bool warning; };
+    const Case cases[] = {
+      {"@use 'sass:color'; a { b: color.alpha(1); }", "$color: 1 is not a color.", false},
+      {"@use 'sass:color'; a { b: color.opacity(var(--c)); }", "$color: var(--c) is not a color.", false},
+      {"@use 'sass:color'; a { b: color.alpha(red); }", NULL, true},
+      {"@use 'sass:color'; a { b: color.opacity(red); }", NULL, true}
+    };
+    for (const Case& test : cases) {
+      SassCompiler* compiler = sass_make_compiler();
+      SassImport* input = test_content_import(test.input, "test.scss");
+      TEST_REQUIRE(compiler != NULL && input != NULL, "compiler and input allocated");
+      sass_compiler_set_suppress_stderr(compiler, true);
+      sass_compiler_set_logger_colors(compiler, false);
+      sass_compiler_set_logger_unicode(compiler, false);
+      sass_compiler_set_entry_point(compiler, input);
+      sass_delete_import(input);
+      sass_compiler_parse(compiler);
+      if (!sass_compiler_get_status(compiler)) sass_compiler_compile(compiler);
+      if (test.error) {
+        TEST_REQUIRE(sass_compiler_get_status(compiler) != 0, "expected error");
+        TEST_REQUIRE(std::strstr(sass_error_get_string(sass_compiler_get_error(compiler)), test.error), test.error);
+      } else {
+        TEST_REQUIRE(sass_compiler_get_status(compiler) == 0, "expected success");
+      }
+      const char* warnings = sass_compiler_get_warn_string(compiler);
+      bool has_warning = warnings && std::strstr(warnings, "[color-opacity]");
+      TEST_REQUIRE(has_warning == test.warning, "color opacity warning timing");
+      sass_delete_compiler(compiler);
+    }
+  });
   return TEST_END();
 }
