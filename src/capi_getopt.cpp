@@ -238,6 +238,11 @@ static void getopt_print_help(struct SassGetOpt* getopt, std::ostream& stream);
 static void cli_sass_compiler_input_file_arg(struct SassGetOpt* getopt, const char* path)
 {
   // A lone `--` means read from stdin (see `INPUT_FILE|--`)
+  if (strcmp(path, "--") == 0) {
+    getopt->compiler.read_policy_started = true;
+    if (getopt->compiler.no_filesystem)
+      throw std::runtime_error("stdin denied by compiler no-filesystem policy");
+  }
   struct SassImport* entry = strcmp(path, "--") == 0
     ? sass_make_stdin_import("stream://stdin")
     : sass_make_file_import(path);

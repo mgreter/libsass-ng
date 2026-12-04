@@ -3,6 +3,7 @@
 #include <sass.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 typedef struct { const char* data; size_t length; int loads, releases; enum SassVfsStatus status; } Source;
 static struct SassVfs* vfs_with_limits(size_t bytes, size_t files) {
@@ -689,6 +690,70 @@ static void policy_work_directory(void) {
   assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"x: 2"));
   sass_delete_compiler(c); sass_vfs_delete(vfs);
 }
+static void no_filesystem_disk_imports(void) {
+  char base[4096]; char *slash, *back; int use, restricted;
+  assert(strlen(__FILE__)+40<sizeof(base)); strcpy(base,__FILE__);
+  slash=strrchr(base,'/'); back=strrchr(base,'\\'); if (!slash || (back && back>slash)) slash=back;
+  assert(slash); strcpy(slash+1,"spec-runner-fixtures/loose");
+  for (use=0; use<2; ++use) for (restricted=0; restricted<2; ++restricted) {
+    struct SassCompiler* c=sass_make_compiler(); struct SassImport* in;
+    assert(c); sass_compiler_set_suppress_stderr(c,true);
+    if (restricted) assert(sass_compiler_set_no_filesystem(c)==SASS_VFS_OK);
+    sass_compiler_add_include_paths(c,base);
+    in=test_content_import(use ? "@use 'other'; a {v: other.$value}" : "@import 'other'; a {v: $value}","/virtual/input.scss");
+    assert(in); sass_compiler_set_entry_point(c,in); sass_delete_import(in);
+    sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+    if (restricted) assert(sass_compiler_get_status(c)!=0);
+    else assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"v: c"));
+    sass_delete_compiler(c);
+  }
+}
+static void compiler_no_filesystem(void) {
+  const char* css="policy-no-filesystem-test.css";
+  const char* map="policy-no-filesystem-test.css.map";
+  struct SassVfs* v=vfs_with_limits(0,0); struct SassCompiler* c;
+  struct SassImport* in; struct SassVfsBuffer buffer; FILE* f;
+  assert(v && sass_vfs_set_disk_fallback(v,true)==SASS_VFS_OK);
+  assert(sass_vfs_file_copy(v,"/virtual/_part.scss","$v: 42;",7,NULL,NULL)==SASS_VFS_OK);
+  c=sass_make_compiler(); assert(c && sass_compiler_set_vfs(c,v)==SASS_VFS_OK);
+  assert(sass_compiler_set_no_filesystem(c)==SASS_VFS_OK);
+  assert(sass_compiler_set_vfs(c,NULL)==SASS_VFS_INVALID_ARGUMENT);
+  assert(sass_compiler_read_file(c,__FILE__,&buffer)==SASS_VFS_NOT_FOUND && !buffer.bytes);
+  in=test_content_import("@use 'part'; a {v: part.$v}","/virtual/input.scss");
+  assert(in); sass_compiler_set_entry_point(c,in); sass_delete_import(in);
+  sass_compiler_set_output_path(c,css); sass_compiler_set_srcmap_mode(c,SASS_SRCMAP_CREATE);
+  sass_compiler_set_srcmap_path(c,map);
+  f=fopen(css,"rb"); assert(!f); f=fopen(map,"rb"); assert(!f);
+  sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+  assert(sass_compiler_get_status(c)==0 && strstr(sass_compiler_get_output_string(c),"42"));
+  assert(sass_compiler_get_srcmap_string(c));
+  sass_compiler_write_srcmap(c);
+  assert(sass_compiler_get_status(c)!=0 && strstr(sass_error_get_string(sass_compiler_get_error(c)),"source-map output denied"));
+  f=fopen(map,"rb"); assert(!f); sass_delete_compiler(c);
+  c=sass_make_compiler(); assert(c && sass_compiler_set_no_filesystem(c)==SASS_VFS_OK);
+  in=test_content_import("a {x: 1}","/virtual/input.scss"); assert(in);
+  sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_output_path(c,css);
+  assert(sass_compiler_execute(c)!=0);
+  assert(strstr(sass_error_get_string(sass_compiler_get_error(c)),"output denied"));
+  f=fopen(css,"rb"); assert(!f); sass_delete_compiler(c);
+  c=sass_make_compiler(); assert(c && sass_compiler_set_no_filesystem(c)==SASS_VFS_OK);
+  in=test_content_import("@use 'missing';","/virtual/input.scss"); assert(in);
+  sass_compiler_set_entry_point(c,in); sass_delete_import(in); sass_compiler_set_output_path(c,css);
+  assert(sass_compiler_execute(c)!=0);
+  assert(!strstr(sass_error_get_string(sass_compiler_get_error(c)),"output denied"));
+  f=fopen(css,"rb"); assert(!f); sass_delete_compiler(c);
+  c=sass_make_compiler(); assert(c && sass_compiler_set_no_filesystem(c)==SASS_VFS_OK);
+  in=test_content_import("a {x: 1}","/virtual/input.scss"); assert(in);
+  sass_compiler_set_entry_point(c,in); sass_delete_import(in);
+  sass_compiler_parse(c); sass_compiler_compile(c); sass_compiler_render(c);
+  sass_compiler_write_output(c);
+  assert(sass_compiler_get_status(c)!=0 && strstr(sass_error_get_string(sass_compiler_get_error(c)),"output denied"));
+  sass_delete_compiler(c); sass_vfs_delete(v);
+  c=sass_make_compiler(); assert(c); sass_compiler_write_srcmap(c);
+  assert(sass_compiler_set_no_filesystem(c)==SASS_VFS_INVALID_ARGUMENT); sass_delete_compiler(c);
+  c=sass_make_compiler(); assert(c); sass_compiler_add_include_paths(c,"/virtual");
+  assert(sass_compiler_set_no_filesystem(c)==SASS_VFS_INVALID_ARGUMENT); sass_delete_compiler(c);
+}
 static void compiler_virtual_only_policy(void) {
   char base[4096], physical[4096]; char *slash, *back;
   struct SassVfs *parent=vfs_with_limits(0,0), *child; struct SassVfsView* view=NULL;
@@ -754,4 +819,4 @@ static void compiler_virtual_only_policy(void) {
   c=sass_make_compiler(); assert(c); found=sass_compiler_find_file("does-not-exist",c); assert(!found);
   assert(sass_compiler_set_read_policy(c,SASS_READ_VIRTUAL_ONLY)==SASS_VFS_INVALID_ARGUMENT); sass_delete_compiler(c);
 }
-int main(void) { TEST_BEGIN(); TEST_RUN(policy_work_directory()); TEST_RUN(compiler_virtual_only_policy()); TEST_RUN(parent_overlay_resolution()); TEST_RUN(parent_overlay_disk_fallback()); TEST_RUN(parent_overlay_compiler()); TEST_RUN(parent_overlay_ambiguity()); TEST_RUN(borrowed_content_and_loaders()); TEST_RUN(borrowed_compilation_and_owned_load()); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); TEST_RUN(failed_preload_does_not_evict()); return TEST_END(); }
+int main(void) { TEST_BEGIN(); TEST_RUN(no_filesystem_disk_imports()); TEST_RUN(compiler_no_filesystem()); TEST_RUN(policy_work_directory()); TEST_RUN(compiler_virtual_only_policy()); TEST_RUN(parent_overlay_resolution()); TEST_RUN(parent_overlay_disk_fallback()); TEST_RUN(parent_overlay_compiler()); TEST_RUN(parent_overlay_ambiguity()); TEST_RUN(borrowed_content_and_loaders()); TEST_RUN(borrowed_compilation_and_owned_load()); TEST_RUN(cache_and_pins()); TEST_RUN(limits_and_failure()); TEST_RUN(compile_virtual()); TEST_RUN(pinned_limit_and_lru()); TEST_RUN(direct_content_and_disk_isolation()); TEST_RUN(compiler_reports_cache_failure()); TEST_RUN(registration_base_and_collisions()); TEST_RUN(disk_fallback()); TEST_RUN(archive_backing()); TEST_RUN(archive_collisions()); TEST_RUN(archive_limits_and_replacement()); TEST_RUN(filesystem_roots()); TEST_RUN(options_and_disk_sources()); TEST_RUN(preloaded_copy_take_and_permanent()); TEST_RUN(failed_take_retains_ownership()); TEST_RUN(custom_loader_release_and_eviction()); TEST_RUN(permanent_capacity_is_atomic()); TEST_RUN(preloaded_take_reloads()); TEST_RUN(permanent_file_limit_is_atomic()); TEST_RUN(failed_preload_does_not_evict()); return TEST_END(); }

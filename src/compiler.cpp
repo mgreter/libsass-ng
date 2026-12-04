@@ -1052,6 +1052,7 @@ namespace Sass {
       sass::string folder(asFolderPath(path));
       // Use the same path for the same folder (see findIncludes)
       if (!vfs && !read_policy_failed && File::is_absolute_path(folder)) {
+        read_policy_started = true;
         folder = asFolderPath(File::get_long_path(folder));
       }
       includePaths.emplace_back(folder);

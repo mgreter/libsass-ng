@@ -174,6 +174,11 @@ namespace Sass {
   // Main implementation (caller is wrapped in try/catch)
   static void _sass_compiler_write_output(Compiler& compiler)
   {
+    compiler.read_policy_started = true;
+    if (compiler.no_filesystem) {
+      if (compiler.error.status == 0) throw std::runtime_error("output denied by compiler no-filesystem policy");
+      return;
+    }
 
     const char* path = compiler.output_path.c_str();
 
@@ -233,8 +238,11 @@ namespace Sass {
   // Main implementation (caller is wrapped in try/catch)
   static void _sass_compiler_write_srcmap(Compiler& compiler)
   {
+    compiler.read_policy_started = true;
     // Write to srcmap only if no errors occurred
     if (compiler.error.status != 0) return;
+    if (compiler.no_filesystem && compiler.srcmap && compiler.hasSrcMapFile())
+      throw std::runtime_error("source-map output denied by compiler no-filesystem policy");
 
     const char* srcmap = compiler.srcmap;
     const char* path = compiler.mapopt.path.empty() ?
@@ -422,6 +430,16 @@ extern "C" {
       catch (...) { return SASS_VFS_INTERNAL_ERROR; }
   }
 
+  enum SassVfsStatus ADDCALL sass_compiler_set_no_filesystem(struct SassCompiler* compiler)
+  {
+    if (!compiler) return SASS_VFS_INVALID_ARGUMENT;
+    Compiler& c = Compiler::unwrap(compiler);
+    if (c.state != SASS_COMPILER_CREATED || c.read_policy_started || c.policy_vfs || c.read_policy_failed)
+      return SASS_VFS_INVALID_ARGUMENT;
+    c.no_filesystem = true;
+    return sass_compiler_set_read_policy(compiler, SASS_READ_VIRTUAL_ONLY);
+  }
+
   enum SassVfsStatus ADDCALL sass_compiler_read_file(
     struct SassCompiler* compiler, const char* path, struct SassVfsBuffer* output)
   {
@@ -500,7 +518,7 @@ extern "C" {
     sass_compiler_render(compiler);
 
     // First print all warnings and deprecation messages
-    if (!sass_compiler_get_suppress_stderr(compiler)) {
+    if (!Compiler::unwrap(compiler).no_filesystem && !sass_compiler_get_suppress_stderr(compiler)) {
       if (sass_compiler_get_warn_string(compiler)) {
         sass_print_stderr(sass_compiler_get_warn_string(compiler));
       }
@@ -514,7 +532,7 @@ extern "C" {
     int result = sass_compiler_get_status(compiler);
 
     // Check for errors
-    if (result != 0) {
+    if (result != 0 && !Compiler::unwrap(compiler).no_filesystem) {
       // Print error message if we have an error
       const struct SassError* error = sass_compiler_get_error(compiler);
       if (error) sass_print_stderr(sass_error_get_formatted(error));

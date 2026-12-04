@@ -161,9 +161,25 @@ static void errors_and_ambiguity(void)
   sass_delete_compiler(compiler);
 }
 
+static void no_filesystem_stdin(void)
+{
+  struct SassCompiler* compiler = compiler_new();
+  struct SassGetOpt* parser;
+  assert(sass_compiler_set_no_filesystem(compiler) == SASS_VFS_OK);
+  parser = sass_make_getopt(compiler);
+  assert(parser != NULL);
+  sass_getopt_populate_arguments(parser);
+  sass_getopt_parse(parser, "--");
+  sass_delete_getopt(parser);
+  assert(sass_compiler_get_status(compiler) != 0);
+  assert(strstr(sass_error_get_string(sass_compiler_get_error(compiler)), "stdin denied"));
+  sass_delete_compiler(compiler);
+}
+
 int main(void)
 {
   TEST_BEGIN();
+  TEST_RUN(no_filesystem_stdin());
   TEST_RUN(attached_values_and_legacy_clusters());
   TEST_RUN(optional_detached_default());
   TEST_RUN(default_typed_options());

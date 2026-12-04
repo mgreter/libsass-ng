@@ -170,6 +170,14 @@ static void plugin_discovery_is_blocked()
   sass_delete_compiler(compiler);
 
   compiler = sass_make_compiler();
+  assert(compiler && sass_compiler_set_no_filesystem(compiler) == SASS_VFS_OK);
+  denied = false;
+  try { Sass::Compiler::unwrap(compiler).loadPlugins("plugin-path"); }
+  catch (const std::runtime_error&) { denied = true; }
+  assert(denied);
+  sass_delete_compiler(compiler);
+
+  compiler = sass_make_compiler();
   assert(compiler);
   Sass::Compiler::unwrap(compiler).loadPlugins("nonexistent-plugin-path");
   assert(sass_compiler_set_read_policy(compiler, SASS_READ_VIRTUAL_ONLY) == SASS_VFS_INVALID_ARGUMENT);
@@ -191,6 +199,16 @@ static void failed_install_denies_future_reads()
   assert(sass_compiler_set_vfs(compiler, NULL) == SASS_VFS_INVALID_ARGUMENT);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_parse(compiler);
+  assert(sass_compiler_get_status(compiler) != 0);
+  sass_delete_compiler(compiler);
+
+  compiler = sass_make_compiler();
+  assert(compiler);
+  fail_next_new = true;
+  assert(sass_compiler_set_no_filesystem(compiler) == SASS_VFS_OUT_OF_MEMORY);
+  fail_next_new = false;
+  assert(sass_compiler_read_file(compiler, "any", &output) == SASS_VFS_DENIED);
+  sass_compiler_write_output(compiler);
   assert(sass_compiler_get_status(compiler) != 0);
   sass_delete_compiler(compiler);
 }

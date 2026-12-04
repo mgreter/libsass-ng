@@ -144,8 +144,9 @@ Read policy is opt-in. The default compiler behavior is unchanged: without a
 VFS, reads use the disk; an attached VFS uses its existing fallback rules. To
 prohibit compiler-managed disk reads, attach the desired VFS first, then call
 `sass_compiler_set_read_policy(compiler, SASS_READ_VIRTUAL_ONLY)`. Call this
-before parsing, any compiler file lookup or `sass_compiler_read_file`, and before
-plugin discovery. The policy cannot be replaced or removed, and the VFS cannot
+before parsing, any compiler file lookup or `sass_compiler_read_file`, plugin
+discovery, output calls, GetOpt stdin, or absolute include paths without a VFS.
+The policy cannot be replaced or removed, and the VFS cannot
 be attached, detached or replaced afterward. **Allowed disk roots are not
 implemented**; there is no disk-root policy or configuration API. A valid
 installation attempt that fails internally leaves the compiler unable to read
@@ -164,10 +165,31 @@ without probing disk. Consequently, an import that resolves only to denied or
 unregistered disk files is reported as missing rather than as a policy denial;
 other permitted candidates can still resolve. Fallback entries loaded before
 policy attachment are never used. Explicit virtual registrations shadow fallback
-as usual. Compiler-managed dynamic plugin discovery is disabled in this mode. The void `sass_compiler_load_plugins`
-reports denial on stderr rather than returning a status; the GetOpt interface
-reports an option error. Configure the policy before parsing command line
-options that can load plugins.
+as usual. Compiler-managed dynamic plugin discovery is disabled in this mode.
+The void `sass_compiler_load_plugins` reports denial on stderr rather than
+returning a status; the GetOpt interface reports an option error. Configure the
+policy before parsing command line options that can load plugins.
+
+### Best-effort no-filesystem compiler mode
+
+Call `sass_compiler_set_no_filesystem(compiler)` instead of the read-policy
+setter, after attaching a VFS but before adding include paths, reads, lookups,
+parsing, plugin discovery, GetOpt stdin or output calls. It installs the same
+virtual-only read restrictions and denies compiler output (including stdout)
+and source-map file writes.
+GetOpt's stdin argument is denied. Use parse, compile and render separately and
+retrieve CSS, source maps and diagnostics through their in-memory getters;
+`execute` attempts output and therefore reports an error on a successful compile.
+An existing compilation error is retained without writing an error stylesheet.
+A failed valid installation remains fail-closed; discard the compiler.
+
+This is a best-effort **compiler-scoped** restriction, not a process sandbox:
+compiler construction can query the working directory, and runtime facilities
+such as random seeding may access OS resources. Independent APIs (including
+stdin, printing, and direct VFS calls), host callbacks and native code are not
+restricted and can perform disk I/O. Diagnostic fallback paths may write to
+stderr, which can be redirected. Do not expose those APIs or untrusted native
+callbacks to untrusted input; use OS isolation for a process-wide guarantee.
 
 `sass_compiler_read_file(compiler, path, &buffer)` is a cooperating plugin's
 policy-aware, read-only byte operation. It resolves relative paths against the

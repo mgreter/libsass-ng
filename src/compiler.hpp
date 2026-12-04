@@ -57,6 +57,7 @@ namespace Sass {
     SassVfs* policy_vfs = nullptr;
     bool read_policy_started = false;
     bool read_policy_failed = false;
+    bool no_filesystem = false;
     bool work_directory_explicit = false;
 
     // Cache the raw source files by file path
