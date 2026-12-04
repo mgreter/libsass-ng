@@ -257,6 +257,15 @@ namespace Sass {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
+  // CSS pseudo names are ASCII case-insensitive; preserve spelling for output.
+  // Use the same folding for equality, ordering, and hashing, not arguments.
+  static sass::string pseudoComparisonName(const sass::string& name)
+  {
+    sass::string result(name);
+    StringUtils::makeLowerCase(result);
+    return result;
+  }
+
   bool PseudoSelector::operator==(const PseudoSelector& rhs) const
   {
     if (&rhs == this) return true;
@@ -264,25 +273,21 @@ namespace Sass {
     if (hashed() != 0 && rhs.hashed() != 0)
     #endif
       if (hash() != rhs.hash()) return false;
-    // Check if prefix is different (without isSyntacticClass)
-    if (std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) !=
-      std::tie(name_, argument_, hasEmptyArguments_, isClass_)) return false;
-    // Prefix proved to be equal, now go for the tie
+    if (!StringUtils::equalsIgnoreCase(name_, rhs.name_) ||
+      std::tie(rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) !=
+      std::tie(argument_, hasEmptyArguments_, isClass_)) return false;
     return ObjEqualityFn(selector(), rhs.selector());
   }
 
   bool PseudoSelector::operator<(const PseudoSelector& rhs) const
   {
-    // Do simple pointer compare first
     if (&rhs == this) return false;
-    // Check if prefix is less than right hand
-    if (std::tie(name_, argument_, hasEmptyArguments_, isClass_) <
-      std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_)) return true;
-    // Check if prefix is equal to right hand
-    // We already know it is now less than ...
-    if (std::tie(rhs.name_, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) <
-      std::tie(name_, argument_, hasEmptyArguments_, isClass_)) return false;
-    // Prefix proved to be equal, now go for the tie
+    const sass::string name = pseudoComparisonName(name_);
+    const sass::string rhsName = pseudoComparisonName(rhs.name_);
+    if (std::tie(name, argument_, hasEmptyArguments_, isClass_) <
+      std::tie(rhsName, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_)) return true;
+    if (std::tie(rhsName, rhs.argument_, rhs.hasEmptyArguments_, rhs.isClass_) <
+      std::tie(name, argument_, hasEmptyArguments_, isClass_)) return false;
     return ObjLessThanFn(selector_, rhs.selector_);
   }
 
@@ -290,7 +295,7 @@ namespace Sass {
   {
     if (hash_ == 0) {
       hash_start(hash_, typeid(this).hash_code());
-      hash_combine(hash_, name_);
+      hash_combine(hash_, pseudoComparisonName(name_));
       hash_combine(hash_, argument_);
       hash_combine(hash_, hasEmptyArguments_);
       hash_combine(hash_, isClass_);
