@@ -24,8 +24,22 @@ extern "C" {
   /////////////////////////////////////////////////////////////////////////
   /////////////////////////////////////////////////////////////////////////
 
-  // Attach a non-owning VFS before parsing; NULL restores disk lookup.
+  // Attach a non-owning VFS before parsing; NULL restores disk lookup unless
+  // a read policy is already installed (in which case changes are rejected).
   ADDAPI enum SassVfsStatus ADDCALL sass_compiler_set_vfs(struct SassCompiler* compiler, struct SassVfs* vfs);
+
+  /* Select a read policy once, before any compiler read, lookup or parse.
+   * Attach the VFS first; it cannot be changed afterwards. A valid installation
+   * attempt that fails leaves the compiler unable to read or compile.
+   * VIRTUAL_ONLY excludes compiler-managed disk reads, not host callbacks. */
+  enum SassReadPolicy { SASS_READ_VIRTUAL_ONLY = 1 };
+  ADDAPI enum SassVfsStatus ADDCALL sass_compiler_set_read_policy(
+    struct SassCompiler* compiler, enum SassReadPolicy policy);
+  /* Read exact bytes under this compiler's policy. On success the caller owns
+   * buffer->bytes and frees it with sass_free_memory (even for length zero).
+   * Outputs are zeroed on failure; no terminating NUL is promised. */
+  ADDAPI enum SassVfsStatus ADDCALL sass_compiler_read_file(
+    struct SassCompiler* compiler, const char* path, struct SassVfsBuffer* buffer);
 
   // Parse the entry point and potentially all imports within.
   ADDAPI void ADDCALL sass_compiler_parse(struct SassCompiler* compiler);

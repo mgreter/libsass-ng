@@ -54,6 +54,9 @@ namespace Sass {
     sass::cachemap::str<sass::string, bool> fileExistsCache;
 
     SassVfs* vfs = nullptr;
+    SassVfs* policy_vfs = nullptr;
+    bool read_policy_started = false;
+    bool read_policy_failed = false;
     bool work_directory_explicit = false;
 
     // Cache the raw source files by file path

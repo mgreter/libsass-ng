@@ -243,6 +243,12 @@ $(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp $(LIBSASS_TEST_LIB) | $(TEST_BUILD_DIR)
 $(TEST_BUILD_DIR)/test_release_queue$(EXEEXT): private override LDFLAGS += $(THREAD_STACK_FLAGS)
 $(TEST_BUILD_DIR)/test_runtime_995$(EXEEXT): private override LDFLAGS += $(RUNTIME_WIN_FLAGS)
 $(TEST_BUILD_DIR)/test_api_995$(EXEEXT): private override LDFLAGS += $(API_995_FLAGS)
+ifneq (,$(findstring mingw,$(TEST_TARGET)))
+$(TEST_BUILD_DIR)/test_read_policy_cpp$(EXEEXT): private override LDFLAGS += -static-libstdc++ -static-libgcc -DTEST_POLICY_STATIC_RUNTIME
+endif
+ifeq ($(TEST_WRAP),yes)
+$(TEST_BUILD_DIR)/test_read_policy_cpp$(EXEEXT): private override LDFLAGS += -DTEST_POLICY_WRAP -Wl,--wrap=sass_vfs_acquire,--wrap=sass_vfs_set_byte_limit,--wrap=sass_vfs_set_file_limit
+endif
 $(TEST_BUILD_DIR)/test_api_followups_faults$(EXEEXT): private override LDFLAGS += $(API_FOLLOWUP_FLAGS)
 $(TEST_BUILD_DIR)/test_api_public_reachability$(EXEEXT): private override LDFLAGS += $(API_REALLOC_FLAGS)
 $(TEST_BUILD_DIR)/test_hash_entropy_failure$(EXEEXT): private override LDFLAGS += $(HASH_ENTROPY_FLAGS)

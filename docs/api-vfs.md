@@ -138,6 +138,55 @@ must synchronize them. Callbacks must not reenter the VFS or throw; C++
 exceptions are caught at C boundaries. See [the header](../include/sass/vfs.h)
 for exact signatures and status codes.
 
+### Compiler read policy (virtual-only)
+
+Read policy is opt-in. The default compiler behavior is unchanged: without a
+VFS, reads use the disk; an attached VFS uses its existing fallback rules. To
+prohibit compiler-managed disk reads, attach the desired VFS first, then call
+`sass_compiler_set_read_policy(compiler, SASS_READ_VIRTUAL_ONLY)`. Call this
+before parsing, any compiler file lookup or `sass_compiler_read_file`, and before
+plugin discovery. The policy cannot be replaced or removed, and the VFS cannot
+be attached, detached or replaced afterward. **Allowed disk roots are not
+implemented**; there is no disk-root policy or configuration API. A valid
+installation attempt that fails internally leaves the compiler unable to read
+or compile. Invalid or late calls do not retroactively constrain earlier work.
+Check every return value and discard a compiler whose policy setup fails.
+
+In virtual-only mode, with or without a VFS, the compiler never falls back to
+disk for entry points, imports, lookups or cooperating plugin reads. Explicit
+NULL-loader disk registrations and disk-reloadable HRX mounts are rejected,
+including already resident data and entries inherited from a parent VFS. This
+conservative rule also rejects the caller-supplied initial archive when its
+mount has a NULL loader; use a trusted HRX loader to make it virtual. In
+existence queries these entries are treated as absent; direct reads of them
+return `SASS_VFS_DENIED`. Missing virtual entries return `SASS_VFS_NOT_FOUND`
+without probing disk. Consequently, an import that resolves only to denied or
+unregistered disk files is reported as missing rather than as a policy denial;
+other permitted candidates can still resolve. Fallback entries loaded before
+policy attachment are never used. Explicit virtual registrations shadow fallback
+as usual. Compiler-managed dynamic plugin discovery is disabled in this mode. The void `sass_compiler_load_plugins`
+reports denial on stderr rather than returning a status; the GetOpt interface
+reports an option error. Configure the policy before parsing command line
+options that can load plugins.
+
+`sass_compiler_read_file(compiler, path, &buffer)` is a cooperating plugin's
+policy-aware, read-only byte operation. It resolves relative paths against the
+compiler working directory and follows the same VFS selection and policy. An
+attached VFS retains its configured limits; without one, the operation applies
+no VFS byte or file-count limits. On success, `buffer.bytes` is owned by the
+caller and must be released with `sass_free_memory`, including for an empty
+file. `buffer.length` is exact; bytes may include NUL and are not promised to be
+terminated. On failure all output fields are zero and the status identifies the
+error. This API offers no writes.
+
+This is **not a security sandbox**. Host-provided source bytes, stdin, already
+loaded imports, callbacks, VFS loaders, custom functions/importers, native
+plugins and direct calls to the public VFS API are trusted and outside this
+compiler-scoped boundary. In particular callbacks and native code can perform
+their own arbitrary I/O; a compiler policy does not constrain them or other
+processes. Outputs and source maps remain under host control. Synchronize VFS
+access and keep the attached VFS and its parents alive until compiler deletion.
+
 ### Example
 
 ```C

@@ -47,6 +47,7 @@ namespace Sass {
     sass_free_c_string(footer);
     sources19.clear();
     sheets21.clear();
+    sass_vfs_delete(policy_vfs);
     // Registered importers are owned by the compiler
     for (SassImporter* header : cHeaders) sass_delete_importer(header);
     for (SassImporter* importer : cImporters) sass_delete_importer(importer);
@@ -141,6 +142,8 @@ namespace Sass {
   {
     // Only allow phase right after parsing
     if (state == SASS_COMPILER_CREATED) {
+      read_policy_started = true;
+      if (read_policy_failed) throw std::runtime_error("compiler read policy installation failed");
       // Check for valid entry point
       if (entry_point == nullptr) {
         throw Exception::ParserException(*this,
@@ -1048,7 +1051,7 @@ namespace Sass {
       if (path.empty()) continue;
       sass::string folder(asFolderPath(path));
       // Use the same path for the same folder (see findIncludes)
-      if (!vfs && File::is_absolute_path(folder)) {
+      if (!vfs && !read_policy_failed && File::is_absolute_path(folder)) {
         folder = asFolderPath(File::get_long_path(folder));
       }
       includePaths.emplace_back(folder);
@@ -1059,9 +1062,11 @@ namespace Sass {
   // Load plugins from paths, which can be path separated
   void Compiler::loadPlugins(const sass::string& paths)
   {
-    Plugins plugins(*this);
-    // Check if we have anything to do
+    // Plugin discovery is compiler-managed disk access.
     if (paths.empty()) return;
+    read_policy_started = true;
+    if (policy_vfs || read_policy_failed) throw std::runtime_error("plugin discovery denied by compiler read policy");
+    Plugins plugins(*this);
     // Load plugins from all paths
     sass::vector<sass::string> split =
       StringUtils::split(paths, PATH_SEP, true);
@@ -1127,11 +1132,15 @@ namespace Sass {
   // directory index and import-only files)
   sass::string Compiler::findInclude(const sass::string& path)
   {
+    read_policy_started = true;
+    if (read_policy_failed) return {};
     return File::find_include(path, PWD, lookupPaths(), true, fileExistsCache, vfs);
   }
 
   sass::string Compiler::findFile(const sass::string& path)
   {
+    read_policy_started = true;
+    if (read_policy_failed) return {};
     return File::find_file(path, PWD, lookupPaths(), fileExistsCache, vfs);
   }
 

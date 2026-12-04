@@ -91,16 +91,25 @@ struct SassVfs {
   SassVfsDuplicatePolicy policy;
   SassVfsWarning warning;
   void* warning_cookie;
-  bool disk_fallback, parent_frozen;
+  bool disk_fallback, parent_frozen, virtual_only;
   SassVfs* parent;
   SassVfs(size_t b, size_t f, const std::string& root, SassVfsDuplicatePolicy p, SassVfsWarning w, void* cookie, bool disk)
-    : bytes(0), byte_limit(b), file_limit(f), base(root), policy(p), warning(w), warning_cookie(cookie), disk_fallback(disk), parent_frozen(false), parent(NULL) {}
+    : bytes(0), byte_limit(b), file_limit(f), base(root), policy(p), warning(w), warning_cookie(cookie), disk_fallback(disk), parent_frozen(false), virtual_only(false), parent(NULL) {}
 };
 struct SassVfsView { std::shared_ptr<Backing> backing; const char* data; size_t length; };
 namespace Sass {
 /* Compiler lookup caches depend on every ancestor link remaining unchanged. */
 void freeze_vfs_parents(SassVfs* vfs) {
   for (; vfs; vfs = vfs->parent) vfs->parent_frozen = true;
+}
+/* A private request proxy carries the compiler policy through parent lookup. */
+SassVfs* create_virtual_only_vfs(SassVfs* parent, const char* base) {
+  std::unique_ptr<SassVfs> proxy(new SassVfs(64u * 1024u * 1024u, 1024,
+    key(base), SASS_VFS_DUPLICATE_STRICT, NULL, NULL, false));
+  proxy->parent = parent;
+  proxy->virtual_only = true;
+  freeze_vfs_parents(proxy.get());
+  return proxy.release();
 }
 }
 namespace {
@@ -478,8 +487,16 @@ enum SassVfsStatus ADDCALL sass_vfs_exists(const struct SassVfs* vfs, const char
   if (!vfs || !path || !exists) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
-    *exists = explicit_owner(vfs, resolved) != NULL ||
-      (vfs->disk_fallback && (vfs->entries.find(resolved) != vfs->entries.end() || disk_exists(resolved, vfs->base)));
+    const SassVfs* owner = explicit_owner(vfs, resolved);
+    if (vfs->virtual_only) {
+      if (owner) {
+        const Backing& backing = *owner->entries.find(resolved)->second.backing;
+        *exists = !backing.disk && !(backing.hrx && !backing.hrx_loader);
+      }
+    } else {
+      *exists = owner != NULL ||
+        (vfs->disk_fallback && (vfs->entries.find(resolved) != vfs->entries.end() || disk_exists(resolved, vfs->base)));
+    }
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
 }
@@ -489,6 +506,7 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
   if (!vfs || !path || !out) return SASS_VFS_INVALID_ARGUMENT;
   try {
     const std::string resolved = resolve(vfs, path);
+    const bool virtual_only = vfs->virtual_only;
     /* Keep the local iterator for the common no-parent path and for fallback;
      * an explicit ancestor wins over fallback without re-resolving its base. */
     std::map<std::string, Entry>::iterator it = vfs->entries.find(resolved);
@@ -501,6 +519,7 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
       }
     }
     if (it == vfs->entries.end()) {
+      if (virtual_only) return SASS_VFS_NOT_FOUND;
       if (!vfs->disk_fallback || !disk_exists(resolved, vfs->base)) return SASS_VFS_NOT_FOUND;
       Entry disk; disk.backing.reset(new Backing); disk.backing->disk = true; disk.backing->fallback = true;
       disk.backing->disk_path = resolved; disk.backing->refs = 1;
@@ -509,6 +528,7 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
     /* vfs and it now identify the same owner: loading, LRU accounting and
      * view pins all apply to that backing, not to the requesting child. */
     std::shared_ptr<Backing> backing = it->second.backing;
+    if (virtual_only && (backing->disk || (backing->hrx && !backing->hrx_loader))) return SASS_VFS_DENIED;
     if (!backing->loaded) {
       ProviderBuffer content;
       std::string disk_bytes;
@@ -628,6 +648,7 @@ const char* ADDCALL sass_vfs_get_status_message(enum SassVfsStatus status) {
     case SASS_VFS_PINNED: return "VFS content is pinned";
     case SASS_VFS_OUT_OF_MEMORY: return "VFS out of memory";
     case SASS_VFS_INTERNAL_ERROR: return "VFS internal error";
+    case SASS_VFS_DENIED: return "read denied by compiler policy";
     default: return "VFS internal error";
   }
 }

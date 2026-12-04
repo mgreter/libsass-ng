@@ -6,6 +6,8 @@
 
 #include <iostream>
 #include <fstream>
+#include <cstring>
+#include <memory>
 #include "logger.hpp"
 #include "compiler.hpp"
 #include "exceptions.hpp"
@@ -13,6 +15,7 @@
 namespace Sass {
 
   void freeze_vfs_parents(SassVfs* vfs);
+  SassVfs* create_virtual_only_vfs(SassVfs* parent, const char* base);
 
   /////////////////////////////////////////////////////////////////////////
   // Some specific implementations that could also go into C++ part
@@ -389,12 +392,68 @@ extern "C" {
     if (!compiler) return SASS_VFS_INVALID_ARGUMENT;
     try {
       Compiler& c = Compiler::unwrap(compiler);
-      if (c.state != SASS_COMPILER_CREATED) return SASS_VFS_INVALID_ARGUMENT;
+      if (c.state != SASS_COMPILER_CREATED || c.policy_vfs || c.read_policy_failed) return SASS_VFS_INVALID_ARGUMENT;
       if (vfs && !c.work_directory_explicit) c.PWD = sass_vfs_get_base(vfs);
       if (vfs) freeze_vfs_parents(vfs);
       c.vfs = vfs;
       c.fileExistsCache.clear();
       c.resolveCache[0].clear(); c.resolveCache[1].clear();
+      return SASS_VFS_OK;
+    } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+      catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+  }
+
+  enum SassVfsStatus ADDCALL sass_compiler_set_read_policy(
+    struct SassCompiler* compiler, enum SassReadPolicy policy)
+  {
+    if (!compiler) return SASS_VFS_INVALID_ARGUMENT;
+    if (policy != SASS_READ_VIRTUAL_ONLY) return SASS_VFS_INVALID_ARGUMENT;
+    try {
+      Compiler& c = Compiler::unwrap(compiler);
+      if (c.state != SASS_COMPILER_CREATED || c.read_policy_started || c.policy_vfs || c.read_policy_failed)
+        return SASS_VFS_INVALID_ARGUMENT;
+      c.read_policy_failed = true;
+      SassVfs* proxy = create_virtual_only_vfs(c.vfs, c.PWD.c_str());
+      c.policy_vfs = proxy; c.vfs = proxy;
+      c.fileExistsCache.clear(); c.resolveCache[0].clear(); c.resolveCache[1].clear();
+      c.read_policy_failed = false;
+      return SASS_VFS_OK;
+    } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
+      catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+  }
+
+  enum SassVfsStatus ADDCALL sass_compiler_read_file(
+    struct SassCompiler* compiler, const char* path, struct SassVfsBuffer* output)
+  {
+    if (output) { output->bytes = NULL; output->length = 0; output->release = NULL; output->release_cookie = NULL; }
+    if (!compiler || !path || !*path || !output) return SASS_VFS_INVALID_ARGUMENT;
+    try {
+      Compiler& c = Compiler::unwrap(compiler);
+      c.read_policy_started = true;
+      if (c.read_policy_failed) return SASS_VFS_DENIED;
+      std::unique_ptr<SassVfs, void (*)(SassVfs*)> temporary(NULL, sass_vfs_delete);
+      SassVfs* vfs = c.vfs;
+      if (!vfs) {
+        temporary.reset(sass_vfs_create());
+        if (!temporary) return SASS_VFS_OUT_OF_MEMORY;
+        SassVfsStatus status = sass_vfs_set_byte_limit(temporary.get(), 0);
+        if (status != SASS_VFS_OK) return status;
+        status = sass_vfs_set_file_limit(temporary.get(), 0);
+        if (status != SASS_VFS_OK) return status;
+        status = sass_vfs_set_disk_fallback(temporary.get(), true);
+        if (status != SASS_VFS_OK) return status;
+        vfs = temporary.get();
+      }
+      const sass::string absolute = File::rel2abs(path, ".", c.PWD);
+      SassVfsView* view = NULL;
+      SassVfsStatus status = sass_vfs_acquire(vfs, absolute.c_str(), &view);
+      if (status != SASS_VFS_OK) return status;
+      struct ViewGuard { SassVfsView* v; ~ViewGuard() { sass_vfs_release(v); } } guard{view};
+      size_t length = sass_vfs_get_view_length(view);
+      char* bytes = static_cast<char*>(sass_alloc_memory(length ? length : 1));
+      if (!bytes) return SASS_VFS_OUT_OF_MEMORY;
+      if (length) std::memcpy(bytes, sass_vfs_get_view_data(view), length);
+      output->bytes = bytes; output->length = length;
       return SASS_VFS_OK;
     } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; }
       catch (...) { return SASS_VFS_INTERNAL_ERROR; }
