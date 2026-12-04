@@ -148,6 +148,110 @@ static void text_diff_number_width()
   while (std::getline(lines, line)) assert(line.size() == table.width);
 }
 
+static void split_error_fixtures()
+{
+  std::string warnings, error;
+  assert(split_expected_error("", warnings, error) && warnings.empty() && error.empty());
+  assert(split_expected_error("Error: bad\ntrace", warnings, error) && warnings.empty() && error == "Error: bad\ntrace");
+  assert(split_expected_error("WARNING: line Error: embedded\r\n  Error: indented\r\nmore\r\nError: final\r\ntrace", warnings, error));
+  assert(warnings == "WARNING: line Error: embedded\r\n  Error: indented\r\nmore\r\n");
+  assert(error == "Error: final\r\ntrace");
+  assert(!split_expected_error("warning\n  Error: indented", warnings, error));
+  assert(!split_expected_error("\n", warnings, error));
+}
+
+static void split_diagnostic_comparisons()
+{
+  const std::string root = absolute_path(".");
+  const std::string dir = root + "/split-errors";
+  std::string input = "@warn 'one';\n@warn 'two';\n@error 'bad';\n";
+  std::string fixture;
+  SassVfs* vfs = sass_vfs_create();
+  assert(vfs && sass_vfs_set_byte_limit(vfs, 0) == SASS_VFS_OK && sass_vfs_set_file_limit(vfs, 0) == SASS_VFS_OK);
+  assert(sass_vfs_register(vfs, (dir + "/input.scss").c_str(), &input, load_test_string) == SASS_VFS_OK);
+  assert(sass_vfs_register(vfs, (dir + "/error").c_str(), &fixture, load_test_string) == SASS_VFS_OK);
+  SassCompiler* compiler = sass_make_compiler();
+  assert(compiler && sass_compiler_set_vfs(compiler, vfs) == SASS_VFS_OK);
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_logger_colors(compiler, false); sass_compiler_set_logger_unicode(compiler, false);
+  sass_compiler_set_precision(compiler, 10); sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  sass_compiler_set_work_directory(compiler, dir.c_str()); sass_compiler_add_include_paths(compiler, root.c_str());
+  SassImport* entry = sass_make_file_import("input.scss");
+  assert(entry); sass_compiler_set_entry_point(compiler, entry); sass_delete_import(entry);
+  sass_compiler_parse(compiler); sass_compiler_compile(compiler); sass_compiler_render(compiler);
+  assert(sass_compiler_get_status(compiler) != 0);
+  const char* warning_text = sass_compiler_get_warn_string(compiler);
+  const SassError* compiler_error = sass_compiler_get_error(compiler);
+  assert(warning_text && compiler_error && sass_error_get_formatted(compiler_error));
+  const std::string warnings(warning_text), error(sass_error_get_formatted(compiler_error));
+  assert(warnings.find("one") != std::string::npos && warnings.find("two") != std::string::npos);
+  sass_delete_compiler(compiler);
+  Archive archive; archive.hrx = NULL; archive.path = "split-errors"; archive.physical_dir = ".";
+  Case test; test.archive = &archive; test.input = "input.scss";
+  sass_vfs_delete(vfs);
+  const auto run = [&]() {
+    SassVfs* fresh = sass_vfs_create();
+    assert(fresh && sass_vfs_set_byte_limit(fresh, 0) == SASS_VFS_OK && sass_vfs_set_file_limit(fresh, 0) == SASS_VFS_OK);
+    assert(sass_vfs_register(fresh, (dir + "/input.scss").c_str(), &input, load_test_string) == SASS_VFS_OK);
+    assert(sass_vfs_register(fresh, (dir + "/error").c_str(), &fixture, load_test_string) == SASS_VFS_OK);
+    Result value = run_case(test, root, fresh);
+    sass_vfs_delete(fresh); return value;
+  };
+  fixture = warnings + error;
+  assert(run().kind == Result::PASS);
+  fixture = error;
+  Result result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("warning mismatch") != std::string::npos && result.detail.find("formatted error mismatch") == std::string::npos);
+  fixture = "WARNING: extra\n" + warnings + error;
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("warning mismatch") != std::string::npos);
+  fixture = warnings + "Error: different\n";
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("formatted error mismatch") != std::string::npos && result.detail.find("warning mismatch") == std::string::npos);
+  fixture = "WARNING: different\nError: different\n";
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("warning mismatch") != std::string::npos && result.detail.find("formatted error mismatch") != std::string::npos);
+  test.options.warning_todo = true;
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("warning mismatch") == std::string::npos && result.detail.find("formatted error mismatch") != std::string::npos);
+  fixture = error;
+  assert(run().kind == Result::PASS);
+  test.mode = RUN_TODO;
+  assert(run().kind == Result::FAIL);
+  test.mode = PROBE_TODO;
+  assert(run().kind == Result::PASS);
+  fixture = warnings + error;
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("unnecessary todo") != std::string::npos);
+  fixture = warnings + "Error: wrong\n";
+  assert(run().kind == Result::PASS);
+  test.options.todo = true;
+  assert(run().kind == Result::TODO);
+  fixture = error;
+  assert(run().kind == Result::TODO);
+  fixture = warnings + error;
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("unnecessary todo") != std::string::npos);
+  test.mode = DEFAULT_TODO;
+  assert(run().kind == Result::TODO);
+  test.options.todo = false; test.options.warning_todo = false;
+  fixture = "warning\n  Error: not a marker\n";
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("malformed error fixture") != std::string::npos);
+  test.options.warning_todo = true; test.mode = PROBE_TODO;
+  assert(run().kind == Result::FAIL);
+  test.mode = DEFAULT_TODO; test.options.warning_todo = false;
+  fixture.clear();
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail.find("formatted error mismatch") != std::string::npos && result.detail.find("warning mismatch") != std::string::npos);
+  input = "a {b: c}\n";
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail == "expected compilation error");
+  test.options.warning_todo = true;
+  result = run();
+  assert(result.kind == Result::FAIL && result.detail == "expected compilation error");
+}
+
 static void diagnostic_normalization_preserves_escapes()
 {
   const std::string original = "C:\\work\\root\\input.scss: a\\b\r\nD:\\other\\input.scss\n";
@@ -489,11 +593,18 @@ static void cli_diagnostic_diffs()
     const std::string j = jobs == 1 ? "-j1" : "-j2";
     assert(cli_run("--root=runner-diffs-fixture " + j, out) != 0);
     assert(out.find("FAIL diffs.hrx:warning: warning mismatch\n+") != std::string::npos);
-    assert(out.find("FAIL diffs.hrx:error: formatted error mismatch\n+") != std::string::npos);
+    assert(out.find("FAIL diffs.hrx:error: warning mismatch\n+") != std::string::npos);
+    assert(out.find("formatted error mismatch\n+") != std::string::npos);
     assert(out.find("expected warning") != std::string::npos && out.find("expected error") != std::string::npos);
     assert(out.find("WARNING:") != std::string::npos && out.find("Error: ") != std::string::npos);
     assert(out.find("cases=2 pass=0 fail=2") != std::string::npos);
+    assert(cli_run("--root=runner-diffs-fixture " + j + " --filter=diffs.hrx:error", out) != 0);
+    assert(out.find("warning mismatch\n+") != std::string::npos && out.find("formatted error mismatch\n+") != std::string::npos);
+    assert(out.find("cases=1 pass=0 fail=1") != std::string::npos);
   }
+  assert(cli_run_process("--root=runner-diffs-fixture --filter=diffs.hrx:error -j2", out) != 0);
+  assert(out.find("warning mismatch") != std::string::npos && out.find("formatted error mismatch") != std::string::npos);
+  assert(out.find("cases=1 pass=0 fail=1") != std::string::npos);
   test_diff_columns = static_cast<unsigned int>(SassTextDiff::display_width(true, 40));
   assert(cli_run("--root=runner-diffs-fixture -j2", out) != 0);
   assert(out.find("warning mismatch\n+" + std::string(37, '-') + "+\n") != std::string::npos);
@@ -501,6 +612,37 @@ static void cli_diagnostic_diffs()
   assert(out.find("| A 1 + WARNING:") != std::string::npos);
   assert(out.find("cases=2 pass=0 fail=2") != std::string::npos);
   test_diff_columns = 0;
+  assert(hrx_fs::cleanup(created));
+}
+
+static void cli_split_errors()
+{
+  std::vector<hrx_fs::CreatedPath> created;
+  const std::string root = "runner-split-fixture";
+  assert(hrx_fs::create_dir(root) == 0);
+  created.push_back(hrx_fs::CreatedPath{root, true});
+  const char* correct = "Error: \"bad\"\n  ,\n1 | @error \"bad\";\n  | ^^^^^^^^^^^^\n  '\n  input.scss 1:1  root stylesheet\n";
+  std::string archive = "<===> pass/input.scss\n@error \"bad\";\n<===> pass/error\n" + std::string(correct) +
+    "<===> warning/input.scss\n@error \"bad\";\n<===> warning/error\nWARNING: missing\n" + correct +
+    "<===> warning/options.yml\n:warning_todo: [libsass]\n"
+    "<===> error/input.scss\n@error \"bad\";\n<===> error/error\nError: different\n"
+    "<===> error/options.yml\n:warning_todo: [libsass]\n"
+    "<===> malformed/input.scss\n@error \"bad\";\n<===> malformed/error\n  Error: indented\n"
+    "<===> malformed/options.yml\n:warning_todo: [libsass]\n"
+    "<===> empty/input.scss\n@error \"bad\";\n<===> empty/error\n"
+    "<===> status/input.scss\na {b: c}\n<===> status/error\n";
+  cli_file(created, root + "/split.hrx", archive.c_str());
+  std::string out;
+  const std::string common = "--root=runner-split-fixture -j2 --verbose --filter=split.hrx:";
+  assert(cli_run(common + "pass", out) == 0 && out.find("PASS split.hrx:pass") != std::string::npos);
+  assert(cli_run(common + "warning", out) == 0 && out.find("PASS split.hrx:warning") != std::string::npos);
+  assert(cli_run(common + "warning --run-todo", out) != 0 && out.find("warning mismatch") != std::string::npos && out.find("formatted error mismatch") == std::string::npos);
+  assert(cli_run(common + "warning --probe-todo", out) == 0 && out.find("PASS split.hrx:warning") != std::string::npos);
+  assert(cli_run(common + "error", out) != 0 && out.find("formatted error mismatch") != std::string::npos);
+  assert(cli_run(common + "error --probe-todo", out) == 0 && out.find("PASS split.hrx:error") != std::string::npos);
+  assert(cli_run(common + "malformed --probe-todo", out) != 0 && out.find("malformed error fixture") != std::string::npos);
+  assert(cli_run(common + "empty", out) != 0 && out.find("formatted error mismatch") != std::string::npos);
+  assert(cli_run(common + "status", out) != 0 && out.find("expected compilation error") != std::string::npos);
   assert(hrx_fs::cleanup(created));
 }
 
@@ -846,9 +988,9 @@ int main(int argc, char** argv)
   }
   test_executable = absolute_path(argv[0]);
   typedef void (*Suite)();
-  const char* names[] = { "subprocess", "diffs", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
+  const char* names[] = { "subprocess", "diffs", "split", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
     "timeout-case", "timeout-protocol", "timeout-disabled", "timeout-raised", "timeout-startup", "timeout-watchdog" };
-  const Suite suites[] = { cli_subprocess_output, cli_diagnostic_diffs, cli_attached_options, cli_worker_failures, cli_todo_modes,
+  const Suite suites[] = { cli_subprocess_output, cli_diagnostic_diffs, cli_split_errors, cli_attached_options, cli_worker_failures, cli_todo_modes,
     cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override,
     cli_timeout_case, cli_timeout_protocol, cli_timeout_disabled, cli_timeout_raised, cli_timeout_startup, cli_timeout_watchdog };
   const size_t count = sizeof(suites) / sizeof(suites[0]);
@@ -883,6 +1025,8 @@ int main(int argc, char** argv)
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(text_diff_formatting());
   TEST_RUN(text_diff_number_width());
+  TEST_RUN(split_error_fixtures());
+  TEST_RUN(split_diagnostic_comparisons());
   TEST_RUN(diagnostic_normalization_preserves_escapes());
   TEST_RUN(progress_formatting());
   TEST_RUN(spec_categories());

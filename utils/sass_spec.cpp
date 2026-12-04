@@ -548,6 +548,18 @@ bool vfs_text(SassVfs* vfs, const std::string& path, std::string& text, bool& pr
   return true;
 }
 
+bool split_expected_error(const std::string& fixture, std::string& warnings, std::string& error)
+{
+  warnings.clear(); error.clear();
+  if (fixture.empty()) return true;
+  size_t start = fixture.compare(0, 6, "Error:") == 0 ? 0 : fixture.find("\nError:");
+  if (start == std::string::npos) return false;
+  if (start) ++start;
+  warnings.assign(fixture, 0, start);
+  error.assign(fixture, start, std::string::npos);
+  return true;
+}
+
 Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs, size_t columns = 80)
 {
   Result r; r.name = make_name(test.archive->path, test.dir);
@@ -602,28 +614,31 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs, si
     const char* actual_warning = sass_compiler_get_warn_string(compiler);
     const SassError* e = sass_compiler_get_error(compiler);
     const char* actual_error = e ? sass_error_get_formatted(e) : NULL;
-    std::string expected, actual;
+    std::string expected, actual, expected_warnings, actual_warnings, fixture_error;
     const char* mismatch = NULL;
+    bool warning_mismatch = false;
+    if (expected_error && !split_expected_error(*expected_error, expected_warnings, fixture_error)) {
+      r.kind = Result::FAIL; r.detail = "malformed error fixture: missing column-zero Error:";
+      sass_delete_compiler(compiler); return r;
+    }
     if (!output && !expected_error) { r.kind = Result::FAIL; r.detail = "missing expected output or error"; }
     else if (failed != (expected_error != NULL)) { r.kind = Result::FAIL; r.detail = failed ? "unexpected compilation error" : "expected compilation error"; }
     else {
       if (failed) {
-        std::string complete_error = actual_warning ? actual_warning : "";
-        if (actual_error) complete_error += actual_error;
-        expected = normalized_diagnostic(*expected_error, work, virtual_root);
-        actual = normalized_diagnostic(complete_error, work, virtual_root);
+        expected = normalized_diagnostic(fixture_error, work, virtual_root);
+        actual = normalized_diagnostic(actual_error ? actual_error : "", work, virtual_root);
         mismatch = "formatted error mismatch";
       } else {
         expected = normalized_text(*output);
         actual = normalized_text(actual_output ? actual_output : "");
         mismatch = "CSS mismatch";
       }
-      if (expected == actual && !failed && !(test.options.warning_todo && test.mode == DEFAULT_TODO)) {
-        expected = normalized_diagnostic(warning ? *warning : "", work, virtual_root);
-        actual = normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
-        mismatch = "warning mismatch";
+      if ((failed || expected == actual) && !(test.options.warning_todo && test.mode == DEFAULT_TODO)) {
+        expected_warnings = normalized_diagnostic(failed ? expected_warnings : warning ? *warning : "", work, virtual_root);
+        actual_warnings = normalized_diagnostic(actual_warning ? actual_warning : "", work, virtual_root);
+        warning_mismatch = expected_warnings != actual_warnings;
       }
-      r.kind = expected == actual ? Result::PASS : Result::FAIL;
+      r.kind = expected == actual && !warning_mismatch ? Result::PASS : Result::FAIL;
     }
     // Upstream probes the whole comparison, including CSS and errors, for warning todos.
     if (test.mode == PROBE_TODO && (test.options.todo || test.options.warning_todo)) {
@@ -631,7 +646,11 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs, si
       else if (test.options.todo) { r.kind = Result::TODO; r.detail.clear(); }
       else { r.kind = Result::PASS; r.detail.clear(); }
     } else if (r.kind == Result::FAIL && mismatch) {
-      r.detail = std::string(mismatch) + "\n" + SassTextDiff::format(expected, actual, columns);
+      if (warning_mismatch) r.detail = "warning mismatch\n" + SassTextDiff::format(expected_warnings, actual_warnings, columns);
+      if (expected != actual) {
+        if (!r.detail.empty()) r.detail += "\n";
+        r.detail += std::string(mismatch) + "\n" + SassTextDiff::format(expected, actual, columns);
+      }
     }
     sass_delete_compiler(compiler);
   }

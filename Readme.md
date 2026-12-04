@@ -141,7 +141,9 @@ warning comparison enabled. `--probe-todo` reports unexpectedly passing todos
 as failures, counts failing case todos as TODO, and treats a failing warning todo
 as a pass (upstream probes the whole comparison, not just warnings). Missing
 output/error expectations are comparison failures and follow the same probe
-rules. Ignored and version-skipped cases remain skipped. The two switches conflict. For example:
+rules. An executed case with a nonempty malformed error fixture fails even when
+probing, like conflicting expectations. Ignored and version-skipped cases remain
+skipped. The two switches conflict. For example:
 
 ```text
 bin\test-specs.exe --root path\to\spec --probe-todo --jobs 4
@@ -178,9 +180,14 @@ With no selections or filter, discovery is recursive across the entire root. Sho
 be separated (`-j 24`) or attached (`-j24`, `-rDIR`, `-fTEXT`);
 `--` ends option parsing. `--jobs` bounds isolated compiler processes to
 1–256; this prevents unsafe cross-thread compiler state sharing.
-The runner compares complete warnings and errors (including warnings
-before an error), normalizing line endings and trailing newlines; this is
-stricter than matching warning identifiers alone. CSS comparison also retains
+The runner compares complete warnings and formatted errors separately,
+normalizing line endings and trailing newlines in each; this is stricter than
+matching warning identifiers alone. An error fixture expects failure even when
+empty. A nonempty error fixture must contain a column-zero `Error:` line; all
+preceding text is the expected warnings and the remainder is the formatted error.
+A warning todo skips only the warning portion in default mode, including on error
+cases. If both portions differ, both diffs are shown for one failed case.
+CSS comparison also retains
 internal blank lines, unlike upstream's newline collapsing. Mismatches show a
 bordered comparison of normalized lines, expected on the left and actual on
 the right. The separator after each line number and a space is `-` for removed
