@@ -118,7 +118,12 @@ in verbose output and suite logs. Failures are printed and the overall exit stat
 remains nonzero. Individual make targets retain their detailed output. Separate,
 independently launched make processes or runners must use distinct `TEST_BUILD_DIR`
 values and must not concurrently rebuild the same library (use prebuilt archives).
-Do not run `clean` concurrently with tests in the same build directory.
+Do not run `clean` concurrently with tests in the same build directory from separate
+make processes. In one plain-make invocation, cleanup and other requested goals run
+in the order given, while each build retains the requested parallel job limit; for
+example, `make -j32 clean test` cleans before rebuilding and testing. The optional
+`python test/test_make_clean.py` regression check exercises this ordering in temporary
+fixtures; it requires Python and the same GNU make and compiler tools.
 
 The repository-authored, MIT-licensed `test/test.h` and `test/test.hpp` provide
 named C and C++ cases, assertion counts, and file/line/expression failure

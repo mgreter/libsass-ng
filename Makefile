@@ -1,6 +1,16 @@
 ifneq ($(filter 0.% 1.% 2.% 3.%,$(MAKE_VERSION)),)
 $(error GNU make 4.0 or newer required)
 endif
+
+# A clean goal must finish before another requested goal is evaluated, not just
+# before its recipe starts: make may otherwise cache the old artifact timestamps.
+ifneq ($(and $(filter clean clean-objects clean-all,$(MAKECMDGOALS)),$(word 2,$(MAKECMDGOALS))),)
+.NOTPARALLEL:
+.PHONY: $(MAKECMDGOALS)
+$(MAKECMDGOALS):
+	+$(MAKE) -f "$(firstword $(MAKEFILE_LIST))" $@
+else
+
 ifeq ($(OS),Windows_NT)
 ifeq ($(origin SHELL),default)
 SHELL := cmd.exe
@@ -432,3 +442,4 @@ lib-opts-shared:
 .DELETE_ON_ERROR:
 
 -include $(DEPFILES)
+endif
