@@ -620,7 +620,7 @@ namespace Sass {
       throw Exception::SassScriptException(
         strm.str(), logger, sassIndex->pstate(), name);
     }
-    return index < 0 ? size + index : size_t(index) - 1;
+    return index < 0 ? size - size_t(magnitude) : size_t(magnitude) - 1;
   }
 
   // Parses [this] as a selector list, in the same manner as the
