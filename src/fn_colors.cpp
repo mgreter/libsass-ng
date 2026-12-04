@@ -2633,24 +2633,16 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
 
         // Like dart-sass (1.109), alpha() is deprecated in favor of
         // color.channel() (not for non-legacy colors, error below)
-        if (global) {
-          const Color* legacy = arguments[0]->isaColor();
-          if (legacy == nullptr || legacy->isLegacy()) {
-            compiler.addDeprecation(pstate, Logger::WARN_COLOR_OPACITY, []() {
-              return "alpha() is deprecated. Suggestion:\n\n"
-                "color.channel($color, \"alpha\")\n\n"
-                "More info: https://sass-lang.com/d/color-opacity";
-            });
-          }
-        }
-        const Color* color = arguments[0]->assertColor(compiler, Strings::color);
-        if (!global && color->isLegacy()) {
-          compiler.addDeprecation(pstate, Logger::WARN_COLOR_OPACITY, []() {
-            return "color.alpha() is deprecated. Suggestion:\n\n"
+        const Color* legacy = arguments[0]->isaColor();
+        if (legacy == nullptr || legacy->isLegacy()) {
+          compiler.addDeprecation(pstate, Logger::WARN_COLOR_OPACITY, [global]() {
+            return sass::string(global ? "alpha()" : "color.alpha()") +
+              " is deprecated. Suggestion:\n\n"
               "color.channel($color, \"alpha\")\n\n"
               "More info: https://sass-lang.com/d/color-opacity";
           });
         }
+        const Color* color = arguments[0]->assertColor(compiler, Strings::color);
 
         if (!color->isLegacy()) {
           throw Exception::SassScriptException(compiler, pstate,
@@ -2705,8 +2697,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
             pstate, arguments);
         }
         if (global) compiler.warnForGlobalBuiltIn(pstate, "color.opacity");
-        const Color* color = arguments[0]->assertColor(compiler, Strings::color);
-        if (!global) {
+        else {
           // Like dart-sass (1.109), deprecated in favor of color.channel()
           compiler.addDeprecation(pstate, Logger::WARN_COLOR_OPACITY, []() {
             return "color.opacity() is deprecated. Suggestion:\n\n"
@@ -2714,6 +2705,7 @@ if (channels.any((channel) => channel.isSpecialNumber)) {
               "More info: https://sass-lang.com/d/color-opacity";
           });
         }
+        const Color* color = arguments[0]->assertColor(compiler, Strings::color);
         return SASS_MEMORY_NEW(Number, pstate, color->alpha().value_or(1));
       }
 

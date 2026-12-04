@@ -209,6 +209,11 @@ Production/test inputs and command results are frozen under
   differences are global-builtin warnings also emitted by Dart for those inputs.
   Error suffixes matched the fixtures after CRLF and trailing-newline normalization.
   Canonical fixtures were left unchanged.
+- Later correction (2026-12-04): Dart Sass 1.108.2 predates the `color-opacity`
+  deprecation introduced in 1.109. Dart Sass 1.109.0-dev at `cc5ec0d0` emits the
+  warning before invalid module color arguments fail. LibSass now follows that
+  order while retaining the non-legacy alpha error and Microsoft-filter exception;
+  the existing canonical and LibSass-specific fixtures remain unchanged.
 
 ### Clean second-pass verification
 

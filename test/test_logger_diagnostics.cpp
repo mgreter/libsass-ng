@@ -61,11 +61,15 @@ int main()
       sass_delete_compiler(compiler);
     }
   });
-  TEST_CASE("color opacity warnings follow type validation", [] {
+  TEST_CASE("color opacity warnings match module dispatch", [] {
     struct Case { const char* input; const char* error; bool warning; };
     const Case cases[] = {
-      {"@use 'sass:color'; a { b: color.alpha(1); }", "$color: 1 is not a color.", false},
-      {"@use 'sass:color'; a { b: color.opacity(var(--c)); }", "$color: var(--c) is not a color.", false},
+      {"@use 'sass:color'; a { b: color.alpha(1); }", "$color: 1 is not a color.", true},
+      {"@use 'sass:color'; a { b: color.alpha(\"c=d\"); }", "$color: \"c=d\" is not a color.", true},
+      {"@use 'sass:color'; a { b: color.alpha(cd); }", "$color: cd is not a color.", true},
+      {"@use 'sass:color'; a { b: color.opacity(var(--c)); }", "$color: var(--c) is not a color.", true},
+      {"@use 'sass:color'; a { b: color.alpha(color(display-p3 1 0 0)); }", "color.alpha() is only supported for legacy colors.", false},
+      {"@use 'sass:color'; a { b: color.alpha(c=d); }", NULL, false},
       {"@use 'sass:color'; a { b: color.alpha(red); }", NULL, true},
       {"@use 'sass:color'; a { b: color.opacity(red); }", NULL, true}
     };
