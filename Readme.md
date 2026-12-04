@@ -97,10 +97,13 @@ output. Redirect output as needed. Pack accepts UTF-8 text and does not infer
 directory entries; it rejects invalid or duplicate HRX paths. When reading archives,
 duplicate paths warn on stderr and the last entry wins; file/ancestor conflicts
 remain invalid. `hrx-util unpack archive.hrx new-directory` requires a destination
-that does not already exist, and never overwrites existing files. Use a parent directory
-that is not writable by untrusted users: extraction does not defend against an
-attacker concurrently replacing its directories. Failures can leave a partial
-new directory for inspection.
+that does not already exist, and never overwrites existing files. Extraction uses
+path-based checks and does not defend against concurrent directory replacement.
+All destination path ancestors and the newly created extraction tree must be
+protected from untrusted writers throughout extraction. In particular, check the
+process umask and inherited ACLs: a trusted parent alone does not ensure that newly
+created directories are protected. Failures can leave a partial new directory for
+inspection.
 
 ### Native Sass spec runner
 

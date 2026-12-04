@@ -96,8 +96,9 @@ inline bool cleanup(const std::vector<CreatedPath>& paths)
   return ok;
 }
 
-/* The root must be newly created in a parent not writable by untrusted users.
- * Never writes existing files. Errors leave the partial tree for inspection. */
+/* The new root, all its ancestors, and created directories must be protected
+ * from untrusted writers throughout extraction. Never writes existing files.
+ * Errors leave the partial tree for inspection. */
 inline bool unpack(const struct SassHrx* archive, const std::string& root, std::string& error,
                    std::vector<CreatedPath>* created = NULL)
 {
