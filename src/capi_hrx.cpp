@@ -21,9 +21,9 @@ size_t invalid_utf8(const std::string& text)
   for (size_t i = 0; i < n;) {
     unsigned char c = static_cast<unsigned char>(text[i]);
     if (c < 0x80) { ++i; continue; }
-    size_t count = c >= 0xc2 && c <= 0xdf ? 2 :
-                   c >= 0xe0 && c <= 0xef ? 3 :
-                   c >= 0xf0 && c <= 0xf4 ? 4 : 0;
+    size_t count = c >= 0xc2 && c <= 0xdf ? 2u :
+                   c >= 0xe0 && c <= 0xef ? 3u :
+                   c >= 0xf0 && c <= 0xf4 ? 4u : 0u;
     if (!count || count > n - i) return i;
     const unsigned char second = static_cast<unsigned char>(text[i + 1]);
     if ((second & 0xc0) != 0x80 ||

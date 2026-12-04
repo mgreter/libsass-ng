@@ -327,6 +327,7 @@ bool ADDCALL sass_vfs_get_disk_fallback(const struct SassVfs* vfs) { return vfs 
 const char* ADDCALL sass_vfs_get_base(const struct SassVfs* vfs) { return vfs ? vfs->base.c_str() : NULL; }
 /* Release the owned object. */
 void ADDCALL sass_vfs_delete(struct SassVfs* vfs) { delete vfs; }
+extern "C++" {
 /* Register a lazily loaded path. */
 static enum SassVfsStatus register_loader(struct SassVfs* vfs, const char* path,
   void* cookie, SassVfsLoader loader, SassVfsContentLoader content_loader) {
@@ -351,6 +352,7 @@ static enum SassVfsStatus register_loader(struct SassVfs* vfs, const char* path,
     }
     return SASS_VFS_OK;
   } catch (const std::bad_alloc&) { return SASS_VFS_OUT_OF_MEMORY; } catch (...) { return SASS_VFS_INTERNAL_ERROR; }
+}
 }
 /* Register a lazily loaded path using the legacy owned loader contract. */
 enum SassVfsStatus ADDCALL sass_vfs_register(struct SassVfs* vfs, const char* path,
@@ -439,8 +441,12 @@ enum SassVfsStatus ADDCALL sass_vfs_mount_hrx(struct SassVfs* vfs, const char* p
     if (members.empty()) vfs->empty_archives.push_back(backing);
     struct Rollback {
       Entries& entries; std::vector<Entries::iterator>& inserted; bool commit;
+      Rollback(Entries& entry_map, std::vector<Entries::iterator>& added_entries)
+        : entries(entry_map), inserted(added_entries), commit(false) {}
+      Rollback(const Rollback&) = delete;
+      Rollback& operator=(const Rollback&) = delete;
       ~Rollback() { if (!commit) for (size_t i = 0; i < inserted.size(); ++i) entries.erase(inserted[i]); }
-    } rollback = { vfs->entries, inserted, false };
+    } rollback(vfs->entries, inserted);
     for (size_t i = 0; i < members.size(); ++i) {
       if (members[i].entry == vfs->entries.end()) {
         members[i].entry = vfs->entries.emplace(members[i].path, Entry()).first;
@@ -508,7 +514,13 @@ enum SassVfsStatus ADDCALL sass_vfs_acquire(struct SassVfs* vfs, const char* pat
       std::string disk_bytes;
       size_t loaded_size = 0;
       SassHrx* loaded_archive = NULL;
-      struct ArchiveGuard { SassHrx*& archive; ~ArchiveGuard() { sass_hrx_delete(archive); } } guard = { loaded_archive };
+      struct ArchiveGuard {
+        SassHrx*& archive;
+        explicit ArchiveGuard(SassHrx*& loaded) : archive(loaded) {}
+        ArchiveGuard(const ArchiveGuard&) = delete;
+        ArchiveGuard& operator=(const ArchiveGuard&) = delete;
+        ~ArchiveGuard() { sass_hrx_delete(archive); }
+      } guard(loaded_archive);
       SassVfsStatus status;
       if (backing->hrx) {
         if (backing->hrx_loader) status = backing->hrx_loader(backing->cookie, &loaded_archive);
@@ -615,6 +627,7 @@ const char* ADDCALL sass_vfs_get_status_message(enum SassVfsStatus status) {
     case SASS_VFS_LIMIT: return "VFS cache limit exceeded";
     case SASS_VFS_PINNED: return "VFS content is pinned";
     case SASS_VFS_OUT_OF_MEMORY: return "VFS out of memory";
+    case SASS_VFS_INTERNAL_ERROR: return "VFS internal error";
     default: return "VFS internal error";
   }
 }
