@@ -712,6 +712,20 @@ namespace {
     assert(logger.suppressed == 1);
     assert(logger.logstrm.str().find("DEPRECATION WARNING [slash-div]") != sass::string::npos);
 
+    Logger strictLogger(false, false, 10, 40, SASS_STYLE_EXPANDED);
+    assert(!strictLogger.hasReportedWarning(Logger::WARN_STRICT_UNARY));
+    strictLogger.addDeprecation(span, Logger::WARN_STRICT_UNARY, []() { return "strict warning"; });
+    assert(strictLogger.hasReportedWarning(Logger::WARN_STRICT_UNARY));
+    assert(!strictLogger.hasReportedWarning(Logger::WARN_MATH_DIV));
+    assert(strictLogger.suppressed == 0);
+    strictLogger.addDeprecation(span, Logger::WARN_STRICT_UNARY, [&evaluations]() {
+      ++evaluations;
+      return "suppressed strict warning";
+    });
+    assert(evaluations == 0);
+    assert(strictLogger.suppressed == 1);
+    assert(strictLogger.logstrm.str().find("DEPRECATION WARNING [strict-unary]") != sass::string::npos);
+
     logger.reported[Logger::WARN_RULE] = true;
     assert(!logger.hasReportedWarning(Logger::WARN_RULE));
     logger.setLogColumns(1);

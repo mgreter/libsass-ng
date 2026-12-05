@@ -61,6 +61,7 @@ namespace Sass {
       DEPR_COLOR_FUNCTIONS,
       DEPR_GLOBAL_BUILTIN,
       WARN_STRICT_UNARY,
+      WARNING_TYPE_COUNT,
     };
 
     // Epsilon for precision
@@ -95,7 +96,7 @@ namespace Sass {
     // Remember which warnings have already reported.
     // Only report them once and just write an additional
     // line reporting how many additional warnings are waiting
-    std::bitset<32> reported; // sizeof(Logger::WarningType)
+    std::bitset<WARNING_TYPE_COUNT> reported;
 
     // How many warnings have been suppressed
     int suppressed = 0;

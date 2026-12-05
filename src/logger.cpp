@@ -108,6 +108,7 @@ namespace Sass {
       case WARN_DOUBLE_PARENT:
       case WARN_EMPTY_SELECTOR:
       case WARN_RULE:
+      case WARNING_TYPE_COUNT:
       default: return nullptr;
     }
   }
