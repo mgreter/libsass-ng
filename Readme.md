@@ -121,6 +121,17 @@ gmake -j24 spec
 bin\test-specs.exe --jobs 24 libsass\precision
 ```
 
+For MSVC, build the spec runner from a Visual Studio Developer Command Prompt:
+
+```cmd
+msbuild win\native-runners.vcxproj /p:Configuration=Release /p:Platform=x64
+win\build\runners\x64\Release\test-specs.exe --root sass-spec\spec --jobs 16
+```
+
+The same project builds the native test orchestrator with `/p:Runner=native`.
+It does not yet build the native suite executables, plugin fixtures, or their
+manifest; use the existing make-based workflow for the complete native suite.
+
 Workers exchange their manifest and streamed results through anonymous pipes;
 no runner work directory or control files are created.
 Each isolated worker registers physical files and mounts owned HRX archives in a

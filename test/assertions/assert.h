@@ -3,7 +3,9 @@
  * Intentionally no guard: the standard assert header may be included repeatedly.
  * Keep NDEBUG unchanged because it also affects internal container layouts.
  */
+#ifndef _MSC_VER
 #include_next <assert.h>
+#endif
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>

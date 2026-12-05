@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{BC7EF4F4-2674-4B05-B120-86A1AE329BA0}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>NativeRunners</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <Runner Condition="'$(Runner)'==''">spec</Runner>
+    <LIBSASS_DIR>$(MSBuildThisFileDirectory)..</LIBSASS_DIR>
+    <LIBSASS_SRC_DIR>$(LIBSASS_DIR)\src</LIBSASS_SRC_DIR>
+    <LIBSASS_HEADERS_DIR>$(LIBSASS_DIR)\src</LIBSASS_HEADERS_DIR>
+    <LIBSASS_INCLUDES_DIR>$(LIBSASS_DIR)\include</LIBSASS_INCLUDES_DIR>
+    <OutDir>$(MSBuildThisFileDirectory)build\runners\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(OutDir)$(Runner)\obj\</IntDir>
+    <TargetName Condition="'$(Runner)'=='spec'">test-specs</TargetName>
+    <TargetName Condition="'$(Runner)'=='native'">test-native</TargetName>
+  </PropertyGroup>
+  <Target Name="ValidateRunner" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(Runner)'!='spec' and '$(Runner)'!='native'" Text="Runner must be spec or native." />
+  </Target>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(LIBSASS_INCLUDES_DIR);$(LIBSASS_SRC_DIR);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug'">DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link><SubSystem>Console</SubSystem><StackReserveSize>2097152</StackReserveSize></Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(LIBSASS_DIR)\win\libsass.targets" />
+  <ItemGroup>
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_colors.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_channel.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_space.cpp" />
+    <ClCompile Include="$(LIBSASS_DIR)\utils\sass_spec.cpp" Condition="'$(Runner)'=='spec'" />
+    <ClCompile Include="$(LIBSASS_DIR)\test\native_runner.cpp" Condition="'$(Runner)'=='native'" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
