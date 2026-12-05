@@ -33,6 +33,24 @@ inline std::string average_text(Clock::duration elapsed, size_t completed, const
   return text.str();
 }
 
+struct TimingStats {
+  size_t count;
+  double total_ms, max_ms;
+  TimingStats() : count(0), total_ms(0), max_ms(0) {}
+  template <typename Rep, typename Period>
+  void add(std::chrono::duration<Rep, Period> duration) {
+    const double ms = std::chrono::duration<double, std::milli>(duration).count();
+    ++count; total_ms += ms; max_ms = (std::max)(max_ms, ms);
+  }
+  std::string text() const {
+    if (!count) return "avg=n/a max=n/a";
+    std::ostringstream result;
+    result << std::fixed << std::setprecision(3) << "avg=" << total_ms / static_cast<double>(count)
+           << "ms/spec max=" << max_ms << "ms";
+    return result.str();
+  }
+};
+
 inline std::string shorten_progress(const std::string& text, size_t width)
 {
   std::string safe = text;

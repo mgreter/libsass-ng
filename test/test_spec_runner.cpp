@@ -336,11 +336,13 @@ static void progress_formatting()
   assert(progress_width(40) == 39);
   assert(progress_width(0) == 79);
   assert(progress_width(1) == 0);
-  assert(average_text(std::chrono::milliseconds(1000), 4) == "avg=250.000ms/spec");
-  assert(average_text(std::chrono::milliseconds(1000), 0) == "avg=n/a");
-  const std::string final_line = progress_line(100, 100, 0, "1.0s",
-    average_text(std::chrono::milliseconds(1000), 100), 79);
-  assert(final_line.find("avg=10.000ms/spec") != std::string::npos);
+  TimingStats timing;
+  assert(timing.text() == "avg=n/a max=n/a");
+  timing.add(std::chrono::milliseconds(100));
+  timing.add(std::chrono::milliseconds(300));
+  assert(timing.text() == "avg=200.000ms/spec max=300.000ms");
+  const std::string final_line = progress_line(100, 100, 0, "1.0s", timing.text(), 79);
+  assert(final_line.find("avg=200.000ms/spec max=300.000ms") != std::string::npos);
   assert(elapsed_text(std::chrono::milliseconds(1234), 3) == "1.234s");
   assert(elapsed_text(std::chrono::milliseconds(1234), 1) == "1.2s");
   assert(progress_line(1, 5, 0, "1.2s", "color/alpha", 60) == "| 1/5     1.2s  fail=0  color/alpha");
@@ -411,7 +413,7 @@ static int cli_run_process(const std::string& args, std::string& output)
   return status;
 }
 
-static int cli_run(const std::string& args, std::string& output)
+static int cli_run(const std::string& args, std::string& output, bool terminal = false)
 {
   // Exercise the real CLI entry repeatedly without an extra shell and process per invocation.
   // Quoting and exit behavior are also tested through cli_run_process.
@@ -431,6 +433,8 @@ static int cli_run(const std::string& args, std::string& output)
   const int argc = static_cast<int>(argv.size());
   argv.push_back(NULL);
   test_capture_cli = true;
+  test_force_terminal = terminal;
+  test_timing_text.clear();
   std::ostringstream capture;
   std::streambuf* old_out = std::cout.rdbuf(capture.rdbuf());
   std::streambuf* old_err = std::cerr.rdbuf(capture.rdbuf());
@@ -438,6 +442,7 @@ static int cli_run(const std::string& args, std::string& output)
   std::cout.rdbuf(old_out);
   std::cerr.rdbuf(old_err);
   test_capture_cli = false;
+  test_force_terminal = false;
   output = capture.str();
   return status;
 }
@@ -471,21 +476,23 @@ static int fake_worker(const std::string& mode)
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
     if (mode == "timeout-startup") return 0;
     return write_number(stdout, 0) && write_number(stdout, Result::PASS) &&
-      write_string(stdout, "") && std::fflush(stdout) == 0 ? 0 : 1;
+      write_string(stdout, "") && write_duration(stdout, 400000000) && std::fflush(stdout) == 0 ? 0 : 1;
   }
   if (mode == "large") {
     std::string detail(1024 * 1024, 'x');
     return write_number(stdout, 0) && write_number(stdout, Result::FAIL) &&
-      write_string(stdout, detail) && std::fflush(stdout) == 0 ? 0 : 1;
+      write_string(stdout, detail) && write_duration(stdout, 100000000) && std::fflush(stdout) == 0 ? 0 : 1;
   }
   if (!write_number(stdout, 0) || !write_number(stdout, Result::PASS) ||
-      !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
+      !write_string(stdout, "") || !write_duration(stdout, 100000000) || std::fflush(stdout) != 0) return 1;
   if (mode == "crash") return 3;
   if (mode == "duplicate-start" || mode == "unfinished-start") {
     write_number(stdout, 1); write_number(stdout, CASE_STARTED); write_string(stdout, "");
     write_number(stdout, mode == "duplicate-start" ? 1 : 2);
     write_number(stdout, mode == "duplicate-start" ? CASE_STARTED : Result::PASS);
-    write_string(stdout, ""); std::fflush(stdout); return 0;
+    write_string(stdout, "");
+    if (mode != "duplicate-start") write_duration(stdout, 100000000);
+    std::fflush(stdout); return 0;
   }
   if (mode == "truncated") { write_number(stdout, 1); std::fflush(stdout); return 0; }
   if (mode == "oversized") {
@@ -496,7 +503,7 @@ static int fake_worker(const std::string& mode)
     write_number(stdout, 999999); write_number(stdout, Result::PASS); write_string(stdout, ""); std::fflush(stdout); return 0;
   }
   if (mode == "duplicate") {
-    write_number(stdout, 0); write_number(stdout, Result::PASS); write_string(stdout, ""); std::fflush(stdout); return 0;
+    write_number(stdout, 0); write_number(stdout, Result::PASS); write_string(stdout, ""); write_duration(stdout, 100000000); std::fflush(stdout); return 0;
   }
   return 1;
 }
@@ -559,6 +566,7 @@ static void cli_subprocess_output()
   assert(cli_run_process(common + "--filter=bad --jobs=1", out) != 0);
   assert(normalized_text(out).find("CSS mismatch\n+" + std::string(77, '-') + "+\n") != std::string::npos);
   assert(out.find("cases=1 pass=0 fail=1") != std::string::npos);
+  assert(out.find("avg=") == std::string::npos && out.find("max=") == std::string::npos);
   assert(cli_run("-r runner-cli-fixture -j 1 -v -- -dash", out) == 0);
   assert(out.find("PASS -dash") != std::string::npos && normalized_text(out).find('\r') == std::string::npos);
   assert(cli_run(common + "--filter=good", out) == 0 && out.find("cases=1 pass=1") != std::string::npos);
@@ -664,7 +672,7 @@ static void cli_attached_options()
   assert(std::strtod(timing, &timing_end) >= 0 && timing_end != timing);
   assert(normalized_text(timing_end) == "s");
   assert(out.find("peak-workers=") == std::string::npos);
-  assert(out.find("avg=") == std::string::npos);
+  assert(out.find("avg=") == std::string::npos && out.find("max=") == std::string::npos);
   assert(normalized_text(out).find("todo=0\nregular=1 warnings=0 errors=0") != std::string::npos);
   const std::string attached_output = out.substr(0, elapsed);
   assert(cli_run(common + "--verbose --jobs=2 --filter=good", out) == 0);
@@ -695,6 +703,7 @@ static void cli_worker_failures()
     assert(out.find("PASS -dash") != std::string::npos);
     assert(out.find("worker did not return a result") != std::string::npos);
     assert(out.find("worker 0 failed") != std::string::npos);
+    assert(test_timing_text == "avg=100.000ms/spec max=100.000ms");
   }
   test_worker_mode("large");
   assert(cli_run(common + "--jobs=1", out) != 0);
@@ -721,7 +730,22 @@ static void cli_deadline(const char* mode)
     assert(output.find(std::string("FAIL -dash: ") + (kind == "timeout-case" ?
       "case timed out after 1 seconds" : "worker protocol timed out")) != std::string::npos);
     assert(output.find("PASS good") != std::string::npos);
+    assert(test_timing_text.find("avg=n/a") == std::string::npos);
+    const size_t max_pos = test_timing_text.rfind("max=");
+    assert(max_pos != std::string::npos);
+    assert(std::strtod(test_timing_text.c_str() + max_pos + 4, NULL) >= (kind == "timeout-case" ? 150.0 : 200.0));
     assert(std::remove(marker.c_str()) == 0);
+    const char* excluded[] = { ":ignore_for: [libsass]\n", ":todo: [libsass]\n", ":end_version: 3.2\n" };
+    const std::string options_path = root + "/-dash/options.yml";
+    for (size_t i = 0; i < sizeof(excluded) / sizeof(excluded[0]); ++i) {
+      cli_file(created, options_path, excluded[i]);
+      assert(cli_run(common + "--filter=-dash " + (kind == "timeout-case" ? "--timeout=1" : "--timeout=0"), output) != 0);
+      assert(output.find("cases=1 pass=0 fail=1 skip=0 unsupported=0 todo=0") != std::string::npos);
+      assert(test_timing_text == "avg=n/a max=n/a");
+      assert(std::remove(marker.c_str()) == 0);
+      assert(std::remove(options_path.c_str()) == 0);
+      created.pop_back();
+    }
   } else if (kind == "timeout-startup") {
     assert(cli_run(common + "--timeout=0 --filter=good", output) == 0);
     assert(output.find("PASS good") != std::string::npos);
@@ -731,6 +755,7 @@ static void cli_deadline(const char* mode)
     assert(cli_run(common + "--filter=good", output) != 0);
     assert(output.find("cannot create watchdog: injected watchdog failure") != std::string::npos);
     assert(output.find("worker 0 failed") != std::string::npos);
+    assert(test_timing_text == "avg=n/a max=n/a");
     test_fail_watchdog = false;
   } else {
     assert(cli_run(common + (kind == "timeout-disabled" ? "--timeout=0" : "--timeout=4") + " --filter=good", output) == 0);
@@ -774,6 +799,7 @@ static void cli_todo_modes()
   cli_file(created, root + "/modes.hrx", archive);
   const std::string common = "--root=runner-todo-fixture --verbose ";
   std::string out;
+  test_worker_mode("timing");
   for (int jobs = 1; jobs <= 2; ++jobs) {
     const std::string j = jobs == 1 ? "-j1 " : "-j2 ";
     assert(cli_run(common + j, out) != 0);
@@ -781,14 +807,40 @@ static void cli_todo_modes()
     assert(out.find("TODO modes.hrx:todo-pass") != std::string::npos);
     assert(out.find("SKIP modes.hrx:ignored") != std::string::npos);
     assert(out.find("cases=8 pass=3 fail=1 skip=1 unsupported=1 todo=2") != std::string::npos);
+    assert(test_timing_text == "avg=575.000ms/spec max=800.000ms");
     assert(cli_run(common + j + "--run-todo", out) != 0);
     assert(out.find("cases=8 pass=3 fail=3 skip=1 unsupported=1 todo=0") != std::string::npos);
+    assert(test_timing_text == "avg=500.000ms/spec max=800.000ms");
     assert(cli_run(common + j + "--probe-todo", out) != 0);
     assert(out.find("FAIL modes.hrx:todo-pass: unnecessary todo") != std::string::npos);
     assert(out.find("FAIL modes.hrx:warning-pass: unnecessary todo") != std::string::npos);
     assert(out.find("PASS modes.hrx:warning-css") != std::string::npos);
     assert(out.find("cases=8 pass=3 fail=2 skip=1 unsupported=1 todo=1") != std::string::npos);
+    assert(test_timing_text == "avg=500.000ms/spec max=800.000ms");
+    assert(cli_run("--root=runner-todo-fixture " + j, out, true) != 0);
+    const std::string metrics = "avg=575.000ms/spec max=800.000ms";
+    const size_t avg = out.find(metrics);
+    const size_t summary = out.find("cases=8 pass=3 fail=1 skip=1 unsupported=1 todo=2");
+    assert(avg != std::string::npos && summary != std::string::npos && avg < summary);
+    assert(out.find("avg=", avg + metrics.size()) == std::string::npos && out.find("max=", avg + metrics.size()) == std::string::npos);
+    assert(cli_run("--root=runner-todo-fixture " + j, out) != 0);
+    assert(out.find("avg=") == std::string::npos && out.find("max=") == std::string::npos);
+    assert(cli_run(common + j, out, true) != 0);
+    assert(out.find("avg=") == std::string::npos && out.find("max=") == std::string::npos);
   }
+  assert(cli_run(common + "--filter=ignored", out) == 0);
+  assert(test_timing_text == "avg=n/a max=n/a");
+  assert(cli_run("--root=runner-todo-fixture --filter=ignored", out, true) == 0);
+  assert(out.find("avg=n/a max=n/a") != std::string::npos);
+  assert(cli_run(common + "--filter=todo-fail", out) == 0);
+  assert(out.find("todo=1") != std::string::npos && test_timing_text == "avg=n/a max=n/a");
+  assert(cli_run(common + "--filter=unsupported", out) != 0);
+  assert(out.find("unsupported=1") != std::string::npos && test_timing_text == "avg=n/a max=n/a");
+  assert(cli_run(common + "--filter=no-such-case", out) != 0);
+  assert(out.find("cases=0 pass=0 fail=0 skip=0 unsupported=0 todo=0") != std::string::npos);
+  assert(test_timing_text == "avg=n/a max=n/a");
+  assert(cli_run("--root=runner-todo-fixture --filter=no-such-case", out, true) != 0);
+  assert(out.find("avg=") == std::string::npos && out.find("max=") == std::string::npos);
   assert(cli_run(common + "--probe-todo --filter=todo-fail", out) == 0);
   assert(out.find("todo=1") != std::string::npos);
   assert(cli_run(common + "--probe-todo --filter=todo-pass", out) != 0);
@@ -796,6 +848,7 @@ static void cli_todo_modes()
   assert(cli_run(common + "--run-todo --filter=todo-fail", out) != 0);
   assert(cli_run(common + "--run-todo --probe-todo", out) != 0 && out.find("conflict") != std::string::npos);
   assert(cli_run(common + "--run-todo=invalid", out) != 0);
+  test_worker_mode("");
   assert(hrx_fs::cleanup(created));
 }
 
@@ -981,7 +1034,7 @@ int main(int argc, char** argv)
     if (mode && (std::string(mode) == "timeout-case" || std::string(mode) == "timeout-protocol" ||
         std::string(mode) == "timeout-startup") && file_exists(std::string(mode) + ".marker") == 1)
       return sass_spec_runner_entry(argc, argv);
-    return mode && *mode ? fake_worker(mode) : sass_spec_runner_entry(argc, argv);
+    return mode && *mode && std::string(mode) != "timing" ? fake_worker(mode) : sass_spec_runner_entry(argc, argv);
   }
   if (argc > 1 && std::string(argv[1]) == "--cli-test") {
     argv[1] = argv[0]; return sass_spec_runner_entry(argc - 1, argv + 1);

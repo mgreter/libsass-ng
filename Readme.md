@@ -158,17 +158,25 @@ seconds, and failure count in stable columns, followed by one currently active c
 long-running case returns no updates. Long case names are shortened with `...`; the entire line uses up
 to 79 columns, leaving one column free on narrower terminals, and adapts on
 subsequent updates after resizing. On completion, the current case is replaced
-by `avg=0.123ms/spec`.
-Redirected output contains failures and the final summary only. The two-line summary
-reports outcome counts through `todo=` on the first line, followed by `regular=`,
-`warnings=`, `errors=`, and `elapsed=1.234s` on the second, without worker counts or
-an average. Categories count all selected specs (including skips/todos) by their
+by `avg=0.123ms/spec max=0.456ms` (subject to terminal width), if any progress
+was displayed or cases completed. Redirected and verbose output do not show average
+or maximum case duration; redirected non-verbose output contains failures and the
+final summary only. The two-line summary reports outcome counts through `todo=` on
+the first line, followed by `regular=`, `warnings=`, `errors=`, and `elapsed=1.234s`
+on the second. Categories count all selected specs (including skips/todos) by their
 implementation-specific expectations: errors first, then nonempty warnings, then
-regular specs. These are spec types, not failure counts. Elapsed wall time is measured with a monotonic
-clock from startup through discovery, worker execution and worker shutdown. The
-average divides this wall time by completed cases (including skips/todos), not
-summed per-case execution time; parallel workers therefore reduce this average.
-It is `avg=n/a` when no case completed. Positional arguments always
+regular specs. These are spec types, not failure counts. Elapsed wall time uses a
+monotonic clock from startup through discovery and worker shutdown. The average is
+sum of per-case elapsed times divided by the number timed, and max is the slowest
+such case. Worker timings cover case processing, including compiler setup, comparison,
+and cleanup, but exclude discovery, worker startup, pipe transfer, and shutdown;
+parallel cases are measured independently. Passed and failed executed cases and
+executed todos (including probes) count; skips, unsupported cases, and default
+unexecuted todos do not. For a started, timing-eligible case terminated by a case or
+protocol timeout, the parent estimates its time from receiving the start notification
+to termination, including watchdog and IPC delay but not worker restart. Cases without
+a result after other worker failures have no reliable duration and are excluded. Both fields are
+`n/a` when no case was timed. Positional arguments always
 select directories or HRX archives relative to `--root`; missing paths are errors.
 Use `--filter TEXT` (or `-f TEXT`) for literal case-name substring matching.
 Filter matching is case-sensitive on every platform, independently of filesystem

@@ -657,10 +657,17 @@ Result run_case(const Case& test, const std::string& spec_root, SassVfs* vfs, si
   return r;
 }
 
+bool case_executed(const Case& c) {
+  return c.unsupported.empty() && !c.options.skip && !c.options.version_skip &&
+    !(c.options.todo && c.mode == DEFAULT_TODO);
+}
+
 // Parent and workers are the same executable: strings are length-prefixed and bounded,
 // so arbitrary diagnostic bytes cannot be mistaken for protocol boundaries.
 bool write_number(FILE* f, unsigned int n) { return std::fwrite(&n, sizeof(n), 1, f) == 1; }
 bool read_number(FILE* f, unsigned int& n) { return std::fread(&n, sizeof(n), 1, f) == 1; }
+bool write_duration(FILE* f, uint64_t ns) { return std::fwrite(&ns, sizeof(ns), 1, f) == 1; }
+bool read_duration(FILE* f, uint64_t& ns) { return std::fread(&ns, sizeof(ns), 1, f) == 1 && ns <= INT64_MAX; }
 bool write_string(FILE* f, const std::string& s) {
   return s.size() <= 64u * 1024u * 1024u && write_number(f, static_cast<unsigned int>(s.size())) &&
     (s.empty() || std::fwrite(s.data(), 1, s.size(), f) == s.size());
@@ -710,10 +717,16 @@ int worker_main(unsigned int index, unsigned int count) {
       write_string(out, "") && std::fflush(out) == 0;
     if (!ok) break;
     Result r;
+    const Clock::time_point case_start = Clock::now();
     try { r = run_case(c, root, fixtures.vfs, columns); }
     catch (const std::exception& e) { r.kind = Result::FAIL; r.detail = std::string("runner exception: ") + e.what(); }
     catch (...) { r.kind = Result::FAIL; r.detail = "unknown runner exception"; }
-    ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail) && std::fflush(out) == 0;
+    uint64_t ns = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - case_start).count());
+#ifdef SASS_SPEC_TESTING
+    const char* timing_test = std::getenv("SASS_SPEC_TEST_WORKER");
+    if (timing_test && std::string(timing_test) == "timing") ns = (static_cast<uint64_t>(i) + 1) * 100000000u;
+#endif
+    ok = write_number(out, i) && write_number(out, static_cast<unsigned int>(r.kind)) && write_string(out, r.detail) && write_duration(out, ns) && std::fflush(out) == 0;
   }
   return ok ? 0 : 1;
 }
@@ -829,6 +842,8 @@ bool spawn_worker(const std::string& executable, unsigned int index, unsigned in
 }
 #ifdef SASS_SPEC_TESTING
 bool test_capture_cli = false;
+bool test_force_terminal = false;
+std::string test_timing_text;
 unsigned int test_diff_columns = 0;
 unsigned int test_case_milliseconds = 1000;
 unsigned int test_protocol_milliseconds = 30000;
@@ -1067,14 +1082,14 @@ int main(int argc, char** argv)
     results[i].kind = Result::FAIL; results[i].detail = "worker did not return a result";
   }
   jobs = static_cast<unsigned int>((std::min)(static_cast<size_t>(jobs), cases.size()));
-  const bool terminal =
-#ifdef SASS_SPEC_TESTING
-    !test_capture_cli &&
-#endif
+  bool terminal =
 #ifdef _WIN32
     _isatty(_fileno(stdout)) != 0;
 #else
     isatty(fileno(stdout)) != 0;
+#endif
+#ifdef SASS_SPEC_TESTING
+  if (test_capture_cli) terminal = test_force_terminal;
 #endif
   unsigned int diff_columns = static_cast<unsigned int>(SassTextDiff::display_width(terminal, terminal ? Terminal::getColumns() : 0));
 #ifdef SASS_SPEC_TESTING
@@ -1083,6 +1098,7 @@ int main(int argc, char** argv)
   std::mutex result_mutex;
   std::vector<bool> received(cases.size(), false);
   size_t completed = 0, progress_failed = 0, progress_unsupported = 0, previous_width = 0;
+  TimingStats timing;
   std::vector<size_t> running(jobs, cases.size());
   std::condition_variable progress_changed;
   bool progress_done = false;
@@ -1091,7 +1107,11 @@ int main(int argc, char** argv)
     if (cli.verbose || !terminal) return;
     progress_current = current;
     const Clock::duration elapsed = Clock::now() - started;
+#ifdef SASS_SPEC_TESTING
+    const size_t width = progress_width(test_force_terminal ? 80 : Terminal::getColumns());
+#else
     const size_t width = progress_width(Terminal::getColumns());
+#endif
     const std::string line = progress_line(completed, cases.size(), progress_failed + progress_unsupported,
       elapsed_text(elapsed, 1), current, width, progress_done ? ' ' : progress_spinner(elapsed));
     std::cout << "\r" << line << std::string((std::min)(previous_width, width) > line.size()
@@ -1124,7 +1144,7 @@ int main(int argc, char** argv)
         bool watch_done = false, killed = false, case_expired = false, partial = false;
         bool termination_error = false;
         size_t active = cases.size();
-        Clock::time_point activity = Clock::now(), case_started = activity;
+        Clock::time_point activity = Clock::now(), case_started = activity, case_stopped = activity;
 #ifdef SASS_SPEC_TESTING
         const std::chrono::milliseconds protocol_limit(test_protocol_milliseconds);
 #else
@@ -1145,7 +1165,7 @@ int main(int argc, char** argv)
               now - case_started >= case_limit;
             const bool expired_protocol = (active == cases.size() || partial) && now - activity >= protocol_limit;
             if (!killed && (expired_case || expired_protocol)) {
-              if (terminate_worker(child)) { killed = true; case_expired = expired_case; }
+              if (terminate_worker(child)) { killed = true; case_expired = expired_case; case_stopped = Clock::now(); }
               else if (!termination_error) {
                 termination_error = true;
                 std::cerr << "worker " << j << ": cannot terminate process; retrying\n";
@@ -1194,16 +1214,17 @@ int main(int argc, char** argv)
             partial = true; activity = Clock::now();
           }
           if (std::ungetc(first, child.output) == EOF) { read_ok = false; break; }
-          unsigned int index, kind; std::string detail;
+          unsigned int index, kind; std::string detail; uint64_t ns = 0;
           if (!read_number(child.output, index) || !read_number(child.output, kind) ||
-              index >= cases.size() || index % jobs != j || kind > CASE_STARTED || !read_string(child.output, detail)) {
+              index >= cases.size() || index % jobs != j || kind > CASE_STARTED || !read_string(child.output, detail) ||
+              (kind != CASE_STARTED && !read_duration(child.output, ns))) {
             read_ok = false; break;
           }
           std::lock_guard<std::mutex> lock(result_mutex);
           std::lock_guard<std::mutex> watch_lock(watch_mutex);
           if (killed) break;
           if (active != cases.size() && timeout && Clock::now() - case_started >= case_limit) {
-            if (terminate_worker(child)) { killed = true; case_expired = true; }
+            if (terminate_worker(child)) { killed = true; case_expired = true; case_stopped = Clock::now(); }
             else if (!termination_error) {
               termination_error = true;
               std::cerr << "worker " << j << ": cannot terminate process; retrying\n";
@@ -1223,6 +1244,7 @@ int main(int argc, char** argv)
           running[j] = cases.size();
           active = cases.size(); activity = Clock::now();
           received[index] = true; results[index].kind = static_cast<Result::Kind>(kind); results[index].detail.swap(detail);
+          if (case_executed(cases[index])) timing.add(std::chrono::nanoseconds(static_cast<int64_t>(ns)));
           ++completed;
           if (kind == Result::FAIL) ++progress_failed;
           else if (kind == Result::UNSUPPORTED) ++progress_unsupported;
@@ -1253,6 +1275,7 @@ int main(int argc, char** argv)
             timed_out = running[j];
             results[timed_out].kind = Result::FAIL;
             results[timed_out].detail = case_expired ? "case timed out after " + std::to_string(timeout) + " seconds" : "worker protocol timed out";
+            if (case_executed(cases[timed_out])) timing.add(case_stopped - case_started);
             received[timed_out] = true; ++completed; ++progress_failed;
           }
           running[j] = cases.size();
@@ -1285,8 +1308,11 @@ int main(int argc, char** argv)
   progress_changed.notify_one();
   if (progress.joinable()) progress.join();
   const Clock::duration run_elapsed = Clock::now() - started;
+#ifdef SASS_SPEC_TESTING
+  test_timing_text = timing.text();
+#endif
   if (!cli.verbose && terminal && (completed || previous_width)) {
-    show_progress(average_text(run_elapsed, completed));
+    show_progress(timing.text());
     std::cout << "\n";
   }
   for (unsigned int j = 0; j < jobs; ++j) {
