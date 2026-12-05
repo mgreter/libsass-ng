@@ -1,3 +1,7 @@
+// Needed for fileno() with strict -std=c99 on POSIX systems.
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "content_helpers.h"
 #include "test.h"
 #include <stdbool.h>
