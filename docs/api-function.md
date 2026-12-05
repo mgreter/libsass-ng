@@ -1,65 +1,55 @@
-## LibSass custom functions C-API
+# Custom functions
 
-Sass functions are used to define custom functions callable by Sass code.
-They are also used to overload `@debug`, `@warn` or `@error` rules. Additionally you
-can define a fallback function, which is called for every unknown function found in
-your Sass code. Functions get passed zero or more `SassValues` (a `SassList` value)
-and they must also return a `SassValue`. Any custom function may also return
-a `SassError` value to signal an error during execution.
+LibSass custom functions let a host application implement Sass-callable functions in C or C++. A function is registered on a compiler and is available to Sass compiled by that compiler.
 
-## Special signatures
+## Registering a function
 
-- `*` - Fallback implementation
-- `@warn` - Overload warn statements
-- `@error` - Overload error statements
-- `@debug` - Overload debug statements
+Include `<sass/compiler.h>` and `<sass/function.h>`. Create a function with `sass_make_function(signature, callback, cookie)`, then pass it to `sass_compiler_add_custom_function`. The compiler takes ownership of the function descriptor; do not delete it after registration. The cookie is an opaque pointer owned by the application, not LibSass, and must remain valid for every callback invocation (normally until the compiler is deleted).
 
-Note: The fallback implementation will be given the name of the called function
-as the first argument, before all the original function arguments. These features
-are pretty new and should be considered experimental.
+The signature is parsed when the function is registered. It uses Sass function-signature syntax, including named parameters, defaults, and a trailing rest parameter, for example:
 
-### Example code
-
-See [sass function code example](api-function-example.md).
-
-### Basic Usage
-
-```C
-#include <sass/function.h>
+```c
+"scale-by($value, $factor: 2)"
+"collect($first, $rest...)"
 ```
 
-## Sass Function API
+Malformed signatures are reported through the compiler's error/status API. A non-NULL function handle does not mean its signature parsed successfully. `sass_make_function` returns NULL for a NULL signature or callback, or if it cannot create the descriptor.
 
-```C
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+## Callback contract
 
-// Type definition for custom functions
+The callback type is:
+
+```c
 typedef struct SassValue* (*SassFunctionLambda)(
-  struct SassValue*, struct SassCompiler* compiler, void* cookie);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
-
-// Create custom function (with arbitrary data pointer called `cookie`)
-// The pointer is often used to store the callback into the actual binding.
-struct SassFunction* sass_make_function (const char* signature, SassFunctionLambda lambda, void* cookie);
-
-// Deallocate custom function and release memory
-void sass_delete_function (struct SassFunction* entry);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
-
-// Getter for custom function signature.
-const char* sass_function_get_signature (struct SassFunction* function);
-
-// Getter for custom function lambda.
-SassFunctionLambda sass_function_get_lambda (struct SassFunction* function);
-
-// Getter for custom function data cookie.
-void* sass_function_get_cookie (struct SassFunction* function);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+  struct SassValue* arguments,
+  struct SassCompiler* compiler,
+  void* cookie);
 ```
+
+`arguments` is a borrowed, comma-separated Sass list in parameter order, after Sass has applied named arguments and defaults. A rest parameter, when present, is the final list item. The list and its elements are borrowed; check each value's type before using a type-specific accessor. Do not delete the arguments or their elements. Clone borrowed values with `sass_clone_value` if you need an independent value.
+
+Return a newly owned `SassValue`; LibSass takes ownership of the returned reference. To return an argument or one of its nested values, prefer returning a clone. A C NULL pointer is not Sass `null`: it means the callback did not return a value and causes a function evaluation error. Return `sass_make_null()` for Sass null.
+
+A value made with `sass_make_error_*` fails the compilation with its message. A value made with `sass_make_warning_*` emits a warning and evaluates to Sass null. These are returned values, not exceptions; do not allow C++ exceptions to escape through the callback boundary.
+
+## Lifetime and errors
+
+The compiler owns each function descriptor after registration and releases it when the compiler is deleted. Keep callback code and cookie storage valid for that interval. Check `sass_compiler_get_status` after registration or compilation; signature errors and callback-return errors are compiler errors. Once compilation has failed, use a new compiler for a retry.
+
+## Example
+
+See [the custom-function example](api-function-example.md) for a complete in-memory compilation.
+
+## Relevant API
+
+```c
+#include <sass/compiler.h>
+#include <sass/function.h>
+
+struct SassFunction* sass_make_function(
+  const char* signature, SassFunctionLambda lambda, void* cookie);
+void sass_compiler_add_custom_function(
+  struct SassCompiler* compiler, struct SassFunction* function);
+```
+
+The function descriptor also has `sass_delete_function` and getters for its signature, callback, and cookie. Do not call `sass_delete_function` on a descriptor after handing it to a compiler.

@@ -1,102 +1,110 @@
-## Example importer.c
+# Custom importer example
 
-```C
+This example handles the URL `virtual` with in-memory SCSS and declines other URLs. The content path supplies a stable source identity for diagnostics and relative resolution. A cookie records allocation failures for the recognized URL so the host can reject the compilation instead of accepting fallback output.
+
+```c
 #include <stdio.h>
 #include <string.h>
-#include "sass/compiler.h"
-#include "sass/importer.h"
+#include <sass/compiler.h>
+#include <sass/importer.h>
+#include <sass/import.h>
+#include <sass/error.h>
 
-struct SassImportList* sass_importer(SassImporterLambda lambda, double priority, void* cookie)
+struct ImporterState {
+  int allocation_failed;
+};
+
+static struct SassImportList* import_virtual(const char* url,
+  struct SassImporter* importer, struct SassCompiler* compiler)
 {
-  // get the cookie from importer descriptor
+  (void)compiler;
+  if (strcmp(url, "virtual") != 0)
+    return NULL; /* try the next importer, then normal resolution */
+
+  struct ImporterState* state =
+    (struct ImporterState*)sass_importer_get_cookie(importer);
   struct SassImportList* list = sass_make_import_list();
-  if (!list) return NULL;
-  struct SassImport* item = NULL;
-  const char local[] = "local { color: green; }";
-  const char remote[] = "remote { color: red; }";
-  if (sass_make_content_import_copy(local, sizeof(local)-1, "local.scss", &item) != SASS_CONTENT_OK) { sass_delete_import_list(list); return NULL; }
-  sass_import_list_emplace(list, item);
-  if (sass_make_content_import_copy(remote, sizeof(remote)-1, "http://www.example.com", &item) != SASS_CONTENT_OK) { sass_delete_import_list(list); return NULL; }
-  sass_import_list_emplace(list, item);
+  if (!list) {
+    state->allocation_failed = 1;
+    return NULL; /* no list can be returned; fallback may run */
+  }
+
+  const char source[] = "from-memory { color: green; }";
+  struct SassImport* entry = NULL;
+  if (sass_make_content_import_copy(source, sizeof(source) - 1,
+      "memory/_virtual.scss", &entry) != SASS_CONTENT_OK) {
+    state->allocation_failed = 1;
+    return list; /* claim the URL with an empty list; do not trigger fallback */
+  }
+
+  sass_import_list_push(list, entry); /* list now owns entry */
   return list;
 }
 
-int main(int argc, const char* argv[])
+static void report_compiler_messages(struct SassCompiler* compiler)
 {
-  // create compiler object holding config and states
+  const char* warnings = sass_compiler_get_warn_string(compiler);
+  if (warnings && warnings[0])
+    fprintf(stderr, "LibSass warnings:\n%s", warnings);
+
+  if (sass_compiler_get_status(compiler) != 0) {
+    const struct SassError* error = sass_compiler_get_error(compiler);
+    const char* message = error ? sass_error_get_string(error) : NULL;
+    fprintf(stderr, "LibSass error: %s\n", message ? message : "unknown compiler error");
+  }
+}
+
+int main(void)
+{
   struct SassCompiler* compiler = sass_make_compiler();
-  // create the file context and get all related structs
-  struct SassImport* import = NULL;
-  if (!compiler) return 1;
-  if (sass_make_content_import_copy("@import 'foobar';", 17, NULL, &import) != SASS_CONTENT_OK) { sass_delete_compiler(compiler); return 1; }
-  // each compiler must have exactly one entry point
-  sass_compiler_set_entry_point(compiler, import);
-  // entry point now passed to compiler, so its reference count was increased
-  // in order to not leak memory we must release our own usage (usage after is UB)
-  sass_delete_import(import); // decrease ref-count
+  if (!compiler) {
+    fputs("Could not create LibSass compiler\n", stderr);
+    return 1;
+  }
+  sass_compiler_set_suppress_stderr(compiler, true);
 
-  // allocate custom importer
-  struct SassImporter* importer =
-    sass_make_importer(sass_importer, 0, 0);
-  // create list for all custom importers
+  struct ImporterState state = { 0 };
+  struct SassImporter* importer = sass_make_importer(import_virtual, 0, &state);
+  if (!importer) {
+    fputs("Could not create custom importer\n", stderr);
+    sass_delete_compiler(compiler);
+    return 1;
+  }
   sass_compiler_add_custom_importer(compiler, importer);
-  // context is set up, call the compile step now
-  int status = sass_compiler_execute(compiler, false);
-  // release allocated memory
-  sass_delete_compiler(compiler);
-  // exit status
+
+  const char source[] = "@import 'virtual';";
+  struct SassImport* input = NULL;
+  if (sass_make_content_import_copy(source, sizeof(source) - 1,
+      "entry.scss", &input) != SASS_CONTENT_OK) {
+    fputs("Could not create entry-point import\n", stderr);
+    sass_delete_compiler(compiler);
+    return 1;
+  }
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input); /* compiler retained its own reference */
+
+  sass_compiler_parse(compiler);
+  int status = sass_compiler_get_status(compiler);
+  if (status == 0) {
+    sass_compiler_compile(compiler);
+    status = sass_compiler_get_status(compiler);
+  }
+  if (status == 0) {
+    sass_compiler_render(compiler);
+    status = sass_compiler_get_status(compiler);
+  }
+
+  report_compiler_messages(compiler);
+  if (state.allocation_failed) {
+    fputs("Host error: importer allocation failed for URL 'virtual'\n", stderr);
+    if (status == 0) status = 1;
+  }
+  if (status == 0)
+    fputs(sass_compiler_get_output_string(compiler), stdout);
+
+  sass_delete_compiler(compiler); /* also releases the registered importer */
   return status;
-
 }
 ```
 
-Compile importer.c
-
-```bash
-gcc -c importer.c -o importer.o -Iinclude
-g++ -o importer importer.o -lsass -Llib
-echo "@import 'foobar';" > importer.scss
-./importer importer.scss
-```
-
-## Importer Behavior Examples
-
-```C
-struct SassImportList* importer(SassImporterLambda lambda, double priority, void* cookie) {
-  // Skip this importer and try next in queue
-  return NULL;
-}
-
-struct SassImportList* importer(SassImporterLambda lambda, double priority, void* cookie) {
-  // Let LibSass load the file identified by the importer
-  // No further importers are consulted
-  struct SassImportList* list = sass_make_import_list();
-  sass_import_list_emplace(list, sass_make_file_import(path));
-  return list;
-}
-
-struct SassImportList* importer(SassImporterLambda lambda, double priority, void* cookie) {
-  // Return an error to halt execution
-  struct SassImportList* list = sass_make_import_list();
-  const char* message = "some error message";
-  struct SassImport* import = sass_make_file_import(path);
-  if (sass_import_set_error_message_copy(import, message, strlen(message)) != SASS_CONTENT_OK) { sass_delete_import(import); sass_delete_import_list(list); return NULL; }
-  sass_import_list_emplace(list, import);
-  return list;
-}
-
-struct SassImportList* importer(SassImporterLambda lambda, double priority, void* cookie) {
-  // Let LibSass load the file identified by the importer
-  struct SassImportList* list = sass_make_import_list();
-  sass_import_list_emplace(list, sass_make_file_import(path));
-  return list;
-}
-
-struct SassImportList* importer(SassImporterLambda lambda, double priority, void* cookie) {
-  // Completely hide the import
-  // No further importers are consulted
-  struct SassImportList* list = sass_make_import_list();
-  return list;
-}
-
-```
+The importer returns a non-NULL list for `virtual` during normal operation, so no later importer or filesystem fallback is consulted for that request. Return NULL when the importer does not recognize a URL. If constructing the list itself fails, no non-NULL result can be returned: this example flags the failure and returns NULL, so LibSass may try another importer or filesystem resolution. The host checks the cookie flag after the compiler phases and rejects output even if fallback happened to succeed. If the list exists but creating the content entry fails, returning that empty list claims the URL and prevents fallback; the host still rejects the result based on the flag. In production, an allocated import carrying an explicit error message is preferable when available.

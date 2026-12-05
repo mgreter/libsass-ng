@@ -1,118 +1,160 @@
-## Building libsass from source
+# Building LibSass
 
-LibSass is only a library and does not do much on its own, you'll need an additional
-piece to tell LibSass what to do actually, called the implementor. The most basic
-implementor is [`sassc`][6], as a basic command line interface (CLI). LibSass can
-either be compiled as a static or shared library, and provides a [functional API][12]
-to its consumer. Therefore it can be utilized to drive all kind of different
-applications (CLI utility, bindings to other languages or even in browsers).
+LibSass is a C++ library with a C API. The SassC command-line interface is
+maintained in a separate checkout.
 
-This guide will try to follow you through the steps to get [`sassc`][6] running.
+## Requirements and source layout
 
-You need a working C++ compiler (e.g. gcc 4.8 or newer). If you are new to C++,
-please consult the internet how to get a working compiler toolchain running on your
-operating system, or see our guide to [setup dev environment](setup-environment.md).
+The primary in-tree workflow uses GNU Make 4.0 or newer and a C++11-capable C/C++
+compiler. Git is optional, but is used to set the library version when available.
+The default source tree expects SassC next to LibSass:
 
-## Building on different Operating Systems
-
-We try to keep the LibSass as OS independent and standard compliant as possible.
-Reading files from the file-system has some OS depending code, but will ultimately
-fall back to a posix compatible implementation. We do use newer `C++11` features,
-meaning you will need a recent compiler (gcc 4.7 being the current minimum).
-
-### Building on Linux (and other *nix flavors)
-
-Linux is the main target for `libsass` and we support two ways to build `libsass` here.
-The old plain makefiles should still work on most systems (including MinGW), while the
-autotools build is preferred if you want to create a [system library].
-
-- [Building with makefiles][1]
-- [Building with autotools][2]
-
-### Building on Windows (mileage may vary)
-
-On windows you can either compile LibSass via MSVC or a posix compatible toolchain
-like MinGW, MSYS2 or Cygwin. It should always compile fine with the latest compiler
-toolchain provided by [Strawberry perl](https://strawberryperl.com/).
-
-- [Building with MinGW][3]
-- [Building with Visual Studio][11]
-
-### Building on Max OS X (untested)
-
-Works the same as on linux, but you can also install LibSass via `homebrew`.
-
-- [Building on Mac OS X][10]
-
-### Building a system library (experimental)
-
-Since `libsass` is a library, it makes sense to install it as a system-wide shared
-library. On linux this means creating versioned `.so` library via autotools.
-
-- [Building shared system library][4]
-
-#### Compiling with clang instead of gcc
-
-To use clang you just need to set the appropriate environment variables:
-
-```bash
-export CC=/usr/bin/clang
-export CXX=/usr/bin/clang++
+```text
+libsass/
+├── Makefile
+├── include/
+├── src/
+└── sassc/
 ```
 
-#### Running the spec test-suite
+The Makefile builds LibSass as a static library by default. From the LibSass root:
 
-We constantly and automatically test `libsass` against the official [spec test-suite][5].
-To do this we need to have a test-runner (which is written in ruby) and a command-line
-tool ([`sassc`][6]) to run the tests. Therefore we need to additionally compile `sassc`.
-To do this, the build files of all three projects need to work together.
-
-You also need some ruby gems installed:
-
-```bash
-ruby -v
-gem install hrx
-gem install minitest
-# should be optional
-gem install minitap
+```sh
+make -j32
 ```
 
-#### Including the LibSass version
+The resulting static archive is `lib/libsass.a`. Select a shared library instead:
 
-There is a function in `libsass` to query the current version. This has to be defined at compile time.
-We use a C macro for this, which can be defined by calling e.g. `g++ -DLIBSASS_VERSION="\"x.y.z.\""`.
-The two quotes are necessary, since it needs to end up as a valid C string. Normally you do not
-need to do anything if you use the makefiles or autotools. They will try to fetch the version
-either via an optional VERSION file or via git directly. If you only have the sources without
-the git repo, you can also pass the version as an environment variable to `make` or `configure`:
-
-```
-export LIBSASS_VERSION="x.y.z."
+```sh
+make -j32 BUILD=shared
 ```
 
-#### Continuous Integration
+This produces `lib/libsass.so` on Linux and `lib/libsass.dylib` on macOS. Windows
+GNU/MinGW builds produce `lib/libsass.dll`. The `static` and `shared` targets can
+also be named explicitly. Debug variants are available as `debug-static` and
+`debug-shared`; `DEBUG=1` selects the matching debug build for the default target.
 
-We use two CI services to automatically test all commits against the latest [spec test-suite][5].
+```sh
+make -j32 debug-static
+make -j32 DEBUG=1
+```
 
-- [LibSass on GitHub Actions (linux)][7]
-[![Build Status](https://github.com/sass/libsass/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/sass/libsass/actions/workflows/build-and-test.yml)
-- [LibSass on AppVeyor (windows)][8]
-[![Build status](https://ci.appveyor.com/api/projects/status/github/sass/libsass?svg=true)](https://ci.appveyor.com/project/sass/libsass/branch/master)
+Do not build different configurations concurrently in the same source tree. The
+Makefile records compiler flags and build mode in `.build-config` and rebuilds
+objects when its configuration changes.
 
-#### Why not using CMake (or any other tool)?
+## Compiler and linker options
 
-There were some efforts to get `libsass` to compile with CMake, which should make it easier to
-create build files for linux and windows. Unfortunately this was not completed. But we are certainly open for PRs!
+The Makefile uses `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, and `LDFLAGS`. To append
+platform- or project-specific flags, use `EXTRA_CFLAGS`, `EXTRA_CXXFLAGS`, and
+`EXTRA_LDFLAGS`. For example:
 
-[1]: build-with-makefiles.md
-[2]: build-with-autotools.md
-[3]: build-with-mingw.md
-[4]: build-shared-library.md
-[5]: https://github.com/sass/sass-spec
-[6]: https://github.com/sass/sassc
-[7]: https://github.com/sass/libsass/blob/master/.github/workflows
-[8]: https://github.com/sass/libsass/blob/master/appveyor.yml
-[9]: implementations.md
-[10]: build-on-darwin.md
-[11]: build-with-visual-studio.md
-[12]: api-doc.md
+```sh
+make -j32 CXX=clang++ EXTRA_CXXFLAGS='-Wextra'
+```
+
+The default C++ standard is C++11 and can be overridden with `LIBSASS_CPPSTD` if
+the compiler supports the selected standard. Static-link options are controlled by
+`STATIC_ALL`, `STATIC_LIBGCC`, and `STATIC_LIBSTDCPP`; defaults vary by platform.
+For source archives without Git metadata, set `LIBSASS_VERSION` when building if
+you need a version string other than the fallback.
+
+## Install
+
+Install the library and public headers under `/usr/local` by default:
+
+```sh
+make -j32 install
+```
+
+Set `PREFIX` for another prefix and `DESTDIR` to stage package files:
+
+```sh
+make -j32 PREFIX=/usr DESTDIR="$PWD/stage" install
+```
+
+The install target follows the selected static/shared build. To build SassC as part
+of the LibSass Makefile workflow, use the adjacent `sassc` checkout and the `sassc`
+target. SassC is a separate project; see its [README](https://github.com/mgreter/sassc-ng).
+
+## GNU Make on Windows
+
+A GNU Make build is possible with a MinGW-compatible compiler toolchain and the
+Windows Makefile recipes. Use GNU Make 4.0 or newer, a C++11-capable compiler, and
+an environment with the required resource compiler and shell utilities. The
+Makefiles recognize native Windows `cmd.exe` and MinGW/Cygwin environments, but
+path handling and utilities depend on the chosen environment. For a Windows
+Visual C++ build, use the MSVC workflow below.
+
+## Autotools
+
+The repository also has a current `configure.ac` and `GNUmakefile.am`. Autotools is
+an available alternative, particularly for building/installing a system library.
+It requires Autoconf 2.71 or newer, Automake, Libtool, and a C/C++ toolchain.
+
+From the LibSass root, generate the build files, configure a static library, then
+build and install it:
+
+```sh
+autoreconf --force --install
+./configure --enable-static --disable-shared --prefix=/usr/local
+make -j32
+make -j32 install
+```
+
+For shared-library installation, use `--enable-shared` and configure the static
+option as appropriate for the platform. Autotools native-test targets require
+`--enable-tests`, SassC and Sass spec sources. See [developing.md](developing.md)
+for test setup and the available spec runners.
+
+The Makefile workflow is the simplest in-tree build and is the workflow used by
+the native test and spec runners described in the development guide.
+
+## Visual Studio / MSVC
+
+The MSVC solution is `win/libsass.sln`. It builds the LibSass project and the
+associated `trainer` executable. The library supports Debug/Release and Static/
+Shared configurations; the project currently selects v145 for its x86/x64
+configurations. Use Visual Studio with the corresponding C++ workload and Windows
+SDK, or a Visual Studio Developer Command Prompt:
+
+```powershell
+msbuild .\win\libsass.sln /m "/p:Configuration=Release Static" /p:Platform=x64
+```
+
+Use `Debug Static`, `Debug Shared`, or `Release Shared` to select other defined
+configurations. Build output is placed beneath `win/build/<architecture>/<Debug-or-Release>/<Static-or-Shared>/`.
+The solution also includes the trainer project; it is not the standard build for
+the native test and Sass spec suites. A standalone shared build has been observed
+to fail at link time because the shared MSVC source list omits color translation
+units; verify the configuration before relying on it.
+
+`win/native-harness.vcxproj` builds a C or C++ harness self-test (`Harness=c` or
+`Harness=cpp`), and `win/native-runners.vcxproj` builds either the spec runner
+(`Runner=spec`) or native runner (`Runner=native`). These are runner/helper projects,
+not a complete MSVC test-suite orchestrator: the native runner still needs its
+manifest and built test suites. Use GNU Make for the normal full test workflow.
+
+For a benchmark-trained MSVC SassC executable, use SassC's
+`win\pgo-benchmark.ps1` from a Developer PowerShell after installing the
+[framework benchmark dependencies](../bench/README.md). From the SassC checkout:
+
+```powershell
+.\win\pgo-benchmark.ps1 -Platform x64 -Runs 1
+```
+
+The script builds an instrumented executable, runs the benchmark, and links a
+separate optimized executable. It prints its output directory; ordinary Release
+builds remain non-PGO. The standalone LibSass project's PGO switches are disabled;
+`win/train.bat` is not this workflow. The Makefile's `LIBSASS_GPO=generate`
+and `LIBSASS_GPO=use` options are separate GCC-style compiler-flag hooks.
+
+## Clean targets
+
+```sh
+make -j32 clean       # remove LibSass build artifacts
+make -j32 clean-all   # also ask the adjacent SassC checkout to clean
+```
+
+`clean-all` affects the adjacent SassC tree, so use `clean` if only LibSass build
+artifacts should be removed.

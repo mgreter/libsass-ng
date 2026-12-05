@@ -42,8 +42,7 @@ CLI tool built by the same people as LibSass.
 - https://github.com/scottdavis/sass.ex (Elixir)
 - https://github.com/Youimmi/sass_compiler (Elixir)
 
-This list does not say anything about the quality of either the listed or not listed [implementations](docs/implementations.md)!
-The authors of the listed projects above are just known to work regularly together with LibSass developers.
+For integration, build, and development guides, see the [documentation](docs/README.md).
 
 About
 -----
@@ -72,8 +71,8 @@ The scripts in `./script` are mainly intended for CI.
 native spec runner and runs the included `sass-spec/spec` suite. `make test`
 runs both aggregates, native tests first. The same targets are available from
 SassC. Initialize the spec submodule before running spec tests; no npm install
-is needed. Known spec diagnostic differences currently make the full aggregate
-return a failure status.
+is needed for the native spec runner. See the [testing guide](docs/developing.md)
+for focused runs and platform-specific setup.
 
 With `make -j24 test-specs`, the runner uses up to 24 workers (one by default).
 Override this with `SASS_SPEC_JOBS`; pass runner selection/output options through

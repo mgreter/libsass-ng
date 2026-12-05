@@ -1,33 +1,32 @@
-## LibSass documentation
+# LibSass documentation
 
-Welcome to LibSass, the C library to compile your awesome sass style-sheets
-to css. LibSass in itself is only a library and doesn't do much on its own
-without an implementor. SassC is such an implementer written in C. There are
-a plethora of other implementations - for example NodeJS, python or perl.
-We encourage you to write your own - the whole point of LibSass is that we
-want to bring Sass to many other languages!
+LibSass is a C++ Sass compiler with a C API. Use it from an application or a
+language binding to compile stylesheets, provide custom functions and importers,
+and inspect results and diagnostics. [SassC](https://github.com/mgreter/sassc-ng)
+is a command-line client.
 
-## LibSass road-map 2021
+## Start here
 
-Since ruby-sass was retired in 2019 in favor of dart-sass, we are slowly
-moving toward full compatibility with the latest Sass specifications.
+- [Build LibSass](build.md)
+- [C API overview and ownership](api-doc.md)
+- [Compile a stylesheet](api-compiler.md) and [complete C examples](api-compiler-example.md)
+- [Developing and testing](developing.md)
 
-### Implementing LibSass
+## Implementor reference
 
-If you're interested in implementing LibSass in your own project, see the
-[API Documentation](api-doc.md) which now include implementing your own
-[Sass functions](api-function.md). Or you may wish to [look at other
-implementations](implementations.md) for your language of choice.
+- [Imports and entry points](api-import.md)
+- [Custom functions](api-function.md) and [function examples](api-function-example.md)
+- [Custom importers](api-importer.md) and [importer examples](api-importer-example.md)
+- [Sass values](api-value.md) and [value examples](api-value-example.md)
+- [Diagnostics and traces](api-error.md)
+- [Runtime variables](api-variable.md)
+- [Content ownership](api-content.md)
+- [Virtual filesystem](api-vfs.md)
+- [HRX archives](api-hrx.md)
+- [Plugins](dev-plugins.md)
+- [Building a file watcher](watching.md)
 
-### Building LibSass
-
-Please refer to the steps on [Building LibSass](build.md)
-
-### Developing LibSass
-
-Please refer to [Developing LibSass](developing.md)
-
-### Community Guidelines
-
-See [Sass Community Guidelines](https://sass-lang.com/community-guidelines).
-Be nice and everyone else will be nice too!
+Public declarations and exact signatures are in [include/sass](../include/sass);
+include `<sass.h>` to access the complete C API. Check the version and behavior
+of the library against the headers used by your application. For language
+compatibility information, see the [Sass documentation](https://sass-lang.com/).

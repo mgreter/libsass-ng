@@ -1,119 +1,90 @@
-## Example with data import
+# Compiler examples
 
-```C:data.c
-#include <stdio.h>
+## Compile text in memory
+
+Save this as `compile.c`. The virtual path gives diagnostics and relative
+imports a name; use an appropriate path and configure include paths for your
+application. This example writes CSS itself and prints warnings even if a later
+phase fails.
+
+```c
 #include <sass.h>
+#include <stdio.h>
+#include <string.h>
 
-int main(int argc, const char* argv[])
+int main(void)
 {
+  const char source[] = "$gap: 6px; .box { margin: $gap * 2; }";
+  struct SassCompiler *compiler = sass_make_compiler();
+  struct SassImport *input = NULL;
+  int status;
+  if (!compiler) {
+    fputs("Could not create compiler\n", stderr);
+    return 1;
+  }
+  sass_compiler_set_suppress_stderr(compiler, true);
+  sass_compiler_set_logger_colors(compiler, false);
+  sass_compiler_set_logger_unicode(compiler, false);
+  sass_compiler_set_output_style(compiler, SASS_STYLE_EXPANDED);
+  if (sass_make_content_import_copy(source, strlen(source), "input.scss", &input)
+      != SASS_CONTENT_OK) {
+    fputs("Could not create input\n", stderr);
+    sass_delete_compiler(compiler);
+    return 1;
+  }
+  sass_compiler_set_entry_point(compiler, input);
+  sass_delete_import(input);
 
-  const char text[] = "a{b:c;}";
-  struct SassCompiler* compiler = sass_make_compiler();
-  struct SassImport* data = NULL;
-  if (!compiler) return 1;
-  if (sass_make_content_import_copy(text, sizeof(text)-1, "styles", &data) != SASS_CONTENT_OK) { sass_delete_compiler(compiler); return 1; }
-  // ... we can't deduct the type automatically from the extension.
-  sass_import_set_syntax(data, SASS_IMPORT_SCSS);
-  // each compiler must have exactly one entry point
-  sass_compiler_set_entry_point(compiler, data);
-  // entry point now passed to compiler, so its reference count was increased
-  // in order to not leak memory we must release our own usage (usage after is UB)
-  sass_delete_import(data); // decrease ref-count
-
-  // Execute all three phases
   sass_compiler_parse(compiler);
-  sass_compiler_compile(compiler);
-  sass_compiler_render(compiler);
-
-  // Print any warning to console
-  if (sass_compiler_get_warn_string(compiler)) {
-    sass_print_stderr(sass_compiler_get_warn_string(compiler));
+  if (!sass_compiler_get_status(compiler)) sass_compiler_compile(compiler);
+  if (!sass_compiler_get_status(compiler)) sass_compiler_render(compiler);
+  status = sass_compiler_get_status(compiler);
+  {
+    const char *warnings = sass_compiler_get_warn_string(compiler);
+    if (warnings) fputs(warnings, stderr);
   }
-
-  // Print error message if we have an error
-  if (sass_compiler_get_status(compiler) != 0) {
-    const struct SassError* error = sass_compiler_get_error(compiler);
-    sass_print_stderr(sass_error_get_string(error));
+  if (status) {
+    const struct SassError *error = sass_compiler_get_error(compiler);
+    const char *message = error ? sass_error_get_formatted(error) : NULL;
+    fputs(message ? message : "Compilation failed\n", stderr);
+  } else {
+    const char *css = sass_compiler_get_output_string(compiler);
+    const char *footer = sass_compiler_get_footer_string(compiler);
+    if (css) fputs(css, stdout);
+    if (footer) fputs(footer, stdout);
   }
-
-  // Get result code after all compilation steps
-  int status = sass_compiler_get_status(compiler);
-
-  // Write to output if no errors occurred
-  if (status == 0) {
-
-    // Check if config tells us to write some files
-    bool writeOutput = sass_compiler_has_output_file(compiler);
-    bool writeSrcMap = sass_compiler_has_srcmap_file(compiler);
-    // Paths where to write stuff to (might be `stream://stdout`)
-    const char* outfile = sass_compiler_get_output_path(compiler);
-    const char* mapfile = sass_compiler_get_srcmap_path(compiler);
-    // Get the parts to be added to the output file (or stdout)
-    const char* content = sass_compiler_get_output_string(compiler);
-    const char* footer = sass_compiler_get_footer_string(compiler);
-    const char* srcmap = sass_compiler_get_srcmap_string(compiler);
-
-    // Output all results
-    if (content) puts(content);
-    if (footer) puts(footer);
-
-  }
-
-  // exit status
-  return status;
-
-}
-```
-
-### Compile data.c
-
-```bash
-gcc -c data.c -o data.o
-gcc -o sample data.o -lsass
-echo "foo { margin: 21px * 2; }" > foo.scss
-./sample foo.scss => "foo { margin: 42px }"
-```
-
-## Example for file import
-
-```C:file.c
-#include <stdio.h>
-#include <sass.h>
-
-int main(int argc, const char* argv[])
-{
-
-  // create compiler object holding config and states
-  struct SassCompiler* compiler = sass_make_compiler();
-  // set input name with extension so we can deduct type from it
-  struct SassImport* import = sass_make_file_import("foo.scss");
-  // each compiler must have exactly one entry point
-  sass_compiler_set_entry_point(compiler, import);
-  // entry point now passed to compiler, so its reference count was increased
-  // in order to not leak memory we must release our own usage (usage after is UB)
-  sass_delete_import(import); // decrease ref-count
-
-  // Execute compiler and print/write results
-  sass_compiler_execute(compiler, false);
-
-  // Get result code after all compilation steps
-  int status = sass_compiler_get_status(compiler);
-
-  // Clean-up compiler, we're done
   sass_delete_compiler(compiler);
-
-  // exit status
-  return status;
-
+  return status ? 1 : 0;
 }
 ```
 
-### Compile file.c
+With a make-built library on a Unix-like system, compile and link the C object
+using the C++ driver, which also links the C++ runtime:
 
-```bash
-gcc -c file.c -o file.o
-gcc -o sample file.o -lsass
-echo "foo { margin: 21px * 2; }" > foo.scss
-./sample foo.scss => "foo { margin: 42px }"
+```sh
+cc -Iinclude -c compile.c -o compile.o
+c++ compile.o -Llib -lsass -o compile
+./compile
 ```
 
+The generated CSS includes `.box { margin: 12px; }` in expanded form. If using
+a shared library, configure the system's runtime library search path as needed.
+
+## Compile a file
+
+Replace the content-import creation in the example with the following and keep
+the entry-point attachment and phase/error handling unchanged:
+
+```c
+input = sass_make_file_import("styles/main.scss");
+if (!input) {
+  fputs("Could not create file import\n", stderr);
+  sass_delete_compiler(compiler);
+  return 1;
+}
+sass_compiler_add_include_paths(compiler, "styles/vendor");
+```
+
+The file is read during compilation; a missing or invalid file is reported by
+compiler status and diagnostics. See [imports](api-import.md) for syntax and
+ownership details.

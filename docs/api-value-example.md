@@ -1,56 +1,27 @@
-## Example operation.c
+# Sass value example
 
-```C
+This standalone example creates a number with a unit, stringifies it, and releases both owned values. `sass_value_stringify` returns a new value tagged as a string.
+
+```c
 #include <stdio.h>
-#include <string.h>
 #include <sass/values.h>
 
-int main( int argc, const char* argv[] )
+int main(void)
 {
+  struct SassValue* number = sass_make_number(42, "px");
+  if (!number) return 1;
 
-  // create two new sass values to be added
-  struct SassValue* string = NULL;
-  if (sass_make_string_copy("prefix", 6, false, &string) != SASS_CONTENT_OK) return 1;
-  struct SassValue* number = sass_make_number(42, "nits");
-
-  // invoke the add operation which returns a new sass value
-  struct SassValue* total = sass_value_op(ADD, string, number);
-
-  // no further use for the two operands
-  sass_delete_value(string);
+  struct SassValue* text = sass_value_stringify(number, false, 10);
   sass_delete_value(number);
+  if (!text || !sass_value_is_string(text)) {
+    sass_delete_value(text);
+    return 1;
+  }
 
-  // this works since libsass will always return a
-  // string for add operations with a string as the
-  // left hand side. But you should never rely on it!
-  puts(sass_string_get_value(total));
-
-  // invoke stringification (uncompressed with precision of 5)
-  struct SassValue* result = sass_value_stringify(total, false, 5);
-
-  // no further use for the sum
-  sass_delete_value(total);
-
-  // print the result - you may want to make
-  // sure result is indeed a string, although
-  // stringify guarantees to return a string
-  // if (sass_value_is_string(result)) {}
-  // really depends on your level of paranoia
-  puts(sass_string_get_value(result));
-
-  // finally free result
-  sass_delete_value(result);
-
-  // exit status
+  puts(sass_string_get_value(text));
+  sass_delete_value(text);
   return 0;
-
 }
 ```
 
-## Compile operation.c
-
-```bash
-gcc -c operation.c -o operation.o -Iinclude
-g++ -o operation operation.o -lsass -Llib
-./operation # => prefix42nits
-```
+It prints `42px`. Build with the LibSass public include directory and link against the LibSass library installed for your platform.

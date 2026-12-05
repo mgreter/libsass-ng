@@ -1,11 +1,173 @@
-## Developing LibSass
+# Developing and Testing LibSass
 
-So far this is only a loose collection of developer relevant docs:
+The main development workflow in this checkout is GNU Make plus the native C/C++
+test runner. The spec runner is a separate executable that runs Sass spec case
+folders and HRX archives. SassC's CLI tests and the framework benchmark live in the
+sibling `sassc` and `bench` directories, respectively.
 
-- [C-API documentation](api-doc.md)
-- [Building LibSass](build.md)
-- [LibSass Plugins](dev-plugins.md)
-- [Profiling LibSass](dev-profiling.md)
-- [LibSass and Unicode](dev-unicode.md)
-- [Custom memory allocator](dev-allocator.md)
-- [Smart pointer implementation](dev-ast-memory.md)
+## Prerequisites
+
+For the Make-based native test and spec runners, install:
+
+- GNU Make 4.0 or newer.
+- A C/C++ toolchain with C++11 support and a linker supported by the test suites.
+- Git, if the build should derive a version string from repository metadata.
+- A Sass spec checkout for spec runs. The Makefile defaults `SASS_SPEC_PATH` to
+  `sass-spec`; set it explicitly when the checkout is elsewhere.
+
+Native tests and the native Sass spec runner need no Ruby or npm. The optional
+Autotools interactive and Automake spec tests invoke the Sass spec npm runner and
+need its dependencies.
+
+## Native C/C++ tests
+
+From the LibSass root, build and run the native test suites:
+
+```sh
+make -j32 test-native
+```
+
+This builds LibSass as needed, builds the native test executables and runner, then
+runs the suites in isolated build directories. The runner's default is one worker;
+`make -j32` propagates a job count to the runner, up to its supported maximum of
+256. Per-suite timeout defaults to 30 seconds; set `SASS_TEST_TIMEOUT=0` to disable
+it or provide another number of seconds.
+
+The native runner supports suite-name substring filters and verbose suite output.
+Use its actual supported options through `NATIVE_TEST_ARGS`:
+
+```sh
+make -j32 test-native NATIVE_TEST_ARGS='--filter math'
+make -j32 test-native NATIVE_TEST_ARGS='--filter test_math_pow --verbose'
+make -j32 test-native NATIVE_TEST_ARGS='--help'
+```
+
+Filters are case-sensitive substrings of suite names. `--help` and `--verbose` are
+runner options; there is no `--list` option. To build without running, invoke the
+test build target directly:
+
+```sh
+make -j32 -C test build-suites
+```
+
+`test-native` does not run the Sass spec suite or the SassC Python tests. The test
+runner writes case logs and working directories beneath `test/build/native` by
+default. Use `TEST_BUILD_DIR` if a separate output directory is needed. The test
+Makefile uses linker wrapping where supported; suites that require unavailable
+linker features may be omitted or reported as skips. `TEST_WRAP=auto` probes the
+linker, and `TEST_WRAP=no` disables wrapping explicitly.
+
+## Sass spec runner
+
+The LibSass spec runner is `bin/test-specs`. It reads HRX archives and case
+folders from the spec root. Build and run the current suite:
+
+```sh
+make -j32 test-specs SASS_SPEC_PATH=/absolute/path/to/sass-spec
+```
+
+Run a specific directory, archive, or case-name filter:
+
+```sh
+make -j32 test-specs SASS_SPEC_PATH=/absolute/path/to/sass-spec \
+  SASS_SPEC_ARGS='core_functions/color/alpha.hrx'
+
+make -j32 test-specs SASS_SPEC_PATH=/absolute/path/to/sass-spec \
+  SASS_SPEC_ARGS='--filter=alpha core_functions/color'
+```
+
+Paths are relative to the spec root and can name directories or HRX archives.
+Filters are case-sensitive. `SASS_SPEC_ARGS` passes runner options and selected
+paths through to `test-specs`; check `bin/test-specs --help` for the current full
+option list. The runner accepts `--jobs`/`-j` (1–256), `--timeout` (seconds per
+case; 0 disables case timeout), `--root`, `--filter`, `--verbose`, `--run-todo`, and
+`--probe-todo`.
+
+Run todos normally, or probe expected failures for cases that may now pass:
+
+```sh
+make -j32 test-full SASS_SPEC_PATH=/absolute/path/to/sass-spec
+make -j32 test-probe SASS_SPEC_PATH=/absolute/path/to/sass-spec \
+  SASS_SPEC_ARGS='--filter=precision'
+```
+
+`test-full` adds `--run-todo`; `test-probe` adds `--probe-todo`. They are separate
+from the default suite and from `test-native`. The `test` aggregate runs
+`test-native` first and `test-specs` second:
+
+```sh
+make -j32 test SASS_SPEC_PATH=/absolute/path/to/sass-spec
+```
+
+The standalone fixture runner target exercises the native runner against the
+small checked-in test fixture tree:
+
+```sh
+make -j32 test-spec-native
+```
+
+Do not run multiple spec processes against the same extracted or mutable spec
+snapshot. For diagnosis of changed diagnostics, compare complete stderr as well as
+the runner's pass/fail result.
+
+## SassC and Sass spec integration
+
+The LibSass Makefile's `sassc` target builds SassC from the adjacent `sassc`
+checkout against this LibSass tree. To check the CLI, build SassC and run its
+stream tests from the SassC checkout:
+
+```sh
+make -j32 sassc
+python sassc/tests/test_stdout.py sassc/bin/sassc
+```
+
+On Windows, use the built `sassc.exe` and Python 3. SassC's test script checks
+stdout/output-file equality, stdin compilation, UTF-8/UTF-16 input handling, and
+malformed UTF-16 errors. LibSass's own native test target does not run this suite.
+
+## Autotools tests
+
+Autotools support is available through the repository's `configure.ac` and
+`GNUmakefile.am`. Enabling its test targets requires the SassC source tree and a
+Sass spec checkout containing `sass-spec.ts`:
+
+```sh
+autoreconf --force --install
+./configure --enable-tests --enable-static \
+  --with-sassc-dir=sassc \
+  --with-sass-spec-dir=/absolute/path/to/sass-spec
+make -j32 test-native
+make -j32 test-specs
+```
+
+The native target builds against the configured static LibSass archive. The
+`test-specs` target uses the native spec runner, and `make -j32 test` runs native
+tests followed by those specs. Autotools' interactive and Automake spec tests
+use the Sass spec npm runner instead; install that checkout's dependencies and
+consult its instructions before running those tests.
+
+## MSVC projects
+
+`win/libsass.sln` builds LibSass and its trainer for the defined Static/Shared and
+Debug/Release configurations. `win/native-harness.vcxproj` builds harness
+self-tests, while `win/native-runners.vcxproj` builds the native or spec runner
+(`Runner=native` or `Runner=spec`). These helper projects do not build and execute
+the complete native suite inventory: the native runner still needs built suites
+and its manifest. GNU Make is the supported integrated runner workflow in this
+checkout. The MSVC PGO switches in the project are commented out; its historical
+training batch file is not a current PGO workflow.
+
+## Benchmark and profile-guided builds
+
+See the [framework benchmark guide](../bench/README.md) for the synthetic Sass
+compilation workload, pinned dependencies, invocation examples, and measurement
+caveats. It needs Node.js 20.19 or newer and does not replace the Sass spec suite.
+
+The LibSass Makefile exposes GCC-style PGO flags with `LIBSASS_GPO=generate` and
+`LIBSASS_GPO=use`. They are compiler hooks, not an automatic training workflow:
+build the compiler/library with the generate phase, run a representative workload
+with the matching compiler, then rebuild with the use phase. Only use this with a
+toolchain that supports those flags, and keep the build configuration and profile
+data consistent between phases. The benchmark can provide a repeatable workload;
+its README explains what its results do and do not measure. For the automated
+benchmark-trained MSVC SassC build, see [Building LibSass](build.md#visual-studio--msvc).

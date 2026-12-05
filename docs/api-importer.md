@@ -1,100 +1,50 @@
-## LibSass custom importer C-API
+# Custom importers
 
-Note: currently custom importers are not yet implemented for `@use` and friends!
+A custom importer lets the host resolve legacy Sass `@import` requests, for example from an in-memory store or through a path-rewrite rule. Include `<sass/compiler.h>` and `<sass/importer.h>`, create an importer with `sass_make_importer(callback, priority, cookie)`, and register it with `sass_compiler_add_custom_importer`.
 
-The custom importer C-API allows implementors to decide how `@import` and similar
-rules (e.g. `@use`) are handled. Custom importers will we called once we try to
-resolve an import rule. Without any custom importer, LibSass will try to resolve
-the import by looking into all include directories. Custom importers will be invoked
-before this happens, if any are registered. LibSass passes the current path that
-should be imported and the resolved path to the parent import, in order for the
-custom importer to resolve relative imports to the parent style-sheet.
+The compiler takes ownership of a registered importer and releases it when the compiler is deleted. Do not delete it after registration. LibSass does not own the cookie; keep it, and the callback code it refers to, valid until the compiler is deleted. The callback receives the requested URL, the importer descriptor, and the compiler. Retrieve application state with `sass_importer_get_cookie(importer)`. The callback is not passed a parent-path parameter.
 
-The custom importer must return a pointer to a `SassImportList`, with which it can
-represent three different states. It can return a `nullptr`, which will let LibSass
-execute the next custom importer. It can return an empty `SassImportList`, which will
-mean that the import is consumed, but nothing is really imported. Last it can return
-one or more entries in the `SassImportList`. That list consists of `SassImport` entries,
-which can either be just rewritten paths, or also already have fully loaded content.
+## Callback results
 
-### C-API for `SassImportList`
+The callback returns a `SassImportList*`:
 
-You have to return a list of imports, since some importers may want to import multiple
-files from one import statement (ie. a glob/star importer). The memory you pass with
-source and srcmap is taken over by LibSass and freed automatically when the import is
-done. You are also allowed to return `0` or `nullptr` instead of a list, which will
-tell LibSass to handle the import by itself (as if no custom importer was in use).
-The C-API for `SassImportList` is designed like a FiFo queue (first in, first out).
-The C-API only allows to push or shift items from the list.
+- Return NULL to decline this URL and let the next importer try it. If all importers decline, LibSass uses its normal import resolution.
+- Return a non-NULL empty list to claim the request while importing no files. This prevents later importers and normal fallback from handling it.
+- Return a non-empty list to provide one or more imports. The entries are processed in queue order. Multiple entries let one URL expand to several stylesheets.
 
-```C
-struct SassImportList* imports = sass_make_import_list();
-struct SassImport* item = NULL;
-if (sass_make_import_copy(rel, abs, source, source_length, srcmap, map_length, SASS_IMPORT_AUTO, &item) == SASS_CONTENT_OK)
-  sass_import_list_push(imports, item);
-struct SassImport* import = sass_import_list_shift(imports);
-```
+Registered importers are called from highest priority to lowest; equal-priority ordering is unspecified. Once an importer returns a list (even an empty one), later importers are not consulted for that request.
 
-Every import will then be included in LibSass. You are allowed to only return a file path
-without any loaded source. This way you can ie. implement rewrite rules for import paths
-and leave the loading part for LibSass.
+Each list entry can provide loaded source or a path for LibSass to resolve. `sass_make_content_import_copy(content, length, path, &entry)` is convenient for loaded content; its `path` identifies the source. Use `sass_make_import_copy` when you need separate import and resolved paths, an explicit syntax, or a source map. An entry made with `sass_make_file_import(path)` is a path-only request. A path-only entry is resolved through normal file lookup; missing or ambiguous matches fail the compilation.
 
-Please note that LibSass doesn't use the srcmap parameter yet. It has been added to not
-deprecate the C-API once support has been implemented. It will be used to re-map the
-actual sourcemap with the provided ones.
+To stop resolution with an importer-specific error, set an entry's error message with `sass_import_set_error_message_copy`. Returning that entry makes the import fail with the supplied message. A NULL return is not an error result; it means “try the next resolver.”
 
-### Difference to official Sass implementation
+## Scope and compatibility
 
-According to the official dart-sass implementation, we should not call custom importers for
-e.g. css imports, but LibSass will always try to query registered custom importers for every
-import it encounters. In order for custom importers to stay 100% within the Sass specifications,
-it should ignore any imports whose URLs end in .css or begin with http:// or https://, or imports
-that have media queries, should always be treated as plain CSS and never passed to custom importers.
-For further details check https://github.com/sass/libsass/issues/2957 and linked issues.
+Custom importers handle Sass `@import`, not module-system `@use` or `@forward`. Plain CSS imports such as `@import url(...)` are not dispatched to the custom importer. This API does not provide a parent path argument to the callback; use the compiler's regular resolution for returned paths, or include suitable resolved paths/source in the import entry.
 
-### Example code
+## Ownership
 
-See [sass importer code example](api-importer-example.md).
+The importer owns the list and any entries until it returns. `sass_import_list_push` transfers each pushed import to the list; do not delete a pushed entry. After callback return, LibSass consumes entries and deletes the list, including any entries left unconsumed after an error. When calling `sass_import_list_shift` yourself, ownership of the removed import returns to the caller, which must delete it or transfer it elsewhere.
 
-### Basic Usage
+The length-aware import constructors copy source and source-map content. Their `_borrow` variants also copy before returning. `_take` variants release the supplied `SassBuffer` only on success; on failure the caller retains it. Content APIs reject embedded NUL bytes and report the reason with `SassContentStatus`. Do not throw exceptions across the C callback boundary.
 
-```C
+## Example
+
+See [the custom-importer example](api-importer-example.md).
+
+## Relevant API
+
+```c
+#include <sass/compiler.h>
 #include <sass/importer.h>
-```
 
-## Sass Importer API
-
-```C
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
-
-// Type definitions for importer functions
-typedef struct SassImportList* (*SassImporterLambda)(
-  const char* url, struct SassImporter* cb, struct SassCompiler* compiler);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
-
-// Create custom importer (with arbitrary data pointer called `cookie`)
-// The pointer is often used to store the callback into the actual binding.
+struct SassImportList* (*SassImporterLambda)(
+  const char* url, struct SassImporter* importer,
+  struct SassCompiler* compiler);
 struct SassImporter* sass_make_importer(
   SassImporterLambda lambda, double priority, void* cookie);
-
-// Deallocate the importer and release memory
-void sass_delete_importer(struct SassImporter* cb);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
-
-// Getter for importer lambda function (the one being actually invoked)
-SassImporterLambda sass_importer_get_lambda(struct SassImporter* cb);
-
-// Getter for importer priority (highest priority is invoked first)
-double sass_importer_get_priority(struct SassImporter* cb);
-
-// Getter for arbitrary cookie (used by implementers to store stuff)
-void* sass_importer_get_cookie(struct SassImporter* cb);
-
-/////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////
+void sass_compiler_add_custom_importer(
+  struct SassCompiler* compiler, struct SassImporter* importer);
 ```
+
+See `<sass/import.h>` for import constructors, error messages, list operations, and deletion functions.

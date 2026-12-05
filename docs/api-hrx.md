@@ -1,74 +1,75 @@
-## HRX archives
+# HRX archives
 
-The optional native spec runner (`bin/test-specs`, or `bin\test-specs.exe`
-on Windows) uses this public API. See the [native runner guide](../Readme.md#native-sass-spec-runner).
+The public HRX API (`<sass/hrx.h>`, also included by `<sass.h>`) parses and constructs [HRX](https://github.com/google/hrx) archives entirely in memory. Parsing does not access the filesystem or extract files. An archive owns its copied paths and file contents; use explicit lengths when handling content because it can contain NUL bytes.
 
-`sass_hrx_parse_copy` parses a UTF-8 [HRX](https://github.com/google/hrx) archive
-from a byte buffer without touching the filesystem. Check its status and byte
-error offset before accessing the returned handle. The archive owns the paths
-and contents returned by the indexed accessors; content lengths are explicit
-and may include NUL bytes. Directories are separate entries, and comments are
-not returned. Duplicate paths in parsed archives produce one warning per repeat;
-the last entry wins. Query `sass_hrx_get_warning_count`, `sass_hrx_get_warning_path`,
-and `sass_hrx_get_warning_offset` and report these warnings to users. File/ancestor
-conflicts remain errors. The warning path is borrowed until archive deletion.
-`sass_hrx_add_copy` still rejects duplicate paths. Release the handle with
-`sass_hrx_delete`. Create an empty handle by parsing an empty input, add validated
-entries with `sass_hrx_add_copy`, and write an archive with `sass_hrx_serialize`.
-Serialization chooses a collision-free
-boundary and preserves file bytes, but does not preserve comments. Release the
-serialized buffer with `sass_free_memory`.
+## Parse an archive
 
-Revisit HRX style normalization later, first considering the Sass spec's Dart
-linting and formatting tools. The native experiment is preserved on the
-`archive/hrx-normalization` branch. Fixture bytes, including missing final
-newlines, can affect Sass diagnostics and must not be changed indiscriminately.
+Use `sass_hrx_parse_copy()`, `sass_hrx_parse_borrow()`, or `sass_hrx_parse_take()` to parse a byte buffer. An empty input is a valid empty archive. The archive data is parsed eagerly and no input pointer is retained. Check the returned `SassHrxStatus` before using the handle, and release a successful handle with `sass_hrx_delete()`.
 
-### Content ownership
-
-| API | Input ownership | Required lifetime |
+| API | Input ownership | Required input lifetime |
 | --- | --- | --- |
-| `*_copy` | Caller retains input; archive owns its copied data. | Until the call returns. |
-| `sass_hrx_parse_borrow`, `sass_hrx_add_borrow` | Caller retains input; it is never mutated or freed. | Until the call returns; parsing and adding are eager and may copy. |
-| `sass_hrx_parse_take`, `sass_hrx_add_take` | Transfer occurs only on success. | Non-NULL input is released before successful return; on failure caller retains it. |
+| `sass_hrx_parse_copy(data, length, ...)` | Caller retains the bytes; parsing copies data. | Through the call. |
+| `sass_hrx_parse_borrow(data, length, ...)` | Caller retains the bytes; parsing does not modify them and copies eagerly. | Through the call. |
+| `sass_hrx_parse_take(buffer, ...)` | Ownership transfers only on `SASS_HRX_OK`; the input is released before successful return. | On failure, caller retains the bytes and their release responsibility. |
 
-A `SassBuffer` supplies bytes, length, optional release callback and cookie. A
-NULL callback uses `sass_free_memory`; otherwise the callback is called once with
-its cookie and original bytes and length. Callback and cookie must remain valid
-until release; callbacks must not throw. NULL data is allowed only with zero
-length; directory entries additionally require NULL data. All content APIs
-accept non-terminated buffers and embedded NUL, subject to HRX UTF-8 validation.
-Paths are copied, not transferred. Archive accessors still return NUL-terminated
-owned copies, valid until the next successful append or deletion.
+A taken `SassBuffer` is released once through its `release` callback, which receives the original pointer, length, and cookie, or with `sass_free_memory()` if the callback is NULL. The callback and cookie must remain valid until release. A NULL data pointer is valid only for zero length. Input need not be NUL-terminated; embedded NUL is supported in file content. The archive format is UTF-8 text, so invalid UTF-8 is rejected with `SASS_HRX_INVALID_UTF8`; `error_offset`, when supplied, identifies the offending byte. For other syntax errors, the offset identifies the relevant byte where available. Non-syntax failures may report offset zero.
 
-The API does not extract files or apply host-specific filesystem safety rules;
-consumers that write entries must also defend against symlinks, existing files
-and platform path aliases.
+The parser records duplicate paths as warnings: the last occurrence wins, and there is one warning for each duplicate occurrence. Use `sass_hrx_get_warning_count()`, `sass_hrx_get_warning_path()`, and `sass_hrx_get_warning_offset()` to report them. Warning paths are borrowed and remain valid until archive deletion; offsets are byte offsets in the original input. A path that conflicts with a file ancestor is an archive error, not a duplicate warning.
 
+The parser applies the HRX grammar's path rules, not the potentially stricter rules of the host filesystem. Successful parsing does not imply that paths are safe to write to disk.
 
-The HRX API has no configurable parsing options: UTF-8 validation, path rules,
-and duplicate handling are fixed. There are therefore no option setters or
-initialization structure. Indexed getters use `sass_hrx_get_*`; `sass_hrx_add_copy`
-is the entry mutation operation. Calls do not access disk. The archive is not
-thread-safe; synchronize all concurrent use. C++ exceptions do not cross the C
-API boundary. See [the header](../include/sass/hrx.h) for exact signatures.
+## Inspect, add, and serialize entries
 
-### Example
+Use `sass_hrx_get_count()` and the indexed accessors to inspect entries. Comments are not entries. `sass_hrx_get_path()` returns the path; directory paths omit the trailing slash. `sass_hrx_get_is_directory()` distinguishes directories from files. `sass_hrx_get_content()` returns borrowed file bytes and their exact length, with a trailing NUL for convenience; content may also contain NUL bytes, so use the length. Directory content is absent. Returned strings/content remain valid until a successful append or archive deletion. A successful append can invalidate all existing accessor pointers.
 
-```C
-struct SassHrx* archive = NULL;
-size_t offset = 0;
-enum SassHrxStatus status = sass_hrx_parse_copy(data, length, &archive, &offset);
-if (status != SASS_HRX_OK) return 1;
-for (size_t i = 0; i < sass_hrx_get_warning_count(archive); ++i)
-  fprintf(stderr, "Duplicate %s at byte %zu\n",
-          sass_hrx_get_warning_path(archive, i),
-          sass_hrx_get_warning_offset(archive, i));
-for (size_t i = 0; i < sass_hrx_get_count(archive); ++i) {
-  size_t size = 0;
-  const char* content = sass_hrx_get_content(archive, i, &size);
-  /* Inspect sass_hrx_get_path(archive, i), content and size here. */
-  (void)content;
+Create an empty archive by parsing an empty input, then append entries with `sass_hrx_add_copy()`, `sass_hrx_add_borrow()`, or `sass_hrx_add_take()`. All three eagerly copy the path and content, so copy and borrow inputs are required only until the call returns; borrow never modifies the caller's bytes. Take transfers and releases non-NULL content only on `SASS_HRX_OK`; on failure the caller retains it. Directory entries require NULL content and zero length. File content may be NULL only when its length is zero. Paths and file data must satisfy HRX path and UTF-8 rules. Duplicate additions and file/ancestor conflicts fail, leaving the archive unchanged.
+
+`sass_hrx_serialize()` writes the entries as HRX text, selecting a boundary that does not conflict with file contents. Comments and original formatting are not preserved. On success, the output is allocated, NUL-terminated for convenience, and may contain embedded NUL; use the returned length and release it with `sass_free_memory()`. On failure, the output data is NULL and its length is zero. Both output pointers are required.
+
+There are no configurable parser options: UTF-8 validation, path rules, and duplicate handling are fixed. The archive API performs no filesystem access and is not thread-safe; synchronize concurrent access. C++ exceptions do not cross the C API boundary. See [`hrx.h`](../include/sass/hrx.h) for status values and exact signatures.
+
+## Example: parse, report warnings, and inspect
+
+```c
+#include <sass.h>
+#include <stdio.h>
+
+int inspect_hrx(const char* data, size_t length) {
+  struct SassHrx* archive = NULL;
+  size_t error_offset = 0;
+  enum SassHrxStatus status =
+      sass_hrx_parse_copy(data, length, &archive, &error_offset);
+  if (status != SASS_HRX_OK) {
+    fprintf(stderr, "Invalid HRX at byte %zu: %s\n", error_offset,
+            sass_hrx_get_status_message(status));
+    return 1;
+  }
+
+  for (size_t i = 0; i < sass_hrx_get_warning_count(archive); ++i) {
+    fprintf(stderr, "Duplicate path %s at byte %zu\n",
+            sass_hrx_get_warning_path(archive, i),
+            sass_hrx_get_warning_offset(archive, i));
+  }
+
+  for (size_t i = 0; i < sass_hrx_get_count(archive); ++i) {
+    const char* path = sass_hrx_get_path(archive, i);
+    if (sass_hrx_get_is_directory(archive, i)) {
+      printf("directory: %s\n", path);
+    } else {
+      size_t content_length = 0;
+      const char* content =
+          sass_hrx_get_content(archive, i, &content_length);
+      printf("file: %s (%zu bytes)\n", path, content_length);
+      /* Consume content_length bytes; content may contain NUL. */
+      (void)content;
+    }
+  }
+
+  sass_hrx_delete(archive);
+  return 0;
 }
-sass_hrx_delete(archive);
 ```
+
+## Safety when extracting
+
+HRX parsing is not an extraction API and does not prevent filesystem hazards. Before writing entries, apply the destination platform's stricter rules: reject absolute paths, traversal and aliases that escape the chosen root; account for case folding, reserved names, separators, and normalization differences; and defend against symlinks, existing files, and races between validation and creation. Use filesystem operations that keep writes rooted in the intended destination rather than trusting archive paths directly.
