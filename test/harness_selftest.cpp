@@ -4,6 +4,7 @@
 #include <cassert>
 #include <thread>
 #include "test.hpp"
+#include <cassert>
 
 #ifndef NDEBUG
 #error This control must preserve NDEBUG while keeping test assertions active.
