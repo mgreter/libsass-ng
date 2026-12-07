@@ -19,6 +19,21 @@ Native tests and the native Sass spec runner need no Ruby or npm. The optional
 Autotools interactive and Automake spec tests invoke the Sass spec npm runner and
 need its dependencies.
 
+## GitHub Actions
+
+`build-and-test.yml` runs Linux native tests, the spec-runner fixtures and the
+pinned Sass spec submodule, plus Windows MSVC development and staged shared-library
+SassC checks. The Windows job checks out SassC's `libsass-ng-dez-26` branch;
+SassC's own workflow checks out the same branch of LibSass. Changes requiring
+both repositories may need their counterpart pushed before CI can pass.
+
+`analysis.yml` runs CodeQL on a Linux static-library build and uploads GCC/gcovr
+line and branch coverage artifacts from the spec-runner **fixture** tests only,
+filtered to LibSass `.cpp` sources. This is not full-suite coverage and is not a
+coverage gate. CodeQL results require GitHub code scanning to be available and
+configured for the repository. Both workflows run on pushes, pull requests, and
+manual dispatch; hosted results must be checked separately from local builds.
+
 ## Native C/C++ tests
 
 From the LibSass root, build and run the native test suites:
