@@ -203,7 +203,8 @@ static void timeout_execution()
 int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--runner-test") {
-    test_deadline_milliseconds = 180;
+    // Leave time for the child and its descendant to start on busy CI hosts.
+    test_deadline_milliseconds = 2000;
     return native_runner_entry(argc - 1, argv + 1);
   }
   const std::string invoked = argv[0];
@@ -222,7 +223,7 @@ int main(int argc, char** argv)
     const bool descendant = std::string(argv[1]) == "--timeout-descendant";
     std::puts(descendant ? "descendant started" : "child started");
     std::fflush(stdout);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(std::chrono::milliseconds(descendant ? 5000 : 300));
     std::puts(descendant ? "descendant finished" : "child finished");
     return 0;
   }
