@@ -22,6 +22,15 @@ and compatible toolset when linking a consumer. To stage headers and selected
 library configurations for an independent consumer, use the `StagePackage`
 target in `libsass.vcxproj`.
 
+## GitHub Windows compiler cache
+
+The Windows CI job opts into ccache for the v143 Release x64 static and shared
+builds, with a 512 MB per-cache limit. It invokes the compiler per source file
+using MSBuild's `UseMultiToolTask` with two workers. `UseCompilerCache=true`
+selects `/Z7` instead of a compiler PDB; linker PDB generation remains enabled.
+Normal Visual Studio builds are unchanged. Cache snapshots are repository-scoped
+and may consume more than the per-cache limit in GitHub's aggregate quota.
+
 ## Tools and tests
 
 The solution also includes projects for the native spec runner, native test

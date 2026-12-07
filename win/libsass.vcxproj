@@ -294,7 +294,8 @@
       <SDLCheck>true</SDLCheck>
       <WarningLevel>Level3</WarningLevel>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalOptions>/MP $(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions Condition="'$(UseCompilerCache)' != 'true'">/MP $(AdditionalOptions)</AdditionalOptions>
+      <DebugInformationFormat Condition="'$(UseCompilerCache)' == 'true'">OldStyle</DebugInformationFormat>
       <!-- <MultiProcessorCompilation>true</MultiProcessorCompilation> -->
       <AdditionalIncludeDirectories>$(LIBSASS_INCLUDES_DIR);$(LIBSASS_SRC_DIR);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_CONSOLE;_LIB;$(PreprocessorDefinitions);</PreprocessorDefinitions>

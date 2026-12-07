@@ -29,13 +29,13 @@ wrap-dependent suites are skipped. The Windows job checks out SassC's
 LibSass. Changes requiring both repositories may need their counterpart pushed
 before CI can pass.
 
-The Linux and macOS build jobs use ccache with separate platform keys and a 2 GB
+The Linux and macOS build jobs use ccache with separate platform keys and a 256 MB
 limit per cache. The action reports hit and size statistics in its post-job log.
 GitHub caches are repository-scoped, so SassC and LibSass do not share entries;
 timestamped snapshots also mean the aggregate GitHub cache usage can exceed the
-per-cache limit. Compiler identity is checked by binary content. Some native
-checks compile and link in one command and are not cacheable. Windows MSVC builds
-remain uncached and keep their existing debug and optimization settings.
+per-cache limit. Compiler identity is checked by binary content. Native C++ tests
+and the spec runner are compiled separately from linking so their objects can be
+cached. Linking and some helper builds are not cached.
 
 `analysis.yml` runs CodeQL on a Linux static-library build and uploads GCC/gcovr
 line and branch coverage artifacts for native tests, spec-runner fixtures and the

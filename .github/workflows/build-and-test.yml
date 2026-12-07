@@ -27,7 +27,7 @@ jobs:
       - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: linux-gcc-native
-          max-size: 2G
+          max-size: 256M
       - name: Native tests and spec runner fixtures
         run: |
           make -j32 -l2 test-native NATIVE_TEST_JOBS=2
@@ -60,13 +60,13 @@ jobs:
       - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: macos-clang-native
-          max-size: 2G
+          max-size: 256M
       - name: Native tests and spec runner fixtures
         run: |
-          gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
-          gmake -j32 -l2 test-spec-native
+          gmake -j32 -l3 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
+          gmake -j32 -l3 test-spec-native
       - name: Sass spec suite
-        run: gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2
+        run: gmake -j32 -l3 test-specs SASS_SPEC_JOBS=2
       - name: Upload native test logs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -78,6 +78,9 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 45
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -88,31 +91,45 @@ jobs:
           ref: libsass-ng-dez-26
           path: sassc
           persist-credentials: false
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: windows-msvc-native
+          install: binary
+          max-size: 512M
+      - name: Configure MSVC compiler cache
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio 2022 C++ tools not found.' }
+          $msbuild = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
+          $version = (Get-Content (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+          if ($version -notmatch '^14\.\d+\.\d+$') { throw "Invalid v143 toolset version: $version" }
+          $compiler = Join-Path $vs "VC\Tools\MSVC\$version\bin\Hostx64\x64\cl.exe"
+          if (-not (Test-Path $compiler) -or -not (Test-Path $msbuild)) { throw 'MSVC compiler or MSBuild not found.' }
+          $wrapper = Join-Path $env:GITHUB_WORKSPACE '.msvc-ccache'
+          New-Item -ItemType Directory -Path $wrapper -Force | Out-Null
+          Copy-Item (Get-Command ccache.exe -ErrorAction Stop).Source (Join-Path $wrapper 'cl.exe')
+          "CCACHE_COMPILER=$compiler", "MSVC_CACHE_MSBUILD=$msbuild", "MSVC_CACHE_VERSION=$version", "MSVC_CACHE_WRAPPER=$wrapper" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Caching $compiler with toolset v143 ($version)"
       - name: Build development solution and test SassC
         shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
-          if (-not $vs) { throw 'MSBuild installation not found.' }
-          $msbuild = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
-          & $msbuild sassc\win\sassc.sln /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64 /m:1 /v:minimal
+          & $env:MSVC_CACHE_MSBUILD sassc\win\sassc.sln /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 "/p:VCToolsVersion=$env:MSVC_CACHE_VERSION" /p:UseCompilerCache=true /p:UseMultiToolTask=true "/p:CLToolPath=$env:MSVC_CACHE_WRAPPER\" /p:CLToolExe=cl.exe /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64 /m:1 /v:minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python sassc\tests\test_stdout.py sassc\bin\sassc.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage shared library and build isolated consumer
         shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath
-          if (-not $vs) { throw 'MSBuild installation not found.' }
-          $msbuild = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
           $package = Join-Path $env:RUNNER_TEMP 'libsass-package'
           $consumer = Join-Path $env:RUNNER_TEMP 'sassc-consumer'
-          & $msbuild win\libsass.vcxproj /t:StagePackage '/p:Configuration=Release Shared' /p:Platform=x64 /p:PlatformToolset=v143 /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64 "/p:PackageRoot=$package" /m:1 /v:minimal
+          & $env:MSVC_CACHE_MSBUILD win\libsass.vcxproj /t:StagePackage '/p:Configuration=Release Shared' /p:Platform=x64 /p:PlatformToolset=v143 "/p:VCToolsVersion=$env:MSVC_CACHE_VERSION" /p:UseCompilerCache=true /p:UseMultiToolTask=true "/p:CLToolPath=$env:MSVC_CACHE_WRAPPER\" /p:CLToolExe=cl.exe /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64 "/p:PackageRoot=$package" /m:1 /v:minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path "$consumer\win" -Force | Out-Null
           Copy-Item sassc\sassc.c, sassc\sassc_version.h "$consumer\"
           Copy-Item sassc\win\sassc.vcxproj, sassc\win\sassc-installed.vcxproj, sassc\win\sassc-installed.sln "$consumer\win\"
           Copy-Item sassc\win\posix "$consumer\win\posix" -Recurse
-          & $msbuild "$consumer\win\sassc-installed.sln" /t:Build '/p:Configuration=Release without static runtime' /p:Platform=x64 /p:PlatformToolset=v143 "/p:LibSassPackageRoot=$package" /p:LibSassLinkage=Shared /m:1 /v:minimal
+          & $env:MSVC_CACHE_MSBUILD "$consumer\win\sassc-installed.sln" /t:Build '/p:Configuration=Release without static runtime' /p:Platform=x64 /p:PlatformToolset=v143 "/p:VCToolsVersion=$env:MSVC_CACHE_VERSION" /p:UseCompilerCache=true /p:UseMultiToolTask=true "/p:CLToolPath=$env:MSVC_CACHE_WRAPPER\" /p:CLToolExe=cl.exe "/p:LibSassPackageRoot=$package" /p:LibSassLinkage=Shared /p:CL_MPCount=2 /p:PreferredToolArchitecture=x64 /m:1 /v:minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python sassc\tests\test_stdout.py "$consumer\bin\sassc.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
