@@ -15,8 +15,11 @@
 #endif
 #ifdef _WIN32
 #include <windows.h>
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__)
 #include <pthread.h>
+#ifdef __FreeBSD__
+#include <pthread_np.h>
+#endif
 #endif
 
 namespace Sass {
@@ -112,6 +115,17 @@ namespace Sass {
       void* addr = nullptr; size_t size = 0;
       if (pthread_attr_getstack(&attr, &addr, &size) == 0) {
         low = reinterpret_cast<uintptr_t>(addr);
+      }
+      pthread_attr_destroy(&attr);
+    }
+#elif defined(__FreeBSD__)
+    pthread_attr_t attr;
+    if (pthread_attr_init(&attr) == 0) {
+      if (pthread_attr_get_np(pthread_self(), &attr) == 0) {
+        void* addr = nullptr; size_t size = 0;
+        if (pthread_attr_getstack(&attr, &addr, &size) == 0) {
+          low = reinterpret_cast<uintptr_t>(addr);
+        }
       }
       pthread_attr_destroy(&attr);
     }
