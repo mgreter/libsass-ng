@@ -23,7 +23,10 @@ need its dependencies.
 
 `build-and-test.yml` runs native tests, spec-runner fixtures and the pinned Sass
 spec submodule on Linux x64 and ARM64, macOS ARM64 and Intel, and FreeBSD x64
-in a VM. macOS and FreeBSD disable GNU linker wrapping, so wrap-dependent suites
+in a VM. Separate Ubuntu 20.04 container jobs on Linux x64 run the same suites
+with GCC 9 and Clang 10, using distinct compiler caches. Ubuntu 20.04 is past
+standard support; these jobs are compatibility checks, not a supported deployment
+image. macOS and FreeBSD disable GNU linker wrapping, so wrap-dependent suites
 are skipped. Windows x64 tests the MSVC development build and a staged shared
 library consumer; Windows ARM64 builds and runs SassC CLI tests, not the native
 suite. The ARM64 job uses Visual Studio 2026 and is not compiler-cached. Windows

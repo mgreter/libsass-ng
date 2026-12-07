@@ -44,11 +44,60 @@ jobs:
           make -j32 -l2 test-spec-native
       - name: Sass spec suite
         run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2
+      - name: Diagnose ARM64 floating-point contraction
+        if: failure() && matrix.arch == 'arm64'
+        run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2 EXTRA_CXXFLAGS=-ffp-contract=off
       - name: Upload native test logs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: linux-${{ matrix.arch }}-native-test-logs
+          path: test/build/native/**/*.log
+          if-no-files-found: warn
+
+  older-compilers:
+    runs-on: ubuntu-24.04
+    container: ubuntu:20.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc-9
+            cc: gcc-9
+            cxx: g++-9
+          - compiler: clang-10
+            cc: clang-10
+            cxx: clang++-10
+    env:
+      CC: ccache ${{ matrix.cc }}
+      CXX: ccache ${{ matrix.cxx }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential clang-10 git ccache ca-certificates
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: linux-${{ matrix.compiler }}-native
+          max-size: 256M
+      - name: Native tests and spec runner fixtures
+        run: |
+          make -j32 -l2 test-native NATIVE_TEST_JOBS=2
+          make -j32 -l2 test-spec-native
+      - name: Sass spec suite
+        run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2
+      - name: Upload native test logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: linux-${{ matrix.compiler }}-native-test-logs
           path: test/build/native/**/*.log
           if-no-files-found: warn
 
@@ -113,6 +162,7 @@ jobs:
             status=0
             gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS='-lm -lc++' || status=1
             gmake -j32 -l2 test-spec-native LDLIBS='-lm -lc++' || status=1
+            gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 SASS_SPEC_ARGS='libsass/regressions/runtime_recursion_limit.hrx' LDLIBS='-lm -lc++' || status=1
             gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS='-lm -lc++' || status=1
             exit "$status"
 
