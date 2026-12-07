@@ -6,11 +6,12 @@
 #include <sass.h>
 
 static std::string compile(const char* source, const char* path,
-  SassOutputStyle output_style = SASS_STYLE_EXPANDED)
+  SassOutputStyle output_style = SASS_STYLE_EXPANDED, int precision = -1)
 {
   SassCompiler* compiler = sass_make_compiler();
   SassImport* input = test_content_import(source, path);
   TEST_REQUIRE(compiler != NULL && input != NULL, "compiler and input allocated");
+  if (precision >= 0) sass_compiler_set_precision(compiler, precision);
   sass_compiler_set_suppress_stderr(compiler, true);
   sass_compiler_set_logger_colors(compiler, false);
   sass_compiler_set_logger_unicode(compiler, false);
@@ -101,6 +102,21 @@ int main()
     expect(compressed, "lab(from red 110 20 none)");
     expect(compressed, "lch(from red 110 none 30)");
   });
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+  TEST_CASE("extreme LCH colors retain exact Windows x64 serialization", [&] {
+    const std::string css = compile(
+      "@use \"sass:color\"; a {"
+      " p3: color.to-space(color(display-p3 -999999 0 0), lch);"
+      " xyz: color.to-space(color(xyz -999999 0 0), lch); }",
+      "extreme-lch.scss", SASS_STYLE_EXPANDED, 10);
+    const std::string expected =
+      "a {\n"
+      "  p3: color-mix(in lch, color(xyz -107482896009634.61 -50580183886727.57 -376620475.52490234) 100%, black);\n"
+      "  xyz: color-mix(in lch, color(xyz -999998.9999993658 0.000000211 0.0000133413) 100%, black);\n"
+      "}\n";
+    TEST_REQUIRE(css == expected, "complete extreme LCH serialization");
+  });
+#endif
   TEST_CASE("rectangular interpolation errors use normalized hue methods", [&] {
     const char* methods[] = {"shorter", "LONGER", "increasing", "decreasing"};
     const char* normalized[] = {"shorter", "longer", "increasing", "decreasing"};
