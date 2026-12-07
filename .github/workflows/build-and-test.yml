@@ -44,9 +44,6 @@ jobs:
           make -j32 -l2 test-spec-native
       - name: Sass spec suite
         run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2
-      - name: Diagnose ARM64 floating-point contraction
-        if: failure() && matrix.arch == 'arm64'
-        run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2 EXTRA_CXXFLAGS=-ffp-contract=off
       - name: Upload native test logs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
