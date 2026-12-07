@@ -83,8 +83,10 @@ static_assert(!std::is_copy_constructible<Sass::Cssize>::value, "Cssize owns its
 static_assert(!std::is_move_constructible<Sass::Cssize>::value, "Cssize remains immovable");
 static_assert(!std::is_copy_constructible<Sass::Logger>::value, "Logger owns its stream");
 static_assert(!std::is_copy_assignable<Sass::Logger>::value, "Logger owns its stream");
-static_assert(std::is_move_constructible<Sass::Logger>::value, "Logger can transfer its stream");
-static_assert(std::is_move_assignable<Sass::Logger>::value, "Logger can transfer its stream");
+static_assert(std::is_move_constructible<Sass::Logger>::value == std::is_move_constructible<sass::ostream>::value,
+  "Logger move construction follows stream support");
+static_assert(std::is_move_assignable<Sass::Logger>::value == std::is_move_assignable<sass::ostream>::value,
+  "Logger move assignment follows stream support");
 
 namespace {
 

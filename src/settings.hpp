@@ -14,7 +14,7 @@
 # else
 #  define SASS_FALLTHROUGH ((void)0)
 # endif
-#elif defined(__GNUC__)
+#elif defined(__GNUC__) && __GNUC__ >= 7
 # define SASS_FALLTHROUGH __attribute__((fallthrough))
 #else
 # define SASS_FALLTHROUGH ((void)0)
