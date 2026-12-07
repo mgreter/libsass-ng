@@ -148,13 +148,27 @@ consult its instructions before running those tests.
 
 ## MSVC projects
 
-`win/libsass.sln` builds LibSass and its trainer for the defined Static/Shared and
-Debug/Release configurations. `win/native-harness.vcxproj` builds harness
-self-tests, while `win/native-runners.vcxproj` builds the native or spec runner
-(`Runner=native` or `Runner=spec`). These helper projects do not build and execute
-the complete native suite inventory: the native runner still needs built suites
-and its manifest. GNU Make is the supported integrated runner workflow in this
-checkout. The MSVC PGO switches in the project are commented out; its historical
+`win/libsass.sln` includes the spec and native runners, HRX utility, C and C++
+harness self-tests, and a selectable `native-test` project alongside LibSass and
+its trainer. These helpers support x86 and x64 Debug/Release and can be built
+individually. They are not selected for solution-wide x86/x64 builds; the ARM
+solution configurations currently map them to x64 and select them for build.
+The helper projects compile their own LibSass sources; the solution's
+Static/Shared choice does not select the library configuration used by them.
+
+The `native-test` project defaults to `test_public_api_hrx.c`. To build another
+standalone test from a Visual Studio Developer Command Prompt, select its source
+name with MSBuild (the output is in `win\build\runners\x64\Release`):
+
+```cmd
+msbuild win\native-test.vcxproj /p:Configuration=Release /p:Platform=x64 /p:TestSource=test_calc_names.cpp
+```
+
+Run the resulting executable separately. Tests requiring fixture DLLs, special
+working directories, or GNU linker wrapping are not automatically configured.
+The projects do not build the complete suite inventory or produce the native
+runner's manifest. GNU Make remains the supported integrated runner workflow.
+The MSVC PGO switches in the library project are commented out; its historical
 training batch file is not a current PGO workflow.
 
 ## Benchmark and profile-guided builds

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{F765CC17-4BE2-4338-98A9-94A436A87903}</ProjectGuid>
+    <Runner>hrx</Runner>
+  </PropertyGroup>
+  <Import Project="native-runners.vcxproj" />
+</Project>

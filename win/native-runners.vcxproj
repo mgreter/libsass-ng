@@ -7,7 +7,7 @@
     <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{BC7EF4F4-2674-4B05-B120-86A1AE329BA0}</ProjectGuid>
+    <ProjectGuid Condition="'$(ProjectGuid)'==''">{BC7EF4F4-2674-4B05-B120-86A1AE329BA0}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>NativeRunners</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
@@ -27,13 +27,18 @@
     <LIBSASS_SRC_DIR>$(LIBSASS_DIR)\src</LIBSASS_SRC_DIR>
     <LIBSASS_HEADERS_DIR>$(LIBSASS_DIR)\src</LIBSASS_HEADERS_DIR>
     <LIBSASS_INCLUDES_DIR>$(LIBSASS_DIR)\include</LIBSASS_INCLUDES_DIR>
+    <TestSource Condition="'$(TestSource)'==''">test_public_api_hrx.c</TestSource>
     <OutDir>$(MSBuildThisFileDirectory)build\runners\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(OutDir)$(Runner)\obj\</IntDir>
+    <IntDir Condition="'$(Runner)'!='test'">$(OutDir)$(MSBuildProjectName)\$(Runner)\obj\</IntDir>
+    <IntDir Condition="'$(Runner)'=='test'">$(OutDir)$(MSBuildProjectName)\$(TestSource)\obj\</IntDir>
     <TargetName Condition="'$(Runner)'=='spec'">test-specs</TargetName>
     <TargetName Condition="'$(Runner)'=='native'">test-native</TargetName>
+    <TargetName Condition="'$(Runner)'=='hrx'">hrx-util</TargetName>
+    <TargetName Condition="'$(Runner)'=='test'">$([System.IO.Path]::GetFileNameWithoutExtension('$(TestSource)'))</TargetName>
   </PropertyGroup>
   <Target Name="ValidateRunner" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(Runner)'!='spec' and '$(Runner)'!='native'" Text="Runner must be spec or native." />
+    <Error Condition="'$(Runner)'!='spec' and '$(Runner)'!='native' and '$(Runner)'!='hrx' and '$(Runner)'!='test'" Text="Runner must be spec, native, hrx, or test." />
+    <Error Condition="'$(Runner)'=='test' and ('$([System.IO.Path]::GetFileName($(TestSource)))'!='$(TestSource)' or ('$([System.IO.Path]::GetExtension($(TestSource)))'!='.c' and '$([System.IO.Path]::GetExtension($(TestSource)))'!='.cpp') or !Exists('$(LIBSASS_DIR)\test\$(TestSource)'))" Text="TestSource must name an existing C or C++ source in the LibSass test directory." />
   </Target>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -49,11 +54,20 @@
   </ItemDefinitionGroup>
   <Import Project="$(LIBSASS_DIR)\win\libsass.targets" />
   <ItemGroup>
+    <ClCompile Remove="$(LIBSASS_SRC_DIR)\json.cpp" Condition="'$(Runner)'=='test' and ('$(TestSource)'=='test_json.cpp' or '$(TestSource)'=='test_json_release.cpp')" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_colors.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\col_channel.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\col_space.cpp" />
     <ClCompile Include="$(LIBSASS_DIR)\utils\sass_spec.cpp" Condition="'$(Runner)'=='spec'" />
     <ClCompile Include="$(LIBSASS_DIR)\test\native_runner.cpp" Condition="'$(Runner)'=='native'" />
+    <ClCompile Include="$(LIBSASS_DIR)\utils\hrx.cpp" Condition="'$(Runner)'=='hrx'" />
+    <ClCompile Include="$(LIBSASS_DIR)\test\$(TestSource)" Condition="'$(Runner)'=='test'">
+      <AdditionalIncludeDirectories Condition="'$([System.IO.Path]::GetExtension($(TestSource)))'=='.cpp' and '$(TestSource)'!='test_json_release.cpp'">$(LIBSASS_DIR)\test\assertions;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ForcedIncludeFiles Condition="'$([System.IO.Path]::GetExtension($(TestSource)))'=='.cpp' and '$(TestSource)'!='test_json_release.cpp'">$(LIBSASS_DIR)\test\test.hpp;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup Condition="'$(Runner)'=='test'">
+    <None Include="$(LIBSASS_DIR)\test\test_*.c;$(LIBSASS_DIR)\test\test_*.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

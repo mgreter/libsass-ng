@@ -129,11 +129,11 @@ the native test and Sass spec suites. A standalone shared build has been observe
 to fail at link time because the shared MSVC source list omits color translation
 units; verify the configuration before relying on it.
 
-`win/native-harness.vcxproj` builds a C or C++ harness self-test (`Harness=c` or
-`Harness=cpp`), and `win/native-runners.vcxproj` builds either the spec runner
-(`Runner=spec`) or native runner (`Runner=native`). These are runner/helper projects,
-not a complete MSVC test-suite orchestrator: the native runner still needs its
-manifest and built test suites. Use GNU Make for the normal full test workflow.
+The solution also exposes MSVC projects for the native and spec runners, HRX
+utility, harness self-tests, and a selectable standalone native test. See
+[MSVC projects](developing.md#msvc-projects) for configuration selection and
+limitations; they do not build the full suite or its native-runner manifest.
+Use GNU Make for the normal full test workflow.
 
 For a benchmark-trained MSVC SassC executable, use SassC's
 `win\pgo-benchmark.ps1` from a Developer PowerShell after installing the

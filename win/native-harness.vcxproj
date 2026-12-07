@@ -7,7 +7,7 @@
     <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{41F706F4-36E4-4EA7-9A5A-0374999E25D5}</ProjectGuid>
+    <ProjectGuid Condition="'$(ProjectGuid)'==''">{41F706F4-36E4-4EA7-9A5A-0374999E25D5}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
     <RootNamespace>NativeHarness</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
@@ -23,7 +23,7 @@
   <PropertyGroup>
     <Harness Condition="'$(Harness)'==''">c</Harness>
     <OutDir>$(MSBuildThisFileDirectory)build\runners\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(OutDir)harness-$(Harness)\obj\</IntDir>
+    <IntDir>$(OutDir)$(MSBuildProjectName)\harness-$(Harness)\obj\</IntDir>
     <TargetName Condition="'$(Harness)'=='c'">test_harness</TargetName>
     <TargetName Condition="'$(Harness)'=='cpp'">test_harness_cpp</TargetName>
   </PropertyGroup>
