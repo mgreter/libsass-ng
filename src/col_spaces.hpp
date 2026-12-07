@@ -208,6 +208,9 @@ namespace Sass {
       sass::pow((abs + 0.055) / 1.055, 2.4);
   }
 
+#if defined(__GNUC__) && !defined(__clang__)
+  __attribute__((optimize("fp-contract=off")))
+#endif
   inline double srgbAndDisplayP3FromLinear(double channel) {
 #if defined(__clang__)
     // Match the separate multiply and subtraction used by color conversion.

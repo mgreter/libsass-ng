@@ -5,9 +5,11 @@
 
 #include "ast_colors.hpp"
 
-// Keep color conversion rounding consistent when Clang can fuse operations.
+// Keep color conversion rounding consistent when compilers can fuse operations.
 #if defined(__clang__)
 #pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC optimize ("fp-contract=off")
 #endif
 
 namespace Sass {
