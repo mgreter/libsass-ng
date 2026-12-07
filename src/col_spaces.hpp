@@ -209,6 +209,10 @@ namespace Sass {
   }
 
   inline double srgbAndDisplayP3FromLinear(double channel) {
+#if defined(__clang__)
+    // Match the separate multiply and subtraction used by color conversion.
+#pragma clang fp contract(off)
+#endif
     double abs = std::abs(channel);
     if (abs <= 0.0031308) return channel * 12.92;
     return (std::signbit(channel) ? -1 : +1) *

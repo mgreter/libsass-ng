@@ -5,6 +5,11 @@
 
 #include "ast_colors.hpp"
 
+// Keep color conversion rounding consistent when Clang can fuse operations.
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
+
 namespace Sass {
 
   /// A constant used to convert Lab to/from XYZ.
