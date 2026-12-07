@@ -110,10 +110,11 @@ jobs:
           copyback: false
           prepare: pkg install -y gmake
           run: |
-            set -e
-            gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS='-lm -lc++'
-            gmake -j32 -l2 test-spec-native LDLIBS='-lm -lc++'
-            gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS='-lm -lc++'
+            status=0
+            gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS='-lm -lc++' || status=1
+            gmake -j32 -l2 test-spec-native LDLIBS='-lm -lc++' || status=1
+            gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS='-lm -lc++' || status=1
+            exit "$status"
 
   windows-arm64:
     runs-on: windows-11-arm
