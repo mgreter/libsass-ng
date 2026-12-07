@@ -68,6 +68,7 @@
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_css.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_nodes.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_values.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_colors.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_supports.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_callables.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_statements.cpp" />
@@ -238,6 +239,8 @@
     <ClCompile Include="$(LIBSASS_SRC_DIR)\constants.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\compiler.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\color_maps.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_channel.cpp" />
+    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_space.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\col_spaces.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\css_clone.cpp" />
     <ClCompile Include="$(LIBSASS_SRC_DIR)\environment.cpp" />

@@ -113,21 +113,54 @@ the native test and spec runners described in the development guide.
 ## Visual Studio / MSVC
 
 The MSVC solution is `win/libsass.sln`. It builds the LibSass project and the
-associated `trainer` executable. The library supports Debug/Release and Static/
-Shared configurations; the project currently selects v145 for its x86/x64
-configurations. Use Visual Studio with the corresponding C++ workload and Windows
-SDK, or a Visual Studio Developer Command Prompt:
+associated `trainer` executable. Use Visual Studio with the corresponding C++
+workload and Windows SDK, or a Visual Studio Developer Command Prompt:
 
 ```powershell
-msbuild .\win\libsass.sln /m "/p:Configuration=Release Static" /p:Platform=x64
+msbuild .\win\libsass.sln /m:1 "/p:Configuration=Release Static" /p:Platform=x64
 ```
 
-Use `Debug Static`, `Debug Shared`, or `Release Shared` to select other defined
-configurations. Build output is placed beneath `win/build/<architecture>/<Debug-or-Release>/<Static-or-Shared>/`.
-The solution also includes the trainer project; it is not the standard build for
-the native test and Sass spec suites. A standalone shared build has been observed
-to fail at link time because the shared MSVC source list omits color translation
-units; verify the configuration before relying on it.
+The library configurations are `Debug Shared`, `Release Shared`, `Debug Static`,
+`Release Static`, `Debug Static MT`, and `Release Static MT`. Shared and Static
+use the dynamic CRT (`/MDd` for Debug and `/MD` for Release); Static MT uses the
+static CRT (`/MTd` and `/MT`). Match the consumer's CRT to its static library.
+The project platforms are `Win32`, `x64`, `arm`, and `arm64`; the solution calls
+Win32 `x86`. ARM toolsets must be installed separately where supported. The
+build output is rooted at `build\<arch>\<Debug-or-Release>\<Shared|Static|StaticMT>`,
+where Win32 uses `x86`.
+
+For ASAN-instrumented Debug `/MTd` consumers, the library also provides
+`Debug Static MT ASAN` for project platforms `Win32` and `x64` only. Its output
+is `build\<x86|x64>\Debug\StaticMTASAN\libsass.lib`, with intermediates under
+that directory's `libsass\` subdirectory, separate from ordinary Static MT.
+The consuming executable must also enable MSVC AddressSanitizer and deploy its
+runtime. This configuration is not accepted by `StagePackage`, avoiding collisions
+with the ordinary `StaticMT` package library.
+
+### Staging an MSVC package
+
+The library project's `StagePackage` target builds the selected configuration and
+adds it to an **absolute** `PackageRoot`. Run it once per desired architecture
+and configuration; it leaves other staged files in place. For example, from the
+LibSass root in Developer PowerShell:
+
+```powershell
+$package = Join-Path (Get-Location) 'package'
+msbuild .\win\libsass.vcxproj /t:StagePackage /m:1 /p:Platform=x64 "/p:Configuration=Release Shared" "/p:PackageRoot=$package"
+msbuild .\win\libsass.vcxproj /t:StagePackage /m:1 /p:Platform=x64 "/p:Configuration=Release Static" "/p:PackageRoot=$package"
+msbuild .\win\libsass.vcxproj /t:StagePackage /m:1 /p:Platform=x64 "/p:Configuration=Release Static MT" "/p:PackageRoot=$package"
+```
+
+The package contains the public headers under `include\`, libraries under
+`lib\<x86|x64|arm|arm64>\<Debug|Release>\<Shared|StaticMD|StaticMT>\libsass.lib`,
+and each shared DLL under `bin\<arch>\<Debug|Release>\libsass.dll`. The `Static`
+build directory is staged as `StaticMD`; the shared `.lib` is an import library.
+A shared consumer must deploy the corresponding DLL alongside its executable or
+otherwise make it available to the Windows loader. `StagePackage` does not remove
+stale package files; use a fresh staging directory when assembling a release.
+The staged binaries require a compatible MSVC toolset and, for `/MD` and `/MDd`,
+the matching runtime deployment. The target uses the project's standard output
+and import-library names; custom linker output names are not supported.
 
 The solution also exposes MSVC projects for the native and spec runners, HRX
 utility, harness self-tests, and a selectable standalone native test. See

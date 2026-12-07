@@ -39,6 +39,70 @@
       <Configuration>Release Static</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|Win32">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|arm">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|arm64">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|Win32">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|arm">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|arm64">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Shared|arm">
+      <Configuration>Debug Shared</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Shared|arm64">
+      <Configuration>Debug Shared</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Shared|arm">
+      <Configuration>Release Shared</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Shared|arm64">
+      <Configuration>Release Shared</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static|arm">
+      <Configuration>Debug Static</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static|arm64">
+      <Configuration>Debug Static</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static|arm">
+      <Configuration>Release Static</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static|arm64">
+      <Configuration>Release Static</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|x64">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|x64">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>16.0</VCProjectVersion>
@@ -57,6 +121,14 @@
     <PGO>None</PGO>
   </PropertyGroup>
   <PropertyGroup Condition="$(Configuration) == 'Release Static'">
+    <RelType>Release</RelType>
+    <LibType>Static</LibType>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration) == 'Debug Static MT'">
+    <RelType>Debug</RelType>
+    <LibType>Static</LibType>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration) == 'Release Static MT'">
     <RelType>Release</RelType>
     <LibType>Static</LibType>
   </PropertyGroup>
@@ -83,10 +155,26 @@
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'Win32'">
-    <OutDir>$(SolutionDir)build\x86\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\x86\$(RelType)\$(LibType)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'x64'">
-    <OutDir>$(SolutionDir)build\x64\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\x64\$(RelType)\$(LibType)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Platform) == 'arm'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\arm\$(RelType)\$(LibType)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Platform) == 'arm64'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\arm64\$(RelType)\$(LibType)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputPlatform>$(Platform)</OutputPlatform>
+    <OutputPlatform Condition="'$(Platform)'=='Win32'">x86</OutputPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug Static MT'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Debug\StaticMT\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release Static MT'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Release\StaticMT\</OutDir>
   </PropertyGroup>
   <PropertyGroup>
     <IntDir>$(OutDir)trainer\</IntDir>
@@ -112,6 +200,10 @@
       <PreprocessorDefinitions Condition="$(RelType) == 'Debug'">_DEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(RelType) == 'Release'">NDEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(Platform) == 'Win32'">WIN32;$(PreprocessorDefinitions);</PreprocessorDefinitions>
+      <RuntimeLibrary Condition="$(Configuration)=='Debug Static'">MultiThreadedDebugDLL</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Release Static'">MultiThreadedDLL</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Debug Static MT'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Release Static MT'">MultiThreaded</RuntimeLibrary>
       <Optimization Condition="$(RelType) == 'Debug'">Disabled</Optimization>
     </ClCompile>
     <Link>
@@ -142,6 +234,11 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="trainer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="libsass.vcxproj">
+      <Project>{A823D28F-AE10-47FD-90A0-2B2C7D55DF49}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

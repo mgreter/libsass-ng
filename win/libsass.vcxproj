@@ -7,22 +7,22 @@
     <LIBSASS_INCLUDES_DIR>..\include</LIBSASS_INCLUDES_DIR>
   </PropertyGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{E4030474-AFC9-4CC6-BEB6-D846F631502B}</ProjectGuid>
+    <ProjectGuid>{A823D28F-AE10-47FD-90A0-2B2C7D55DF49}</ProjectGuid>
     <RootNamespace>libsass</RootNamespace>
   </PropertyGroup>
-  <Target Name="GitVersion" BeforeTargets="Main">
-    <Exec Command="git -C .. describe --abbrev=4 --dirty --always --tags" LogStandardErrorAsError="true" ContinueOnError="true" ConsoleToMSBuild="true">
+  <Target Name="GitVersion" BeforeTargets="PrepareForBuild">
+    <Exec Command="git -C &quot;$(MSBuildThisFileDirectory)..&quot; describe --abbrev=4 --dirty --always --tags" LogStandardErrorAsError="true" ContinueOnError="true" ConsoleToMSBuild="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="LIBSASS_VERSION" />
     </Exec>
   </Target>
-  <Target Name="VersionMacros" BeforeTargets="Main">
+  <Target Name="VersionMacros" DependsOnTargets="GitVersion" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <ClCompile>
         <PreprocessorDefinitions>%(PreprocessorDefinitions);LIBSASS_VERSION="$(LIBSASS_VERSION)";</PreprocessorDefinitions>
       </ClCompile>
     </ItemGroup>
   </Target>
-  <Target Name="Main">
+  <Target Name="Main" DependsOnTargets="GitVersion">
     <Message Condition="$(LibType) == 'Static'" Text="Building Static LibSass library" />
     <Message Condition="$(LibType) == 'Shared'" Text="Building Dynamic LibSass library" />
     <Message Condition="$(PGO) != 'None' AND $(Platform) == 'Win32'" Text="Note: PGO may not work in x86 archs!?" />
@@ -86,6 +86,46 @@
       <Configuration>Release Static</Configuration>
       <Platform>x64</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT ASAN|Win32">
+      <Configuration>Debug Static MT ASAN</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT ASAN|x64">
+      <Configuration>Debug Static MT ASAN</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|Win32">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|arm">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|arm64">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|Win32">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|arm">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>arm</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|arm64">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>arm64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug Static MT|x64">
+      <Configuration>Debug Static MT</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release Static MT|x64">
+      <Configuration>Release Static MT</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
     <ProjectConfiguration Include="Release Static|arm">
       <Configuration>Release Static</Configuration>
       <Platform>arm</Platform>
@@ -113,6 +153,33 @@
   <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Release Static|x64'">
     <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)'=='Debug Static MT ASAN' and ('$(Platform)'=='Win32' or '$(Platform)'=='x64')">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug Static MT|Win32'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Release Static MT|Win32'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug Static MT|arm'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug Static MT|arm64'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Release Static MT|arm'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Release Static MT|arm64'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug Static MT|x64'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Release Static MT|x64'">
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
   <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug Shared|x64'">
     <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
@@ -126,6 +193,19 @@
     <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="$(Configuration) == 'Release Static'">
+    <RelType>Release</RelType>
+    <LibType>Static</LibType>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration) == 'Debug Static MT ASAN'">
+    <RelType>Debug</RelType>
+    <LibType>Static</LibType>
+    <EnableASAN>true</EnableASAN>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration) == 'Debug Static MT'">
+    <RelType>Debug</RelType>
+    <LibType>Static</LibType>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(Configuration) == 'Release Static MT'">
     <RelType>Release</RelType>
     <LibType>Static</LibType>
   </PropertyGroup>
@@ -174,16 +254,29 @@
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'Win32'">
-    <OutDir>$(SolutionDir)build\x86\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\x86\$(RelType)\$(LibType)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'x64'">
-    <OutDir>$(SolutionDir)build\x64\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\x64\$(RelType)\$(LibType)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'arm'">
-    <OutDir>$(SolutionDir)build\arm\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\arm\$(RelType)\$(LibType)\</OutDir>
   </PropertyGroup>
   <PropertyGroup Condition="$(Platform) == 'arm64'">
-    <OutDir>$(SolutionDir)build\arm64\$(RelType)\$(LibType)\</OutDir>
+    <OutDir>$(MSBuildThisFileDirectory)..\build\arm64\$(RelType)\$(LibType)\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OutputPlatform>$(Platform)</OutputPlatform>
+    <OutputPlatform Condition="'$(Platform)'=='Win32'">x86</OutputPlatform>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug Static MT ASAN'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Debug\StaticMTASAN\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug Static MT'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Debug\StaticMT\</OutDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release Static MT'">
+    <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Release\StaticMT\</OutDir>
   </PropertyGroup>
   <PropertyGroup>
     <IntDir>$(OutDir)libsass\</IntDir>
@@ -207,6 +300,13 @@
       <PreprocessorDefinitions Condition="$(RelType) == 'Debug'">_DEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(RelType) == 'Release'">NDEBUG;$(PreprocessorDefinitions);</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="$(Platform) == 'Win32'">WIN32;$(PreprocessorDefinitions);</PreprocessorDefinitions>
+      <RuntimeLibrary Condition="$(Configuration)=='Debug Static'">MultiThreadedDebugDLL</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Release Static'">MultiThreadedDLL</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Debug Static MT'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="$(Configuration)=='Debug Static MT ASAN'">MultiThreadedDebug</RuntimeLibrary>
+      <EnableASAN Condition="$(Configuration)=='Debug Static MT ASAN'">true</EnableASAN>
+      <BasicRuntimeChecks Condition="$(Configuration)=='Debug Static MT ASAN'">Default</BasicRuntimeChecks>
+      <RuntimeLibrary Condition="$(Configuration)=='Release Static MT'">MultiThreaded</RuntimeLibrary>
       <Optimization Condition="$(RelType) == 'Debug'">Disabled</Optimization>
     </ClCompile>
     <Link>
@@ -235,6 +335,31 @@
   </ItemDefinitionGroup>
   <Import Project="libsass.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="ValidateAsanPlatform" BeforeTargets="PrepareForBuild" Condition="'$(Configuration)'=='Debug Static MT ASAN'">
+    <Error Condition="'$(Platform)'!='Win32' and '$(Platform)'!='x64'" Text="Debug Static MT ASAN supports Win32 and x64 only." />
+  </Target>
+  <Target Name="ValidatePackageRoot">
+    <Error Condition="'$(PackageRoot)' == ''" Text="Set PackageRoot to an absolute staging directory." />
+    <Error Condition="'$(PackageRoot)' != '' and !$([System.IO.Path]::IsPathRooted('$(PackageRoot)'))" Text="PackageRoot must be an absolute path." />
+    <Error Condition="'$(Platform)' != 'Win32' and '$(Platform)' != 'x64' and '$(Platform)' != 'arm' and '$(Platform)' != 'arm64'" Text="Unsupported package platform: $(Platform)." />
+    <Error Condition="'$(Configuration)' != 'Debug Shared' and '$(Configuration)' != 'Release Shared' and '$(Configuration)' != 'Debug Static' and '$(Configuration)' != 'Release Static' and '$(Configuration)' != 'Debug Static MT' and '$(Configuration)' != 'Release Static MT'" Text="Unsupported package configuration: $(Configuration)." />
+  </Target>
+  <Target Name="StagePackage" DependsOnTargets="ValidatePackageRoot;Build">
+    <PropertyGroup>
+      <_PackageLibKind Condition="'$(LibType)' == 'Shared'">Shared</_PackageLibKind>
+      <_PackageLibKind Condition="'$(LibType)' == 'Static'">StaticMD</_PackageLibKind>
+      <_PackageLibKind Condition="'$(Configuration)' == 'Debug Static MT' or '$(Configuration)' == 'Release Static MT'">StaticMT</_PackageLibKind>
+      <_PackageLibrary Condition="'$(LibType)' == 'Static'">$(TargetPath)</_PackageLibrary>
+      <_PackageLibrary Condition="'$(LibType)' == 'Shared'">$(OutDir)$(TargetName).lib</_PackageLibrary>
+      <_PackageDirectory>$([MSBuild]::EnsureTrailingSlash('$(PackageRoot)'))</_PackageDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PackageHeader Include="$(MSBuildThisFileDirectory)..\include\**\*.h" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PackageHeader)" DestinationFiles="@(_PackageHeader->'$(_PackageDirectory)include\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_PackageLibrary)" DestinationFiles="$(_PackageDirectory)lib\$(OutputPlatform)\$(RelType)\$(_PackageLibKind)\libsass.lib" SkipUnchangedFiles="true" />
+    <Copy Condition="'$(LibType)' == 'Shared'" SourceFiles="$(TargetPath)" DestinationFiles="$(_PackageDirectory)bin\$(OutputPlatform)\$(RelType)\libsass.dll" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

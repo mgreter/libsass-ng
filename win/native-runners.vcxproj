@@ -55,9 +55,6 @@
   <Import Project="$(LIBSASS_DIR)\win\libsass.targets" />
   <ItemGroup>
     <ClCompile Remove="$(LIBSASS_SRC_DIR)\json.cpp" Condition="'$(Runner)'=='test' and ('$(TestSource)'=='test_json.cpp' or '$(TestSource)'=='test_json_release.cpp')" />
-    <ClCompile Include="$(LIBSASS_SRC_DIR)\ast_colors.cpp" />
-    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_channel.cpp" />
-    <ClCompile Include="$(LIBSASS_SRC_DIR)\col_space.cpp" />
     <ClCompile Include="$(LIBSASS_DIR)\utils\sass_spec.cpp" Condition="'$(Runner)'=='spec'" />
     <ClCompile Include="$(LIBSASS_DIR)\test\native_runner.cpp" Condition="'$(Runner)'=='native'" />
     <ClCompile Include="$(LIBSASS_DIR)\utils\hrx.cpp" Condition="'$(Runner)'=='hrx'" />
