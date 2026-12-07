@@ -98,6 +98,54 @@ jobs:
           path: test/build/native/**/*.log
           if-no-files-found: warn
 
+  earliest-cxx11:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc-4.8
+            cc: gcc-4.8
+            cxx: g++-4.8
+          - compiler: clang-3.3
+            cc: clang-3.3
+            cxx: clang++-3.3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Build legacy toolchain image
+        run: |
+          mkdir -p "$RUNNER_TEMP/legacy-cxx11"
+          curl --fail --location --retry 3 https://old-releases.ubuntu.com/ubuntu/pool/main/m/make-dfsg/make-dfsg_4.1.orig.tar.gz -o "$RUNNER_TEMP/legacy-cxx11/make-dfsg_4.1.orig.tar.gz"
+          docker build --file .github/ci/legacy-cxx11.Dockerfile --tag libsass-legacy-cxx11 "$RUNNER_TEMP/legacy-cxx11"
+      - name: Native tests and spec runner fixtures
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e CC -e CXX -v "$GITHUB_WORKSPACE:/workspace" -w /workspace libsass-legacy-cxx11 sh -ec '
+            "$CXX" --version
+            make --version
+            make -j32 -l2 test-native NATIVE_TEST_JOBS=2
+            make -j32 -l2 test-spec-native
+          '
+      - name: Sass spec suite
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e CC -e CXX -v "$GITHUB_WORKSPACE:/workspace" -w /workspace libsass-legacy-cxx11 make -j32 -l2 test-specs SASS_SPEC_JOBS=2
+      - name: Upload native test logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: linux-${{ matrix.compiler }}-native-test-logs
+          path: test/build/native/**/*.log
+          if-no-files-found: warn
+
   macos:
     strategy:
       fail-fast: false

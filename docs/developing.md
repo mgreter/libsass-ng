@@ -24,12 +24,16 @@ need its dependencies.
 `build-and-test.yml` runs native tests, spec-runner fixtures and the pinned Sass
 spec submodule on Linux x64 and ARM64, macOS ARM64 and Intel, and FreeBSD x64
 in a VM. Separate Ubuntu 20.04 container jobs on Linux x64 run the same suites
-with GCC 9 and Clang 10, using distinct compiler caches. Ubuntu 20.04 is past
-standard support; these jobs are compatibility checks, not a supported deployment
-image. macOS and FreeBSD disable GNU linker wrapping, so wrap-dependent suites
-are skipped. Windows x64 tests the MSVC development build and a staged shared
-library consumer; Windows ARM64 builds and runs SassC CLI tests, not the native
-suite. The ARM64 job uses Visual Studio 2026 and is not compiler-cached. Windows
+with GCC 9 and Clang 10, using distinct compiler caches. Additional Linux x64
+jobs use GCC 4.8 and Clang 3.3 with Ubuntu 14.04's libstdc++ 4.8 and a
+separately built GNU Make 4.1; these legacy jobs do not use ccache. These older
+Ubuntu images are past standard support and are compatibility checks, not
+supported deployment images. The compiler jobs do not by themselves establish
+that these versions are supported unless their suites pass. macOS and FreeBSD
+disable GNU linker wrapping, so wrap-dependent suites are skipped. Windows x64
+tests the MSVC development build and a staged shared library consumer; Windows
+ARM64 builds and runs SassC CLI tests, not the native suite. The ARM64 job uses
+Visual Studio 2026 and is not compiler-cached. Windows
 jobs check out SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks
 out the same branch of LibSass. Changes requiring both repositories may need
 their counterpart pushed before CI can pass.
