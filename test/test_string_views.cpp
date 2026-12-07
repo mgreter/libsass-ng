@@ -178,7 +178,10 @@ void testAstViews()
     assert(original.normalized().data() == original.name().data() + 8);
     copy.reset(new PseudoSelector(&original));
     assert(copy->normalized().data() == copy->name().data() + 8);
-    assert(copy->normalized().data() != original.normalized().data());
+    original.name(sass::string("-other-different-pseudo-class-name"));
+    assert(original.normalized() == "different-pseudo-class-name");
+    assert(copy->normalized() == "long-pseudo-class-name");
+    assert(copy->normalized().data() == copy->name().data() + 8);
   }
   assert(copy->normalized() == "long-pseudo-class-name");
   copy->name(sass::string("-another-even-longer-pseudo-class-name"));
