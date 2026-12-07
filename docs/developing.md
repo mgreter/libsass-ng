@@ -21,15 +21,17 @@ need its dependencies.
 
 ## GitHub Actions
 
-`build-and-test.yml` runs Linux and macOS native tests, the spec-runner fixtures
-and the pinned Sass spec submodule, plus Windows MSVC development and staged
-shared-library SassC checks. The macOS run disables GNU linker wrapping, so
-wrap-dependent suites are skipped. The Windows job checks out SassC's
-`libsass-ng-dez-26` branch; SassC's own workflow checks out the same branch of
-LibSass. Changes requiring both repositories may need their counterpart pushed
-before CI can pass.
+`build-and-test.yml` runs native tests, spec-runner fixtures and the pinned Sass
+spec submodule on Linux x64 and ARM64, macOS ARM64 and Intel, and FreeBSD x64
+in a VM. macOS and FreeBSD disable GNU linker wrapping, so wrap-dependent suites
+are skipped. Windows x64 tests the MSVC development build and a staged shared
+library consumer; Windows ARM64 builds and runs SassC CLI tests, not the native
+suite. The ARM64 job uses Visual Studio 2026 and is not compiler-cached. Windows
+jobs check out SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks
+out the same branch of LibSass. Changes requiring both repositories may need
+their counterpart pushed before CI can pass.
 
-The Linux and macOS build jobs use ccache with separate platform keys and a 256 MB
+The Linux and macOS build jobs use ccache with separate architecture keys and a 256 MB
 limit per cache. The action reports hit and size statistics in its post-job log.
 GitHub caches are repository-scoped, so SassC and LibSass do not share entries;
 timestamped snapshots also mean the aggregate GitHub cache usage can exceed the
