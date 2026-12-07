@@ -5,12 +5,12 @@ RUN printf 'deb http://archive.ubuntu.com/ubuntu trusty main universe\ndeb http:
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential clang-3.3 git \
     && rm -rf /var/lib/apt/lists/*
 
-COPY make-dfsg_4.1.orig.tar.gz /tmp/make.tar.gz
-RUN echo 'b3ed04fb6718289e4a430afbe2df6ecba9177aad9f6d09aaf38e5409262ca8a3  /tmp/make.tar.gz' | sha256sum -c - \
+COPY make-4.1.tar.gz /tmp/make.tar.gz
+RUN echo '9fc7a9783d3d2ea002aa1348f851875a2636116c433677453cc1d1acc3fc4d55  /tmp/make.tar.gz' | sha256sum -c - \
     && tar -xzf /tmp/make.tar.gz -C /tmp \
-    && cd /tmp/make-dfsg-4.1 \
+    && cd /tmp/make-4.1 \
     && ./configure --prefix=/usr/local \
     && make -j32 \
     && make -j32 install \
     && cd / \
-    && rm -rf /tmp/make-dfsg-4.1 /tmp/make.tar.gz
+    && rm -rf /tmp/make-4.1 /tmp/make.tar.gz

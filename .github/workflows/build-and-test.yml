@@ -119,7 +119,7 @@ jobs:
       - name: Build legacy toolchain image
         run: |
           mkdir -p "$RUNNER_TEMP/legacy-cxx11"
-          curl --fail --location --retry 3 https://old-releases.ubuntu.com/ubuntu/pool/main/m/make-dfsg/make-dfsg_4.1.orig.tar.gz -o "$RUNNER_TEMP/legacy-cxx11/make-dfsg_4.1.orig.tar.gz"
+          curl --fail --location --retry 3 https://ftp.gnu.org/gnu/make/make-4.1.tar.gz -o "$RUNNER_TEMP/legacy-cxx11/make-4.1.tar.gz"
           docker build --file .github/ci/legacy-cxx11.Dockerfile --tag libsass-legacy-cxx11 "$RUNNER_TEMP/legacy-cxx11"
       - name: Native tests and spec runner fixtures
         env:
