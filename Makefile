@@ -389,8 +389,11 @@ install-hrx-util: $(HRX_EXE) | $(DESTDIR)$(PREFIX)/bin
 	$(INSTALL) -v -m0755 "$(HRX_EXE)" "$(DESTDIR)$(PREFIX)/bin/$(notdir $(HRX_EXE))"
 
 SPEC_NATIVE_EXE := bin/test-specs$(if $(filter Windows,$(UNAME)),.exe,)
-CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE)
-$(SPEC_NATIVE_EXE): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp utils/text_diff.hpp lib/libsass.a | bin
+SPEC_NATIVE_OBJ := bin/test-specs.o
+CLEANUPS += $(HRX_EXE) $(SPEC_NATIVE_EXE) $(SPEC_NATIVE_OBJ) bin/test-specs.d
+$(SPEC_NATIVE_OBJ): utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp utils/text_diff.hpp .build-config | bin
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -pthread -MMD -MP -c -o $@ $<
+$(SPEC_NATIVE_EXE): $(SPEC_NATIVE_OBJ) lib/libsass.a
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< lib/libsass.a -pthread $(LDLIBS)
 spec spec-native: $(SPEC_NATIVE_EXE)
 SASS_TEST_TIMEOUT ?=
@@ -446,5 +449,5 @@ lib-opts-shared:
 .PHONY: FORCE
 .DELETE_ON_ERROR:
 
--include $(DEPFILES)
+-include $(DEPFILES) bin/test-specs.d
 endif

@@ -29,6 +29,7 @@ LIBSASS_TEST_LIB ?= ../lib/libsass.a
 TEST_BUILD_DIR ?= build/native
 TEST_WRAP ?= auto
 TEST_LIBS ?= -pthread -lm
+TEST_COMPILE_LIB_FLAGS = $(filter -pthread -pthreads -fopenmp,$(TEST_LIBS) $(LDLIBS))
 
 # Preserve NDEBUG: it affects internal container layouts as well as assertions.
 TEST_ASSERT_FLAGS := -I$(abspath assertions)
@@ -138,12 +139,13 @@ C_TESTS := $(basename $(notdir $(wildcard test_*.c)))
 C_TESTS := $(patsubst test_external_callable,test_external_callable_c,$(C_TESTS))
 NATIVE_TESTS := $(sort $(CPP_TESTS) $(C_TESTS) test_json_library test_harness)
 BINARIES := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(NATIVE_TESTS) test_harness_cpp))
-C_OBJECTS := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix .o,$(C_TESTS)))
+C_OBJECTS := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix .o,$(C_TESTS))) $(TEST_BUILD_DIR)/test_harness.c.o
+CPP_OBJECTS := $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix .cpp.o,$(CPP_TESTS) test_json_library test_harness_cpp test-native))
 PLUGIN_FIXTURES := $(TEST_BUILD_DIR)/plugin-fixtures/fixture.$(PLUGIN_EXT) $(TEST_BUILD_DIR)/plugin-fixtures/no-version.$(PLUGIN_EXT)
 
 .PHONY: test build-suites list clean library FORCE $(NATIVE_TESTS) test_string_utils
 .DELETE_ON_ERROR:
-.SECONDARY: $(C_OBJECTS)
+.SECONDARY: $(C_OBJECTS) $(CPP_OBJECTS)
 NATIVE_TEST_JOBS ?= $(or $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS))),1)
 NATIVE_TEST_ARGS ?=
 SASS_TEST_TIMEOUT ?=
@@ -171,8 +173,10 @@ else
 >@mkdir -p "$(TEST_BUILD_DIR)/runner-logs"
 endif
 
-$(NATIVE_RUNNER): native_runner.cpp ../utils/progress.hpp Makefile $(LIBSASS_TEST_LIB) $(TEST_BUILD_DIR)/.config | $(TEST_BUILD_DIR)
->$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(if $(filter .exe,$(EXEEXT)),-static) -o "$@" "$<" $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/test-native.cpp.o: native_runner.cpp ../utils/progress.hpp | $(TEST_BUILD_DIR)
+>$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(TEST_COMPILE_LIB_FLAGS) -MMD -MP -c -o "$@" "$(abspath $<)"
+$(NATIVE_RUNNER): $(TEST_BUILD_DIR)/test-native.cpp.o $(LIBSASS_TEST_LIB)
+>$(CXX) $(CXXFLAGS) $(LDFLAGS) $(if $(filter .exe,$(EXEEXT)),-static) -o "$@" "$<" $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 
 list:
 ifneq ($(CMD_SHELL),)
@@ -222,12 +226,12 @@ else
 endif
 FORCE:
 
-$(BINARIES) $(C_OBJECTS) $(PLUGIN_FIXTURES): $(TEST_BUILD_DIR)/.config Makefile
+$(BINARIES) $(C_OBJECTS) $(CPP_OBJECTS) $(PLUGIN_FIXTURES): $(TEST_BUILD_DIR)/.config Makefile
 # <cassert> can mark the shim as a system include, outside -MMD output.
 CPP_ASSERT_TESTS := $(filter-out test_json_release,$(CPP_TESTS)) test_json_library test_harness_cpp
 TEST_CPPFLAGS := -include $(abspath test.hpp)
-$(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(CPP_ASSERT_TESTS))): assertions/assert.h test.hpp
-$(TEST_BUILD_DIR)/test_json_release$(EXEEXT): test.hpp
+$(addprefix $(TEST_BUILD_DIR)/,$(addsuffix .cpp.o,$(CPP_ASSERT_TESTS))): assertions/assert.h test.hpp
+$(TEST_BUILD_DIR)/test_json_release.cpp.o: test.hpp
 
 $(TEST_BUILD_DIR)/%.o: %.c test.h | $(TEST_BUILD_DIR)
 >$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c -o $@ $(abspath $<)
@@ -237,8 +241,11 @@ $(TEST_BUILD_DIR)/test_external_callable_c.o: test_external_callable.c test.h | 
 $(addprefix $(TEST_BUILD_DIR)/,$(addsuffix $(EXEEXT),$(C_TESTS))): %$(EXEEXT): %.o $(LIBSASS_TEST_LIB)
 >$(CXX) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 
-$(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp $(LIBSASS_TEST_LIB) | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/%.cpp.o: %.cpp | $(TEST_BUILD_DIR)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(TEST_COMPILE_LIB_FLAGS) -MMD -MP -c -o $@ $(abspath $<)
+
+$(TEST_BUILD_DIR)/%$(EXEEXT): $(TEST_BUILD_DIR)/%.cpp.o $(LIBSASS_TEST_LIB)
+>$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 
 $(TEST_BUILD_DIR)/test_release_queue$(EXEEXT): private override LDFLAGS += $(THREAD_STACK_FLAGS)
 $(TEST_BUILD_DIR)/test_runtime_995$(EXEEXT): private override LDFLAGS += $(RUNTIME_WIN_FLAGS)
@@ -252,15 +259,25 @@ endif
 $(TEST_BUILD_DIR)/test_api_followups_faults$(EXEEXT): private override LDFLAGS += $(API_FOLLOWUP_FLAGS)
 $(TEST_BUILD_DIR)/test_api_public_reachability$(EXEEXT): private override LDFLAGS += $(API_REALLOC_FLAGS)
 $(TEST_BUILD_DIR)/test_hash_entropy_failure$(EXEEXT): private override LDFLAGS += $(HASH_ENTROPY_FLAGS)
-$(TEST_BUILD_DIR)/test_native_runner$(EXEEXT): native_runner.cpp ../utils/progress.hpp
+$(TEST_BUILD_DIR)/test_runtime_995.cpp.o: private override CPPFLAGS += $(filter -D%,$(RUNTIME_WIN_FLAGS))
+$(TEST_BUILD_DIR)/test_api_995.cpp.o: private override CPPFLAGS += $(filter -D%,$(API_995_FLAGS))
+$(TEST_BUILD_DIR)/test_read_policy_cpp.cpp.o: private override CPPFLAGS += $(if $(filter yes,$(TEST_WRAP)),-DTEST_POLICY_WRAP) $(if $(findstring mingw,$(TEST_TARGET)),-DTEST_POLICY_STATIC_RUNTIME)
+$(TEST_BUILD_DIR)/test_api_followups_faults.cpp.o: private override CPPFLAGS += $(filter -D%,$(API_FOLLOWUP_FLAGS))
+$(TEST_BUILD_DIR)/test_api_public_reachability.cpp.o: private override CPPFLAGS += $(filter -D%,$(API_REALLOC_FLAGS))
+$(TEST_BUILD_DIR)/test_hash_entropy_failure.cpp.o: private override CPPFLAGS += $(filter -D%,$(HASH_ENTROPY_FLAGS))
+$(TEST_BUILD_DIR)/test_native_runner.cpp.o: test_native_runner.cpp native_runner.cpp ../utils/progress.hpp
 test_native_runner: $(NATIVE_RUNNER)
 
 # The release-only JSON implementation must retain its disabled assertions.
-$(TEST_BUILD_DIR)/test_json$(EXEEXT) $(TEST_BUILD_DIR)/test_json_release$(EXEEXT): $(TEST_BUILD_DIR)/%$(EXEEXT): %.cpp | $(TEST_BUILD_DIR)
->$(CXX) $(if $(filter %/test_json$(EXEEXT),$@),$(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS)) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) -o $@ $(abspath $<) $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/test_json_release.cpp.o: test_json_release.cpp | $(TEST_BUILD_DIR)
+>$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(TEST_COMPILE_LIB_FLAGS) -MMD -MP -c -o $@ $(abspath $<)
+$(TEST_BUILD_DIR)/test_json$(EXEEXT) $(TEST_BUILD_DIR)/test_json_release$(EXEEXT): $(TEST_BUILD_DIR)/%$(EXEEXT): $(TEST_BUILD_DIR)/%.cpp.o
+>$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(TEST_LIBS) $(LDLIBS)
 ifeq ($(TEST_WRAP),yes)
-$(TEST_BUILD_DIR)/test_json_library$(EXEEXT): test_json.cpp $(LIBSASS_TEST_LIB) test.hpp | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP $(LDFLAGS) $(JSON_WRAP_FLAGS) -o $@ $(abspath $<) $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/test_json_library.cpp.o: test_json.cpp | $(TEST_BUILD_DIR)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $(TEST_COMPILE_LIB_FLAGS) $(filter -D%,$(JSON_WRAP_FLAGS)) -MMD -MP -c -o $@ $(abspath $<)
+$(TEST_BUILD_DIR)/test_json_library$(EXEEXT): $(TEST_BUILD_DIR)/test_json_library.cpp.o $(LIBSASS_TEST_LIB)
+>$(CXX) $(CXXFLAGS) $(LDFLAGS) $(JSON_WRAP_FLAGS) -o $@ $< $(LIBSASS_TEST_LIB) $(TEST_LIBS) $(LDLIBS)
 else
 test_json_library:
 >@echo [SUITE SKIP] test_json_library: GNU linker allocation wrapping unavailable, TEST_WRAP=$(TEST_WRAP)
@@ -307,10 +324,14 @@ endif
 # Preserve the old spelling without executing the same program twice.
 test_string_utils: test_util_string
 
-$(TEST_BUILD_DIR)/test_harness$(EXEEXT): harness_selftest.c test.h | $(TEST_BUILD_DIR)
->$(CC) $(CPPFLAGS) $(CFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(LDLIBS)
-$(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT): harness_selftest.cpp assertions/assert.h test.hpp | $(TEST_BUILD_DIR)
->$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -DNDEBUG $(LDFLAGS) -o $@ $< $(TEST_LIBS) $(LDLIBS)
+$(TEST_BUILD_DIR)/test_harness.c.o: harness_selftest.c test.h | $(TEST_BUILD_DIR)
+>$(CC) $(CPPFLAGS) $(CFLAGS) -DNDEBUG $(LDFLAGS) $(filter -pthread -pthreads -fopenmp,$(LDLIBS)) -MMD -MP -c -o $@ $(abspath $<)
+$(TEST_BUILD_DIR)/test_harness$(EXEEXT): $(TEST_BUILD_DIR)/test_harness.c.o
+>$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LDLIBS)
+$(TEST_BUILD_DIR)/test_harness_cpp.cpp.o: harness_selftest.cpp assertions/assert.h test.hpp | $(TEST_BUILD_DIR)
+>$(CXX) $(TEST_CPPFLAGS) $(TEST_ASSERT_FLAGS) $(CPPFLAGS) $(CXXFLAGS) -DNDEBUG $(LDFLAGS) $(TEST_COMPILE_LIB_FLAGS) -MMD -MP -c -o $@ $(abspath $<)
+$(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT): $(TEST_BUILD_DIR)/test_harness_cpp.cpp.o
+>$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ $< $(TEST_LIBS) $(LDLIBS)
 ifneq ($(CMD_SHELL),)
 test_harness: $(TEST_BUILD_DIR)/test_harness$(EXEEXT) $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT) $(TEST_BUILD_DIR)/cmd_runner.exe
 >@"$(abspath $(TEST_BUILD_DIR)/cmd_runner.exe)" harness "$(firstword $(CXX))" "$(TEST_RUNTIME_PATH)" "$(abspath $(TEST_BUILD_DIR))" "$(abspath $<)" "$(abspath $(TEST_BUILD_DIR)/test_harness_cpp$(EXEEXT))"
