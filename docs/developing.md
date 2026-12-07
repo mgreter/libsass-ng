@@ -21,18 +21,23 @@ need its dependencies.
 
 ## GitHub Actions
 
-`build-and-test.yml` runs Linux native tests, the spec-runner fixtures and the
-pinned Sass spec submodule, plus Windows MSVC development and staged shared-library
-SassC checks. The Windows job checks out SassC's `libsass-ng-dez-26` branch;
-SassC's own workflow checks out the same branch of LibSass. Changes requiring
-both repositories may need their counterpart pushed before CI can pass.
+`build-and-test.yml` runs Linux and macOS native tests, the spec-runner fixtures
+and the pinned Sass spec submodule, plus Windows MSVC development and staged
+shared-library SassC checks. The macOS run disables GNU linker wrapping, so
+wrap-dependent suites are skipped. The Windows job checks out SassC's
+`libsass-ng-dez-26` branch; SassC's own workflow checks out the same branch of
+LibSass. Changes requiring both repositories may need their counterpart pushed
+before CI can pass.
 
 `analysis.yml` runs CodeQL on a Linux static-library build and uploads GCC/gcovr
-line and branch coverage artifacts from the spec-runner **fixture** tests only,
-filtered to LibSass `.cpp` sources. This is not full-suite coverage and is not a
-coverage gate. CodeQL results require GitHub code scanning to be available and
-configured for the repository. Both workflows run on pushes, pull requests, and
-manual dispatch; hosted results must be checked separately from local builds.
+line and branch coverage artifacts for native tests, spec-runner fixtures and the
+pinned Sass spec suite, filtered to LibSass `.cpp` sources. This is not a coverage
+gate and excludes unrun or unsupported tests, headers, and other source types.
+CodeQL results require GitHub code scanning to be available and configured for
+the repository. Both workflows run on pushes, pull requests, and manual dispatch.
+Weekly schedules become active only when these workflow files are present on the
+repository's default branch; they run against that branch, not this development
+branch. Hosted results must be checked separately from local builds.
 
 ## Native C/C++ tests
 

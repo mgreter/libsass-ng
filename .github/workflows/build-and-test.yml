@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
 
 permissions:
   contents: read
@@ -28,6 +30,30 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: linux-native-test-logs
+          path: test/build/native/**/*.log
+          if-no-files-found: warn
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Install GNU Make if needed
+        run: command -v gmake || brew install make
+      - name: Native tests and spec runner fixtures
+        run: |
+          gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS=-lm
+          gmake -j32 -l2 test-spec-native LDLIBS=-lm
+      - name: Sass spec suite
+        run: gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS=-lm
+      - name: Upload native test logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: macos-native-test-logs
           path: test/build/native/**/*.log
           if-no-files-found: warn
 

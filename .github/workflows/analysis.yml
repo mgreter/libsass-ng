@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * 1'
 
 permissions:
   contents: read
@@ -11,16 +13,23 @@ permissions:
 jobs:
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
+    env:
+      EXTRA_CFLAGS: --coverage -O0
+      EXTRA_CXXFLAGS: --coverage -O0
+      EXTRA_LDFLAGS: --coverage
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          submodules: true
           persist-credentials: false
       - name: Install coverage reporter
         run: sudo apt-get update && sudo apt-get install -y gcovr
-      - name: Run instrumented spec-runner fixtures
+      - name: Run instrumented native and spec suites
         run: |
-          make -j32 -l2 test-spec-native EXTRA_CFLAGS='--coverage -O0' EXTRA_CXXFLAGS='--coverage -O0' EXTRA_LDFLAGS='--coverage'
+          make -j32 -l2 test-native NATIVE_TEST_JOBS=2
+          make -j32 -l2 test-spec-native
+          make -j32 -l2 test-specs SASS_SPEC_JOBS=2
       - name: Generate line and branch coverage reports
         run: |
           mkdir -p coverage
@@ -33,7 +42,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: linux-gcc-spec-fixture-coverage
+          name: linux-gcc-native-and-spec-coverage
           path: coverage/
           if-no-files-found: warn
 
