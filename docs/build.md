@@ -125,17 +125,19 @@ The library configurations are `Debug Shared`, `Release Shared`, `Debug Static`,
 use the dynamic CRT (`/MDd` for Debug and `/MD` for Release); Static MT uses the
 static CRT (`/MTd` and `/MT`). Match the consumer's CRT to its static library.
 The project platforms are `Win32`, `x64`, `arm`, and `arm64`; the solution calls
-Win32 `x86`. ARM toolsets must be installed separately where supported. The
-build output is rooted at `build\<arch>\<Debug-or-Release>\<Shared|Static|StaticMT>`,
-where Win32 uses `x86`.
+Win32 `x86`. ARM toolsets must be installed separately where supported. LibSass
+build output is rooted at
+`build\<arch>\<Debug-or-Release>\<Shared|Static|StaticMT>\<PlatformToolset>\<VCToolsVersion>`,
+where Win32 uses `x86`. Separating compiler versions prevents an incremental
+consumer build from linking a library produced by a different MSVC toolset.
 
 For ASAN-instrumented Debug `/MTd` consumers, the library also provides
 `Debug Static MT ASAN` for project platforms `Win32` and `x64` only. Its output
-is `build\<x86|x64>\Debug\StaticMTASAN\libsass.lib`, with intermediates under
-that directory's `libsass\` subdirectory, separate from ordinary Static MT.
-The consuming executable must also enable MSVC AddressSanitizer and deploy its
-runtime. This configuration is not accepted by `StagePackage`, avoiding collisions
-with the ordinary `StaticMT` package library.
+is `build\<x86|x64>\Debug\StaticMTASAN\<PlatformToolset>\<VCToolsVersion>\libsass.lib`,
+with intermediates under that directory's `libsass\` subdirectory, separate from
+ordinary Static MT. The consuming executable must also enable MSVC AddressSanitizer
+and deploy its runtime. This configuration is not accepted by `StagePackage`,
+avoiding collisions with the ordinary `StaticMT` package library.
 
 ### Staging an MSVC package
 

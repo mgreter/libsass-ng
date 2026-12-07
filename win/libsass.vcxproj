@@ -278,10 +278,11 @@
   <PropertyGroup Condition="'$(Configuration)'=='Release Static MT'">
     <OutDir>$(MSBuildThisFileDirectory)..\build\$(OutputPlatform)\Release\StaticMT\</OutDir>
   </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
+    <OutDir>$(OutDir)$(PlatformToolset)\$(VCToolsVersion)\</OutDir>
     <IntDir>$(OutDir)libsass\</IntDir>
   </PropertyGroup>
-  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
   </ImportGroup>
   <ImportGroup Label="UserSettings">
