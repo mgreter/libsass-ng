@@ -29,10 +29,20 @@ wrap-dependent suites are skipped. The Windows job checks out SassC's
 LibSass. Changes requiring both repositories may need their counterpart pushed
 before CI can pass.
 
+The Linux and macOS build jobs use ccache with separate platform keys and a 2 GB
+limit per cache. The action reports hit and size statistics in its post-job log.
+GitHub caches are repository-scoped, so SassC and LibSass do not share entries;
+timestamped snapshots also mean the aggregate GitHub cache usage can exceed the
+per-cache limit. Compiler identity is checked by binary content. Some native
+checks compile and link in one command and are not cacheable. Windows MSVC builds
+remain uncached and keep their existing debug and optimization settings.
+
 `analysis.yml` runs CodeQL on a Linux static-library build and uploads GCC/gcovr
 line and branch coverage artifacts for native tests, spec-runner fixtures and the
 pinned Sass spec suite, filtered to LibSass `.cpp` sources. This is not a coverage
 gate and excludes unrun or unsupported tests, headers, and other source types.
+These analysis jobs do not use the compiler cache: CodeQL needs to observe
+compilation, and coverage builds have separate instrumentation requirements.
 CodeQL results require GitHub code scanning to be available and configured for
 the repository. Both workflows run on pushes, pull requests, and manual dispatch.
 Weekly schedules become active only when these workflow files are present on the

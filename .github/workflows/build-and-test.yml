@@ -14,11 +14,20 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      CC: ccache gcc
+      CXX: ccache g++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           submodules: true
           persist-credentials: false
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: linux-gcc-native
+          max-size: 2G
       - name: Native tests and spec runner fixtures
         run: |
           make -j32 -l2 test-native NATIVE_TEST_JOBS=2
@@ -36,6 +45,11 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      CC: ccache clang
+      CXX: ccache clang++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -43,6 +57,10 @@ jobs:
           persist-credentials: false
       - name: Install GNU Make if needed
         run: command -v gmake || brew install make
+      - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
+        with:
+          key: macos-clang-native
+          max-size: 2G
       - name: Native tests and spec runner fixtures
         run: |
           gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
