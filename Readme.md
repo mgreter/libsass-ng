@@ -1,10 +1,7 @@
 # LibSass NG
 
 [![GitHub CI](https://github.com/mgreter/libsass-ng/actions/workflows/build-and-test.yml/badge.svg?branch=libsass-ng-dez-26)](https://github.com/mgreter/libsass-ng/actions/workflows/build-and-test.yml)
-[![Windows CI](https://ci.appveyor.com/api/projects/status/github/mgreter/libsass-ng?branch=libsass-ng-dez-26&svg=true)](https://ci.appveyor.com/project/mgreter/libsass-ng/branch/libsass-ng-dez-26)
-
-The GitHub workflow tests this branch when pushed; AppVeyor may report an
-unknown status until the fork's legacy CI is configured.
+[![Coverage and CodeQL](https://github.com/mgreter/libsass-ng/actions/workflows/analysis.yml/badge.svg?branch=libsass-ng-dez-26)](https://github.com/mgreter/libsass-ng/actions/workflows/analysis.yml)
 
 LibSass NG is an independent fork of [LibSass](https://github.com/sass/libsass),
 a Sass compiler written in C++ with a [C API](docs/api-doc.md). It aims to add
