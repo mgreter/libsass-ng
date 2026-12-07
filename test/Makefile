@@ -75,12 +75,12 @@ HOST_OS := Windows
 else
 HOST_OS := $(shell uname -s)
 endif
-ifeq ($(HOST_OS),Linux)
-override TEST_LIBS += -ldl
-endif
 TEST_TARGET := $(shell $(CXX) -dumpmachine || echo __CXX_PROBE_FAILED__)
 ifneq ($(findstring __CXX_PROBE_FAILED__,$(TEST_TARGET)),)
 $(error Cannot run C++ compiler $(CXX) -dumpmachine)
+endif
+ifneq (,$(findstring linux,$(TEST_TARGET)))
+override TEST_LIBS += -ldl
 endif
 ifneq (,$(findstring mingw,$(TEST_TARGET)))
 EXEEXT := .exe
