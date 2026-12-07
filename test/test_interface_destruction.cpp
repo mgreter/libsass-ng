@@ -8,6 +8,11 @@
 #include <type_traits>
 #include <utility>
 
+#if defined(__GNUC__) && __GNUC__ == 4 && __GNUC_MINOR__ <= 8 && !defined(__clang__)
+// GCC 4.8 does not check destructor access in a delete-expression SFINAE probe.
+template <class T>
+struct public_deletion : std::is_destructible<T> {};
+#else
 template <class T>
 class public_deletion {
   template <class U>
@@ -17,6 +22,19 @@ class public_deletion {
 public:
   static const bool value = decltype(check<T>(0))::value;
 };
+#endif
+
+struct PublicAbstract {
+  virtual void run() = 0;
+  ~PublicAbstract() = default;
+};
+struct ProtectedAbstract {
+  virtual void run() = 0;
+protected:
+  ~ProtectedAbstract() = default;
+};
+static_assert(public_deletion<PublicAbstract>::value, "public destructor must be detected");
+static_assert(!public_deletion<ProtectedAbstract>::value, "protected destructor must be detected");
 
 template <class T>
 void check_interface()
