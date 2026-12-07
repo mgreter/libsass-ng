@@ -1,9 +1,17 @@
 #include "../src/shim/optional.hpp"
 #include "../src/nonstd/string_view.hpp"
+#include "../src/sfl/detail/type_traits/has_is_transparent.hpp"
 
 #include <cassert>
 #include <string>
 #include <utility>
+
+struct TransparentComparator { typedef void is_transparent; };
+struct OpaqueComparator {};
+static_assert(sfl::dtl::has_is_transparent<TransparentComparator, int>::value,
+  "transparent comparator must be detected");
+static_assert(!sfl::dtl::has_is_transparent<OpaqueComparator, int>::value,
+  "opaque comparator must not be detected");
 
 int main()
 {

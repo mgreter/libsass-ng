@@ -27,8 +27,12 @@ namespace sfl
 namespace dtl
 {
 
+// LibSass: preserve substitution failure on compilers predating CWG 1558.
 template <typename...>
-using void_t = void;
+struct make_void { typedef void type; };
+
+template <typename... T>
+using void_t = typename make_void<T...>::type;
 
 } // namespace dtl
 
