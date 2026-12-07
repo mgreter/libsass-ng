@@ -46,12 +46,14 @@
 #define TL_OPTIONAL_GCC55
 #endif
 
-#if (defined(__GNUC__) && __GNUC__ == 4 && __GNUC_MINOR__ <= 9 &&              \
-     !defined(__clang__))
+#ifdef TL_OPTIONAL_GCC49
 // GCC < 5 doesn't support overloading on const&& for member functions
 #define TL_OPTIONAL_NO_CONSTRR
+#endif
 
-// GCC < 5 doesn't support some standard C++11 type traits
+// Older libstdc++ lacks some C++11 traits even when used with Clang.
+#if defined(TL_OPTIONAL_GCC49) || (defined(__GLIBCXX__) && !defined(_GLIBCXX_USE_CXX11_ABI))
+#define TL_OPTIONAL_OLD_TRIVIAL_TRAITS
 #define TL_OPTIONAL_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(T)                                     \
   std::has_trivial_copy_constructor<T>::value
 #define TL_OPTIONAL_IS_TRIVIALLY_COPY_ASSIGNABLE(T) std::has_trivial_copy_assign<T>::value
@@ -471,7 +473,7 @@ struct optional_copy_base<T, false> : optional_operations_base<T> {
 // doesn't implement an analogue to std::is_trivially_move_constructible. We
 // have to make do with a non-trivial move constructor even if T is trivially
 // move constructible
-#ifndef TL_OPTIONAL_GCC49
+#ifndef TL_OPTIONAL_OLD_TRIVIAL_TRAITS
 template <class T, bool = std::is_trivially_move_constructible<T>::value>
 struct optional_move_base : optional_copy_base<T> {
   using optional_copy_base<T>::optional_copy_base;
@@ -526,7 +528,7 @@ struct optional_copy_assign_base<T, false> : optional_move_base<T> {
 // doesn't implement an analogue to std::is_trivially_move_assignable. We have
 // to make do with a non-trivial move assignment operator even if T is trivially
 // move assignable
-#ifndef TL_OPTIONAL_GCC49
+#ifndef TL_OPTIONAL_OLD_TRIVIAL_TRAITS
 template <class T, bool = std::is_trivially_destructible<T>::value
                        &&std::is_trivially_move_constructible<T>::value
                            &&std::is_trivially_move_assignable<T>::value>
