@@ -129,6 +129,8 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e CC -e CXX -v "$GITHUB_WORKSPACE:/workspace" -w /workspace libsass-legacy-cxx11 sh -ec '
             "$CXX" --version
             make --version
+            "$CXX" -std=c++11 -I test/assertions -include test/test.hpp test/test_compat_shims.cpp -o /tmp/test-compat-shims
+            /tmp/test-compat-shims
             make -j32 -l2 test-native NATIVE_TEST_JOBS=2
             make -j32 -l2 test-spec-native
           '
