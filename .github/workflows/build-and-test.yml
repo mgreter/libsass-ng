@@ -45,10 +45,10 @@ jobs:
         run: command -v gmake || brew install make
       - name: Native tests and spec runner fixtures
         run: |
-          gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS=-lm
-          gmake -j32 -l2 test-spec-native LDLIBS=-lm
+          gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
+          gmake -j32 -l2 test-spec-native
       - name: Sass spec suite
-        run: gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS=-lm
+        run: gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2
       - name: Upload native test logs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

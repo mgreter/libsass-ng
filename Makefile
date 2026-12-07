@@ -128,7 +128,11 @@ override LDFLAGS  += $(EXTRA_LDFLAGS)
 LDLIBS = -lm
 ifneq ($(BUILD),shared)
 	ifneq ($(STATIC_LIBSTDCPP),1)
-		LDLIBS += -lstdc++
+		ifeq ($(UNAME),Darwin)
+			LDLIBS += -lc++
+		else
+			LDLIBS += -lstdc++
+		endif
 	endif
 endif
 
