@@ -26,7 +26,9 @@ spec submodule on Linux x64 and ARM64, macOS ARM64 and Intel, and FreeBSD x64
 in a VM. Separate Ubuntu 20.04 container jobs on Linux x64 run the same suites
 with GCC 9 and Clang 10, using distinct compiler caches. Additional Linux x64
 jobs use GCC 4.8 and Clang 3.3 with Ubuntu 14.04's libstdc++ 4.8 and a
-separately built GNU Make 4.1; these legacy jobs do not use ccache. These older
+separately built GNU Make 4.1; these legacy jobs do not use ccache. They first
+run focused compatibility-shim tests before building the native suites, so shim
+regressions remain visible even if the full library cannot build. These older
 Ubuntu images are past standard support and are compatibility checks, not
 supported deployment images. The compiler jobs do not by themselves establish
 that these versions are supported unless their suites pass. macOS and FreeBSD
