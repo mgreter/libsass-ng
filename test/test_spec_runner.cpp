@@ -1057,6 +1057,10 @@ int main(int argc, char** argv)
     return 2;
   }
   TEST_BEGIN();
+#ifndef _WIN32
+  // Run before spawning CLI groups so their children cannot inherit the pipe.
+  TEST_RUN(writer_sigpipe_is_thread_local());
+#endif
   // Separate processes isolate the CLI globals, environment and fixture paths.
   std::vector<std::thread> groups;
   std::vector<int> statuses(count, -1);
@@ -1072,9 +1076,6 @@ int main(int argc, char** argv)
       statuses[i] = std::system(command.c_str());
     }));
   }
-#ifndef _WIN32
-  TEST_RUN(writer_sigpipe_is_thread_local());
-#endif
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(text_diff_formatting());
   TEST_RUN(text_diff_number_width());
