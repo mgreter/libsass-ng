@@ -11,7 +11,7 @@
 template <class T>
 class public_deletion {
   template <class U>
-  static auto check(int) -> decltype(delete std::declval<U*>(), std::true_type{});
+  static auto check(int) -> decltype(delete std::declval<U*>(), std::true_type());
   template <class>
   static std::false_type check(...);
 public:
