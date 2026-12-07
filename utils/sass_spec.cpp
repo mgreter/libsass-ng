@@ -1321,7 +1321,7 @@ int main(int argc, char** argv)
       launch_error = true;
     }
   }
-  size_t passed = 0, failed = launch_error ? 1 : 0, skipped = 0, unsupported = 0, todo = 0;
+  size_t passed = 0, failed = 0, skipped = 0, unsupported = 0, todo = 0;
   size_t regular_specs = 0, warning_specs = 0, error_specs = 0;
   for (size_t i = 0; i < results.size(); ++i) {
     const SpecCategory category = spec_category(cases[i]);
@@ -1338,5 +1338,5 @@ int main(int argc, char** argv)
   std::cout << "cases=" << cases.size() << " pass=" << passed << " fail=" << failed << " skip=" << skipped << " unsupported=" << unsupported << " todo=" << todo
             << "\nregular=" << regular_specs << " warnings=" << warning_specs << " errors=" << error_specs
             << " elapsed=" << elapsed_text(run_elapsed, 3) << "\n";
-  return failed || unsupported || cases.empty() ? 1 : 0;
+  return launch_error || failed || unsupported || cases.empty() ? 1 : 0;
 }

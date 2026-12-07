@@ -703,8 +703,13 @@ static void cli_worker_failures()
     assert(out.find("PASS -dash") != std::string::npos);
     assert(out.find("worker did not return a result") != std::string::npos);
     assert(out.find("worker 0 failed") != std::string::npos);
+    assert(out.find("cases=3 pass=1 fail=2 skip=0 unsupported=0 todo=0") != std::string::npos);
     assert(test_timing_text == "avg=100.000ms/spec max=100.000ms");
   }
+  test_worker_mode("crash");
+  assert(cli_run(common + "--jobs=1 --filter=-dash", out) != 0);
+  assert(out.find("worker 0 failed") != std::string::npos);
+  assert(out.find("cases=1 pass=1 fail=0 skip=0 unsupported=0 todo=0") != std::string::npos);
   test_worker_mode("large");
   assert(cli_run(common + "--jobs=1", out) != 0);
   assert(out.find(std::string(1024 * 1024, 'x')) != std::string::npos);
