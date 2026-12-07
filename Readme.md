@@ -1,64 +1,30 @@
-../../test/test.scss --precision 10
-sass-bench\bolt-bench.scss -I sass-bench
+# LibSass NG
 
-\breeze-gtk\src
+LibSass NG is an independent fork of [LibSass](https://github.com/sass/libsass),
+a Sass compiler written in C++ with a [C API](docs/api-doc.md). It aims to add
+compatibility with current [Dart Sass](https://sass-lang.com/dart-sass), the
+canonical Sass implementation, and newer Sass and CSS features. Compatibility
+is a work in progress, not a claim of complete equivalence.
 
-LibSass - Sass compiler written in C++
-======================================
+The original Sass project [deprecated LibSass](https://sass-lang.com/blog/libsass-is-deprecated);
+that announcement applies to the upstream project, not the development plans of
+this fork. This fork is independently developed by Marcel Greter ([@mgreter]),
+its sole current developer. Marcel formerly served as a main maintainer of
+LibSass and SassC, but is no longer affiliated with the original Sass project.
 
-Currently maintained by Marcel Greter ([@mgreter]) and Michael Mifsud ([@xzyfer])
-Originally created by Aaron Leung ([@akhleung]) and Hampton Catlin ([@hcatlin])
+LibSass is a library rather than a command-line application. Use the separate
+[SassC NG](https://github.com/mgreter/sassc-ng) frontend to compile stylesheets
+from the command line, or integrate the public API into an application or language
+binding. Existing upstream bindings may require changes and are not automatically
+compatible with this fork.
 
-[![GitHub CI](https://github.com/sass/libsass/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/sass/libsass/actions/workflows/build-and-test.yml "GitHub CI")
-[![Windows CI](https://ci.appveyor.com/api/projects/status/github/sass/libsass?svg=true)](https://ci.appveyor.com/project/sass/libsass/branch/master "Appveyor CI")
-[![Coverage Status](https://img.shields.io/coveralls/sass/libsass.svg)](https://coveralls.io/r/sass/libsass?branch=master "Code coverage of spec tests")
-[![Percentage of issues still open](http://isitmaintained.com/badge/open/sass/libsass.svg)](http://isitmaintained.com/project/sass/libsass "Percentage of issues still open")
-[![Average time to resolve an issue](http://isitmaintained.com/badge/resolution/sass/libsass.svg)](http://isitmaintained.com/project/sass/libsass "Average time to resolve an issue")
-[![Bountysource](https://www.bountysource.com/badge/tracker?tracker_id=283068)](https://www.bountysource.com/trackers/283068-libsass?utm_source=283068&utm_medium=shield&utm_campaign=TRACKER_BADGE "Bountysource")
+## Start here
 
-**Warning:** [LibSass is deprecated](https://sass-lang.com/blog/libsass-is-deprecated).
-While it will continue to receive maintenance releases indefinitely, there are no
-plans to add additional features or compatibility with any new CSS or Sass features.
-Projects that still use it should move onto
-[Dart Sass](https://sass-lang.com/dart-sass).
-
-[LibSass](https://github.com/sass/libsass "LibSass GitHub Project") is just a library!
-If you want to use LibSass to compile Sass, you need an implementer. Some
-implementations are only bindings into other programming languages. But most also
-ship with a command line interface (CLI) you can use directly. There is also
-[SassC](https://github.com/sass/sassc), which is the official lightweight
-CLI tool built by the same people as LibSass.
-
-### Excerpt of Supported Implementations:
-
-- https://github.com/sass/node-sass (Node.js)
-- https://github.com/sass/perl-libsass (Perl)
-- https://github.com/sass/libsass-python (Python)
-- https://github.com/wellington/go-libsass (Go)
-- https://github.com/sass/sassc-ruby (Ruby)
-- https://github.com/sass/libsass-net (C#)
-- https://github.com/medialize/sass.js (JS)
-- https://github.com/bit3/jsass (Java)
-- https://github.com/scottdavis/sass.ex (Elixir)
-- https://github.com/Youimmi/sass_compiler (Elixir)
-
-For integration, build, and development guides, see the [documentation](docs/README.md).
-
-About
------
-
-LibSass is a C++ port of the original Ruby Sass CSS compiler with a [C API](docs/api-doc.md).
-We coded LibSass with portability and efficiency in mind. You can expect LibSass to be a lot
-faster than Ruby Sass and on par or faster than the best alternative CSS compilers around.
-
-Developing
-----------
-
-As noted above, the LibSass repository does not contain any binaries or other way to execute
-LibSass. Therefore, you need an implementer to develop LibSass. Easiest is to start with
-the official [SassC](http://github.com/sass/sassc) CLI wrapper. It is *guaranteed* to compile
-with the latest code in LibSass master, since it is also used in the CI process. There is no
-limitation here, as you may use any other LibSass implementer to test your LibSass branch!
+- [Build and install](docs/build.md), including MSVC package staging
+- [C API overview](docs/api-doc.md) and [compiler examples](docs/api-compiler-example.md)
+- [Developing and testing](docs/developing.md)
+- [All documentation](docs/README.md)
+- [Visual Studio solution overview](win/README.md)
 
 Testing
 -------
@@ -137,9 +103,10 @@ msbuild win\native-harness.vcxproj /p:Harness=cpp /p:Configuration=Release /p:Pl
 win\build\runners\x64\Release\test-native.exe --verbose "%CD%\win\build\runners\x64\Release" "%CD%\test\module-comment-fixtures" no .exe - - dll test_harness
 ```
 
-The MSVC projects do not yet build the other native suite executables, plugin
-fixtures, or their manifest; use the existing make-based workflow for the
-complete native suite.
+The MSVC native-test project can build selected standalone tests, but the
+projects do not build the complete suite inventory, plugin fixtures, or the
+native runner manifest. Use the make-based workflow for the complete native
+suite; see the [testing guide](docs/developing.md) for limitations.
 
 Workers exchange their manifest and streamed results through anonymous pipes;
 no runner work directory or control files are created.
@@ -286,47 +253,27 @@ HRX regression passed 12 seeded repetitions, and all 112 import cases passed wit
 seed 12345 and 24 workers. Failed workers are still reported, and completed results
 are flushed before the next case.
 
-Building
---------
+## Building and compatibility
 
-To build LibSass you need GCC 4.7+ or Clang/LLVM. If your OS is older, you may need to upgrade
-them first (or install clang as an alternative). On Windows, you need MinGW with GCC 4.7+ or VS 2013
-Update 4+. It is also possible to build LibSass with Clang/LLVM on Windows with various build chains
-and/or command line interpreters.
+See the [build guide](docs/build.md) for supported toolchains, dependencies,
+installation, and Windows package staging. Sass language behavior is checked
+against the Sass spec and Dart Sass, but passing a particular test suite or
+configuration does not guarantee complete compatibility. See the
+[development guide](docs/developing.md) for test scope and limitations.
 
-See the [build docs for further instructions](docs/build.md)!
+## History and credits
 
-Compatibility
--------------
+LibSass was originally created by [Aaron Leung](https://github.com/akhleung)
+and [Hampton Catlin](https://github.com/hcatlin), with initial development
+supported by [Moovweb](https://www.moovweb.com). Marcel Greter and
+[Michael Mifsud](https://github.com/xzyfer) were among its past maintainers.
+Sass was originally conceived by Hampton Catlin; [Natalie Weizenbaum](https://github.com/nex3),
+[Chris Eppstein](https://github.com/chriseppstein), and many other contributors
+have shaped the language. See [sass-lang.com](https://sass-lang.com) for more
+about Sass.
 
-For all intents and purposes LibSass is fully compatible with the Sass language spec. Any known
-differences can be found as open issues.
+## License
 
+[MIT](LICENSE).
 
-
-
-About Sass
-----------
-
-Sass is a CSS pre-processor language to add on exciting, new, awesome features to CSS. Sass was
-the first language of its kind and by far the most mature and up to date codebase.
-
-Sass was originally conceived of by the co-creator of this library, Hampton Catlin ([@hcatlin]).
-Most of the language has been the result of years of work by Natalie Weizenbaum ([@nex3]) and
-Chris Eppstein ([@chriseppstein]).
-
-For more information about Sass itself, please visit https://sass-lang.com
-
-Initial development of LibSass by Aaron Leung and Hampton Catlin was supported by [Moovweb](http://www.moovweb.com).
-
-Licensing
----------
-
-Our [MIT license](LICENSE) is designed to be as simple and liberal as possible.
-
-[@hcatlin]: https://github.com/hcatlin
-[@akhleung]: https://github.com/akhleung
-[@chriseppstein]: https://github.com/chriseppstein
-[@nex3]: https://github.com/nex3
 [@mgreter]: https://github.com/mgreter
-[@xzyfer]: https://github.com/xzyfer
