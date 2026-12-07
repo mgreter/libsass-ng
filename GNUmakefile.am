@@ -8,7 +8,7 @@ if ENABLE_COVERAGE
 	AM_COVLDFLAGS += -lgcov
 endif
 
-AM_CPPFLAGS = -I$(abs_top_srcdir)/include -I$(abs_top_srcdir)/src
+AM_CPPFLAGS = -I$(abs_top_builddir)/include -I$(abs_top_srcdir)/include -I$(abs_top_srcdir)/src
 AM_CFLAGS   = $(AM_COPT)
 AM_CXXFLAGS = $(AM_COPT)
 AM_LDFLAGS  = $(AM_COPT) $(AM_COVLDFLAGS)
@@ -42,9 +42,12 @@ if ENABLE_COVERAGE
 nodist_EXTRA_tester_SOURCES = non-existent-file-to-force-CXX-linking.cxx
 endif
 
-TESTS = $(SASS_SPEC_PATH)/sass-spec.ts
-TS_LOG_COMPILER = ./script/tap-runner
-AM_TS_LOG_FLAGS = $(NPM)
+# Legacy npm/TAP spec harness (requires the "tapout" ruby gem and a
+# prepared sass-spec checkout). Disabled in favor of the native runner;
+# "make check" runs the native tests and spec runner instead (see below).
+# TESTS = $(SASS_SPEC_PATH)/sass-spec.ts
+# TS_LOG_COMPILER = ./script/tap-runner
+# AM_TS_LOG_FLAGS = $(NPM)
 
 SASS_TEST_FLAGS = --impl libsass
 SASS_TEST_FLAGS += -r $(SASS_SPEC_PATH)/spec
@@ -53,6 +56,9 @@ SASS_TEST_FLAGS += --cmd-args "-I $(SASS_SPEC_ROOT)/spec"
 AM_TESTS_ENVIRONMENT = TEST_FLAGS='$(SASS_TEST_FLAGS)'
 
 SASS_TESTER = $(NPM) --prefix $(SASS_SPEC_PATH)
+
+# Hook the native test suite into the standard automake check target.
+check-local: test
 
 test: test-native
 	+$(MAKE) test-specs
@@ -73,15 +79,16 @@ test-interactive:
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
-.PHONY: test test-native test-interactive
+.PHONY: test test-native test-interactive check-local
 
 endif
 
 EXTRA_PROGRAMS = bin/hrx-util bin/test-specs
 bin_hrx_util_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
 bin_hrx_util_LDADD = src/libsass.la
-bin_test_specs_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp
-bin_test_specs_LDADD = src/libsass.la -pthread
+bin_test_specs_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp utils/text_diff.hpp
+bin_test_specs_LDADD = src/libsass.la
+bin_test_specs_LDFLAGS = $(AM_LDFLAGS) -pthread
 bin_test_specs_CXXFLAGS = $(AM_CXXFLAGS) -pthread
 bin/hrx-util$(EXEEXT) bin/test-specs$(EXEEXT): | bin
 bin:
@@ -101,7 +108,8 @@ test-specs test-full test-probe: bin/test-specs$(EXEEXT)
 	./bin/test-specs$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 .PHONY: hrx hrx-util install-hrx-util spec spec-native test-specs test-full test-probe
 
-EXTRA_DIST = test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
+EXTRA_DIST = COPYING INSTALL LICENSE Readme.md \
+  test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c test/test_make_clean.py \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \

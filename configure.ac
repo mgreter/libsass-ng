@@ -86,7 +86,7 @@ or specify the --with-sass-spec-dir=<dir> argument.
   # Automake doesn't like its tests in an absolute path, so we make it relative.
   case $sass_spec_dir in
     /*)
-      SASS_SPEC_PATH=`$RUBY -e "require 'pathname'; puts Pathname.new('$sass_spec_dir').relative_path_from(Pathname.new('$PWD')).to_s"`
+      SASS_SPEC_PATH=`realpath --relative-to="$PWD" "$sass_spec_dir" 2>/dev/null || echo "$sass_spec_dir"`
       SASS_SPEC_ROOT="$sass_spec_dir"
       ;;
     *)
