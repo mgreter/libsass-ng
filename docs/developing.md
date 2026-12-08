@@ -32,13 +32,14 @@ regressions remain visible even if the full library cannot build. These older
 Ubuntu images are past standard support and are compatibility checks, not
 supported deployment images. The compiler jobs do not by themselves establish
 that these versions are supported unless their suites pass. macOS and FreeBSD
-disable GNU linker wrapping, so wrap-dependent suites are skipped. Windows x64
-tests the MSVC development build and a staged shared library consumer; Windows
-ARM64 builds and runs SassC CLI tests, not the native suite. The ARM64 job uses
-Visual Studio 2026 and is not compiler-cached. Windows
-jobs check out SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks
-out the same branch of LibSass. Changes requiring both repositories may need
-their counterpart pushed before CI can pass.
+disable GNU linker wrapping, so wrap-dependent suites are skipped. Linux x64 also
+checks CMake/Ninja and Autotools static and shared installs with SassC consumers.
+Windows x64 tests the MSVC development build and a staged shared library consumer;
+Windows ARM64 builds and runs SassC CLI tests, not the native suite. The ARM64
+job uses Visual Studio 2026 and is not compiler-cached. These consumer checks
+use SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks out the same
+branch of LibSass. Changes requiring both repositories may need their counterpart
+pushed before CI can pass.
 
 The Linux and macOS build jobs use ccache with separate architecture keys and a 256 MB
 limit per cache. The action reports hit and size statistics in its post-job log.
@@ -169,23 +170,25 @@ malformed UTF-16 errors. LibSass's own native test target does not run this suit
 ## Autotools tests
 
 Autotools support is available through the repository's `configure.ac` and
-`GNUmakefile.am`. Enabling its test targets requires the SassC source tree and a
-Sass spec checkout containing `sass-spec.ts`:
+`GNUmakefile.am`. Enabling its test targets requires the SassC sources and the
+LibSass-owned Sass spec checkout. For an out-of-tree build:
 
 ```sh
+cd /path/to/libsass
 autoreconf --force --install
-./configure --enable-tests --enable-static \
-  --with-sassc-dir=sassc \
-  --with-sass-spec-dir=/absolute/path/to/sass-spec
+mkdir -p build/autotools-test
+cd build/autotools-test
+../../configure --enable-tests --enable-static \
+  --with-sassc-dir=/absolute/path/to/libsass/sassc \
+  --with-sass-spec-dir=/absolute/path/to/libsass/sass-spec
 make -j32 test-native
 make -j32 test-specs
 ```
 
 The native target builds against the configured static LibSass archive. The
-`test-specs` target uses the native spec runner, and `make -j32 test` runs native
-tests followed by those specs. Autotools' interactive and Automake spec tests
-use the Sass spec npm runner instead; install that checkout's dependencies and
-consult its instructions before running those tests.
+`test-specs` target uses the native spec runner, and `make -j32 check` runs native
+tests followed by those specs. `make -j32 test-interactive` uses the Sass spec
+npm runner; install that checkout's dependencies before using it.
 
 ## MSVC projects
 

@@ -77,6 +77,48 @@ The install target follows the selected static/shared build. To build SassC as p
 of the LibSass Makefile workflow, use the adjacent `sassc` checkout and the `sassc`
 target. SassC is a separate project; see its [README](https://github.com/mgreter/sassc-ng).
 
+## CMake and Ninja
+
+CMake 3.15 or newer, Ninja, and a C++11-capable compiler provide an independent,
+out-of-tree build. For example, from the LibSass root:
+
+```sh
+cmake -S . -B build/cmake-static -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/path/to/prefix
+cmake --build build/cmake-static --parallel 4
+cmake --install build/cmake-static
+```
+
+The `libsass` target is static by default. Configure a separate build directory
+with `-DBUILD_SHARED_LIBS=ON` for a shared library. On Windows the install places
+the DLL in `bin` and the import library in `lib`; deploy the DLL where the
+consumer's loader can find it. CMake does not bundle compiler runtimes. Match
+MSVC runtime settings between a static library and its consumers.
+
+The install includes the public headers and a relocatable CMake config package.
+A consumer project should enable C++ as well as C, including when its own sources
+are C, so CMake can select the C++ linker for the static library:
+
+```cmake
+project(consumer LANGUAGES C CXX)
+find_package(LibSass CONFIG REQUIRED)
+target_link_libraries(consumer PRIVATE LibSass::LibSass)
+```
+
+Set `CMAKE_PREFIX_PATH` to the installation prefix when configuring the consumer.
+The same `LibSass::LibSass` alias works with `add_subdirectory()`; the target
+propagates public includes and required link dependencies. The `LIBSASS_VERSION`
+CMake cache setting overrides the string returned by `libsass_version()`; otherwise
+Git describe or `VERSION` is used. Because these strings can be Git hashes, the
+package rejects versioned `find_package` requests by default. Packagers can set
+`LIBSASS_PACKAGE_VERSION` to a numeric version (up to four components), enabling
+exact-version requests; this does not change `libsass_version()`.
+
+`-DLIBSASS_BUILD_TOOLS=ON` also builds `hrx-util` and `test-specs`; `ctest
+--test-dir build/cmake-static --output-on-failure` runs the spec runner's fixture
+self-test. The tools are not installed. This CMake build does not provide the
+full native-test aggregate, plugin fixtures, or SassC; use the existing Make/MSVC
+workflows for those and the spec runner directly for the full spec suite.
+
 ## GNU Make on Windows
 
 A GNU Make build is possible with a MinGW-compatible compiler toolchain and the
@@ -92,20 +134,26 @@ The repository also has a current `configure.ac` and `GNUmakefile.am`. Autotools
 an available alternative, particularly for building/installing a system library.
 It requires Autoconf 2.71 or newer, Automake, Libtool, and a C/C++ toolchain.
 
-From the LibSass root, generate the build files, configure a static library, then
-build and install it:
+Generate the build files in the source checkout, then use an out-of-tree build
+and an absolute installation prefix:
 
 ```sh
+cd /path/to/libsass
 autoreconf --force --install
-./configure --enable-static --disable-shared --prefix=/usr/local
+mkdir -p build/autotools-static
+cd build/autotools-static
+../../configure --enable-static --disable-shared --prefix=/absolute/install/prefix
 make -j32
 make -j32 install
 ```
 
-For shared-library installation, use `--enable-shared` and configure the static
-option as appropriate for the platform. Autotools native-test targets require
-`--enable-tests`, SassC and Sass spec sources. See [developing.md](developing.md)
-for test setup and the available spec runners.
+For a shared-only installation use a separate build directory with
+`--enable-shared --disable-static`; both libraries can also be enabled. For a
+static library, link consumers with the C++ driver and any platform libraries
+required by LibSass (for example `-ldl` on systems where dlopen is in libdl).
+On Windows put the installed DLL on the runtime PATH when using the shared
+library. Autotools native-test targets require `--enable-tests`, a static library,
+SassC and Sass spec sources. See [developing.md](developing.md) for test setup.
 
 The Makefile workflow is the simplest in-tree build and is the workflow used by
 the native test and spec runners described in the development guide.

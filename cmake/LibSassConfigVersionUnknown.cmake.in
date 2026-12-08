@@ -1,0 +1,5 @@
+# The source version may be a Git hash, not a comparable numeric release.
+set(PACKAGE_VERSION "unknown")
+if(DEFINED PACKAGE_FIND_VERSION AND NOT PACKAGE_FIND_VERSION STREQUAL "")
+  set(PACKAGE_VERSION_UNSUITABLE TRUE)
+endif()
