@@ -9,6 +9,13 @@
 namespace {
 bool countAllocations = false;
 size_t allocations = 0;
+
+void checkAllocatorCount()
+{
+#ifdef SASS_CUSTOM_ALLOCATOR
+  assert(allocations == 0);
+#endif
+}
 }
 
 void* operator new(size_t size)
@@ -52,9 +59,7 @@ int main()
       assert(moved.occurrences.at(selectors[i].ptr()) == 1);
     }
     countAllocations = false;
-#ifdef SASS_CUSTOM_ALLOCATOR
-    assert(allocations == 0);
-#endif
+    checkAllocatorCount();
   });
   TEST_CASE("selector permutation variants preserve ordering", [&] {
     const auto paths = permutate(groups, traces, span);

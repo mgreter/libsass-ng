@@ -7,6 +7,7 @@ find_package(Threads REQUIRED)
 
 option(BUILD_SHARED_LIBS "Build LibSass as a shared library" OFF)
 option(LIBSASS_BUILD_TOOLS "Build the HRX utility and native spec runner" OFF)
+option(LIBSASS_BUILD_NATIVE_TESTS "Build and register the native test aggregate" OFF)
 set(LIBSASS_PACKAGE_VERSION "" CACHE STRING "Numeric package version for versioned find_package requests")
 set(LIBSASS_VERSION "" CACHE STRING "Version string reported by libsass_version() (empty selects Git or VERSION)")
 
@@ -84,6 +85,17 @@ if(LIBSASS_BUILD_TOOLS)
   if(BUILD_TESTING)
     add_test(NAME spec-runner-selftest COMMAND test-specs --root "${CMAKE_CURRENT_SOURCE_DIR}/test/spec-runner-fixtures" --jobs 4)
   endif()
+endif()
+
+if(LIBSASS_BUILD_NATIVE_TESTS)
+  if(BUILD_SHARED_LIBS)
+    message(FATAL_ERROR "Native tests require a static LibSass build (BUILD_SHARED_LIBS=OFF)")
+  endif()
+  include(CTest)
+  if(NOT BUILD_TESTING)
+    message(FATAL_ERROR "LIBSASS_BUILD_NATIVE_TESTS requires BUILD_TESTING=ON")
+  endif()
+  include(test/NativeTests.cmake)
 endif()
 
 install(TARGETS libsass EXPORT LibSassTargets

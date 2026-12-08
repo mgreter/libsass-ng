@@ -3,15 +3,20 @@
 #include <cassert>
 #include <cstdlib>
 
+static int set_seed_environment()
+{
+#ifdef _WIN32
+  return _putenv_s("SASS_HASH_SEED", "0");
+#else
+  return setenv("SASS_HASH_SEED", "0", 1);
+#endif
+}
+
 int main()
 {
   TEST_BEGIN();
   TEST_CASE("zero environment seed selects the nonzero fallback", [] {
-#ifdef _WIN32
-    assert(_putenv_s("SASS_HASH_SEED", "0") == 0);
-#else
-    assert(setenv("SASS_HASH_SEED", "0", 1) == 0);
-#endif
+    assert(set_seed_environment() == 0);
     assert(Sass::getHashSeed() == UINT32_C(0x9e3779b9));
   });
   TEST_CASE("explicit hash seed replacement is cached", [] {

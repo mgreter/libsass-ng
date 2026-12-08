@@ -570,9 +570,14 @@ int main(int argc, char** argv) {
         const Deadline deadline(static_cast<int>(timeout));
         if (suite == "test_json_library" && wrap == "no") {
           result.status = 0;
-          result.output = "[SUITE SKIP] test_json_library: GNU linker allocation wrapping unavailable, TEST_WRAP=no\n";
+          result.output = "[SUITE SKIP] test_json_library: GNU linker allocation wrapping disabled or unavailable, TEST_WRAP=no\n";
         } else if (suite == "test_harness") {
-          result.status = harness(build, ext, fixtures + "/..", result.output, deadline);
+          if (!directory(cwd)) {
+            result.status = 1;
+            result.output = "native runner: cannot prepare harness directory " + cwd + "\n";
+          } else {
+            result.status = harness(build, ext, cwd, result.output, deadline);
+          }
         } else if (!directory(cwd) || !copy_tree(fixtures, cwd + "/module-comment-fixtures")) {
           result.status = 1;
           result.output = "native runner: cannot prepare fixtures in " + cwd + "\n";

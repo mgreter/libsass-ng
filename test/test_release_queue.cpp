@@ -7,6 +7,10 @@
 #include <thread>
 #include <vector>
 
+#if defined(__unix__) || defined(__APPLE__)
+#include <pthread.h>
+#endif
+
 namespace {
 bool countAllocations = false;
 bool failAllocations = false;
@@ -34,6 +38,38 @@ Sass::SharedPtr<Node> chain(size_t depth)
   return root;
 }
 
+void late_thread_work()
+{
+  static thread_local Sass::SharedPtr<Node> late;
+  late = chain(10000);
+  chain(1);
+}
+
+#if defined(__unix__) || defined(__APPLE__)
+void* late_thread_entry(void*)
+{
+  late_thread_work();
+  return nullptr;
+}
+#endif
+
+void run_late_thread()
+{
+#if defined(__unix__) || defined(__APPLE__)
+  pthread_attr_t attributes;
+  assert(pthread_attr_init(&attributes) == 0);
+  assert(pthread_attr_setstacksize(&attributes, 64u * 1024u * 1024u) == 0);
+  pthread_t worker;
+  const int created = pthread_create(&worker, &attributes, late_thread_entry, nullptr);
+  assert(pthread_attr_destroy(&attributes) == 0);
+  assert(created == 0);
+  assert(pthread_join(worker, nullptr) == 0);
+#else
+  std::thread worker(late_thread_work);
+  worker.join();
+#endif
+}
+
 Sass::SharedPtr<Node> staticRoot;
 }
 
@@ -56,7 +92,7 @@ void operator delete(void* ptr) noexcept
 int main()
 {
   TEST_BEGIN();
-  TEST_CASE("release cascades drain without queue allocation", [] {
+  libsass_test::run_case("release cascades drain without queue allocation", [] {
 #if defined(__MINGW32__)
     {
       Sass::SharedPtr<Node> root = new Node;
@@ -81,12 +117,7 @@ int main()
     assert(destroyed == 1006);
     chain(100000);
     assert(destroyed == 101006);
-    std::thread worker([] {
-      static thread_local Sass::SharedPtr<Node> late;
-      late = chain(10000);
-      chain(1);
-    });
-    worker.join();
+    run_late_thread();
     assert(destroyed == 111007);
   });
   TEST_CASE("release queue survives allocation failure and defers static teardown", [] {
