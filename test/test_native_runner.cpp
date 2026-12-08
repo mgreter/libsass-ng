@@ -155,6 +155,10 @@ static void cli_and_outcomes()
   assert(read_file("fake-build/run/slow/output.log", child_log));
   assert(child_log.find("descendant started") != std::string::npos);
   assert(child_log.find("descendant finished") == std::string::npos);
+  // A surviving descendant would finish during this interval and append to the log.
+  std::this_thread::sleep_for(std::chrono::seconds(16));
+  assert(read_file("fake-build/run/slow/output.log", child_log));
+  assert(child_log.find("descendant finished") == std::string::npos);
   assert(std::remove("timeout-runner.log") == 0);
   timeout_checks.join();
   assert(std::remove((build + "/test-native.manifest").c_str()) == 0);
@@ -177,9 +181,10 @@ static void timeout_execution()
   std::vector<std::thread> threads;
   for (size_t i = 0; i < 3; ++i) {
     threads.push_back(std::thread([&, i]() {
-      Deadline deadline(i == 1 ? 0 : 1);
-      if (i == 0) deadline.end = Clock::now() + std::chrono::milliseconds(160);
-      std::vector<std::string> args(1, "--timeout-child");
+      Deadline deadline(i == 1 ? 0 : (i == 0 ? 10 : 40));
+      // A disabled deadline must remain disabled even when its end is in the past.
+      if (i == 1) deadline.end = Clock::now() - std::chrono::seconds(1);
+      std::vector<std::string> args(1, i == 0 ? "--timeout-hung-child" : "--timeout-child");
       status[i] = execute(exe, args, cwd, cwd + "/" + logs[i], deadline, diagnostics[i]);
     }));
   }
@@ -204,7 +209,7 @@ int main(int argc, char** argv)
 {
   if (argc > 1 && std::string(argv[1]) == "--runner-test") {
     // Leave time for the child and its descendant to start on busy CI hosts.
-    test_deadline_milliseconds = 2000;
+    test_deadline_milliseconds = 10000;
     return native_runner_entry(argc - 1, argv + 1);
   }
   const std::string invoked = argv[0];
@@ -219,11 +224,14 @@ int main(int argc, char** argv)
 #endif
     return std::system(command.c_str());
   }
-  if (argc == 2 && (std::string(argv[1]) == "--timeout-child" || std::string(argv[1]) == "--timeout-descendant")) {
+  if (argc == 2 && (std::string(argv[1]) == "--timeout-child" ||
+                    std::string(argv[1]) == "--timeout-hung-child" ||
+                    std::string(argv[1]) == "--timeout-descendant")) {
     const bool descendant = std::string(argv[1]) == "--timeout-descendant";
+    const bool hung = std::string(argv[1]) == "--timeout-hung-child";
     std::puts(descendant ? "descendant started" : "child started");
     std::fflush(stdout);
-    std::this_thread::sleep_for(std::chrono::milliseconds(descendant ? 5000 : 300));
+    std::this_thread::sleep_for(std::chrono::seconds(descendant ? 15 : (hung ? 60 : 12)));
     std::puts(descendant ? "descendant finished" : "child finished");
     return 0;
   }
