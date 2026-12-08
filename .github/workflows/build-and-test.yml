@@ -175,7 +175,27 @@ jobs:
       - name: Build legacy toolchain image
         run: |
           mkdir -p "$RUNNER_TEMP/legacy-cxx11"
-          curl --fail --location --retry 3 https://ftp.gnu.org/gnu/make/make-4.1.tar.gz -o "$RUNNER_TEMP/legacy-cxx11/make-4.1.tar.gz"
+          archive="$RUNNER_TEMP/legacy-cxx11/make-4.1.tar.gz"
+          # GNU-listed mirrors avoid a single-host outage; accept only the pinned archive.
+          for url in \
+            https://ftpmirror.gnu.org/make/make-4.1.tar.gz \
+            https://mirrors.kernel.org/gnu/make/make-4.1.tar.gz \
+            https://ftp.gnu.org/gnu/make/make-4.1.tar.gz
+          do
+            if curl --fail --location --silent --show-error \
+              --proto '=https' --proto-redir '=https' \
+              --connect-timeout 15 --max-time 60 \
+              --retry 2 --retry-max-time 120 --retry-connrefused \
+              "$url" -o "$archive" \
+              && echo "9fc7a9783d3d2ea002aa1348f851875a2636116c433677453cc1d1acc3fc4d55  $archive" | sha256sum -c -; then
+              break
+            fi
+            rm -f "$archive"
+          done
+          if [ ! -f "$archive" ]; then
+            echo 'Failed to download the verified GNU Make 4.1 archive from all mirrors.' >&2
+            exit 1
+          fi
           docker build --file .github/ci/legacy-cxx11.Dockerfile --tag libsass-legacy-cxx11 "$RUNNER_TEMP/legacy-cxx11"
       - name: Native tests and spec runner fixtures
         env:
