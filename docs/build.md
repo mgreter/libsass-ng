@@ -115,8 +115,10 @@ exact-version requests; this does not change `libsass_version()`.
 
 `-DLIBSASS_BUILD_TOOLS=ON` also builds `hrx-util` and `test-specs`; `ctest
 --test-dir build/cmake-static --output-on-failure` runs the spec runner's fixture
-self-test. The tools are not installed. This CMake build does not provide the
-full native-test aggregate, plugin fixtures, or SassC; use the existing Make/MSVC
+self-test. The `--test-dir` option requires CTest 3.20 or newer; with earlier
+versions, run `ctest --output-on-failure` from the build directory instead.
+The tools are not installed. This CMake build does not provide the full
+native-test aggregate, plugin fixtures, or SassC; use the existing Make/MSVC
 workflows for those and the spec runner directly for the full spec suite.
 
 ## GNU Make on Windows

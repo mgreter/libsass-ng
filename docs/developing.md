@@ -16,8 +16,8 @@ For the Make-based native test and spec runners, install:
   `sass-spec`; set it explicitly when the checkout is elsewhere.
 
 Native tests and the native Sass spec runner need no Ruby or npm. The optional
-Autotools interactive and Automake spec tests invoke the Sass spec npm runner and
-need its dependencies.
+Autotools interactive target invokes the Sass spec npm runner and needs its
+dependencies.
 
 ## GitHub Actions
 
@@ -102,7 +102,9 @@ linker, and `TEST_WRAP=no` disables wrapping explicitly.
 ## Sass spec runner
 
 The LibSass spec runner is `bin/test-specs`. It reads HRX archives and case
-folders from the spec root. Build and run the current suite:
+folders from the spec root. For comparison rules, metadata, worker isolation and
+exit statuses, see the [spec runner reference](spec-runner.md). Build and run
+the current suite:
 
 ```sh
 make -j32 test-specs SASS_SPEC_PATH=/absolute/path/to/sass-spec
@@ -199,6 +201,16 @@ individually. They are not selected for solution-wide x86/x64 builds; the ARM
 solution configurations currently map them to x64 and select them for build.
 The helper projects compile their own LibSass sources; the solution's
 Static/Shared choice does not select the library configuration used by them.
+
+From a Visual Studio Developer Command Prompt, build the native orchestrator and
+its harness controls, then run the C harness through the orchestrator:
+
+```cmd
+msbuild win\native-runners.vcxproj /p:Runner=native /p:Configuration=Release /p:Platform=x64
+msbuild win\native-harness.vcxproj /p:Harness=c /p:Configuration=Release /p:Platform=x64
+msbuild win\native-harness.vcxproj /p:Harness=cpp /p:Configuration=Release /p:Platform=x64
+win\build\runners\x64\Release\test-native.exe --verbose "%CD%\win\build\runners\x64\Release" "%CD%\test\module-comment-fixtures" no .exe - - dll test_harness
+```
 
 The `native-test` project defaults to `test_public_api_hrx.c`. To build another
 standalone test from a Visual Studio Developer Command Prompt, select its source

@@ -11,6 +11,9 @@ is a command-line client.
 - [C API overview and ownership](api-doc.md)
 - [Compile a stylesheet](api-compiler.md) and [complete C examples](api-compiler-example.md)
 - [Developing and testing](developing.md)
+- [Native Sass spec runner](spec-runner.md)
+- [HRX utility](hrx-util.md)
+- [Selected test investigations](test-history.md)
 
 ## Implementor reference
 
