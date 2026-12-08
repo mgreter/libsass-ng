@@ -9,8 +9,8 @@ if ENABLE_COVERAGE
 endif
 
 AM_CPPFLAGS = -I$(abs_top_builddir)/include -I$(abs_top_srcdir)/include -I$(abs_top_srcdir)/src
-AM_CFLAGS   = $(AM_COPT)
-AM_CXXFLAGS = $(AM_COPT)
+AM_CFLAGS   = $(AM_COPT) $(PTHREAD_CFLAGS)
+AM_CXXFLAGS = $(AM_COPT) $(PTHREAD_CFLAGS)
 AM_LDFLAGS  = $(AM_COPT) $(AM_COVLDFLAGS)
 
 # only needed to support old source tree
@@ -29,6 +29,7 @@ if ENABLE_TESTS
 
 SASS_SASSC_PATH ?= $(abs_top_srcdir)/sassc
 SASS_SPEC_ROOT ?= $(abs_top_srcdir)/sass-spec
+TEST_LIBS ?= -lm
 
 noinst_PROGRAMS = tester
 tester_LDADD = src/libsass.la
@@ -64,7 +65,10 @@ AM_TESTS_ENVIRONMENT = TEST_FLAGS='$(SASS_TEST_FLAGS)'
 SASS_TESTER = $(NPM) --prefix $(SASS_SPEC_PATH)
 
 # Hook the native test suite into the standard automake check target.
-check-local: test
+check-local: test test-autotools-threads
+
+test-autotools-threads:
+	CXX="$(CXX)" $(SHELL) "$(abs_top_srcdir)/test/test_autotools_threads.sh" "$(abs_top_builddir)/test/thread-probe"
 
 test: test-native
 	+$(MAKE) test-specs
@@ -79,13 +83,13 @@ test-native:
 	  SHELL="$(SHELL)" CC="$(CC)" CXX="$(CXX)" \
 	  CPPFLAGS='$(DEFS) $(CPPFLAGS) $(AM_CPPFLAGS) -I$(abs_top_builddir)/src' \
 	  CFLAGS='$(CFLAGS) $(AM_CFLAGS)' CXXFLAGS='$(CXXFLAGS) $(AM_CXXFLAGS)' \
-	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)'
+	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)' TEST_LIBS='$(TEST_LIBS)'
 
 test-interactive: tester$(EXEEXT)
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
-.PHONY: test test-native test-interactive check-local
+.PHONY: test test-native test-interactive test-autotools-threads check-local
 
 endif
 
@@ -94,8 +98,8 @@ bin_hrx_util_SOURCES = utils/hrx.cpp utils/hrx_filesystem.hpp
 bin_hrx_util_LDADD = src/libsass.la
 bin_test_specs_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/progress.hpp utils/text_diff.hpp
 bin_test_specs_LDADD = src/libsass.la
-bin_test_specs_LDFLAGS = $(AM_LDFLAGS) -pthread
-bin_test_specs_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+bin_test_specs_LDFLAGS = $(AM_LDFLAGS)
+bin_test_specs_CXXFLAGS = $(AM_CXXFLAGS)
 .PHONY: libsass-refresh
 libsass-refresh:
 src/libsass.la: libsass-refresh
@@ -121,6 +125,7 @@ test-specs test-full test-probe: bin/test-specs$(EXEEXT)
 EXTRA_DIST = COPYING INSTALL LICENSE Readme.md version.sh \
   test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c test/test_make_clean.py \
+  test/test_autotools_install.sh test/test_autotools_threads.sh \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \
   test/spec-runner-fixtures/_shared.scss test/spec-runner-fixtures/loose/input.scss \
   test/spec-runner-fixtures/loose/_other.scss test/spec-runner-fixtures/loose/output.css \

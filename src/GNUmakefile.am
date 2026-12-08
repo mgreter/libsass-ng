@@ -9,8 +9,8 @@ if ENABLE_COVERAGE
 endif
 
 AM_CPPFLAGS = -I$(top_builddir)/include -I$(top_srcdir)/include -I$(top_srcdir)/src
-AM_CFLAGS   = $(AM_COPT)
-AM_CXXFLAGS = $(AM_COPT)
+AM_CFLAGS   = $(AM_COPT) $(PTHREAD_CFLAGS)
+AM_CXXFLAGS = $(AM_COPT) $(PTHREAD_CFLAGS)
 AM_LDFLAGS  = $(AM_COPT) $(AM_COVLDFLAGS)
 
 AM_CXXFLAGS += -std=c++11

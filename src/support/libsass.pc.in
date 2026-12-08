@@ -8,4 +8,5 @@ URL: https://github.com/sass/libsass
 Description: A C implementation of a Sass compiler
 Version: @VERSION@
 Libs: -L${libdir} -lsass
-Cflags: -I${includedir}
+Libs.private: @PTHREAD_CFLAGS@ @LIBS@
+Cflags: -I${includedir} @PTHREAD_CFLAGS@
