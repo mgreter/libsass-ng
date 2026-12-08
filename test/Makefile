@@ -155,12 +155,26 @@ SASS_TEST_TIMEOUT ?=
 NATIVE_RUNNER := $(TEST_BUILD_DIR)/test-native$(EXEEXT)
 NATIVE_BUILD_BINARIES := $(if $(filter yes,$(TEST_WRAP)),$(BINARIES),$(filter-out $(TEST_BUILD_DIR)/test_json_library$(EXEEXT),$(BINARIES)))
 
+NATIVE_BUILD_PATH := $(abspath $(TEST_BUILD_DIR))
+NATIVE_FIXTURES_PATH := $(abspath module-comment-fixtures)
+ifeq ($(HOST_OS),Windows)
+ifeq ($(EXEEXT),.exe)
+ifeq ($(CMD_SHELL),)
+NATIVE_BUILD_PATH := $(shell cygpath -m '$(NATIVE_BUILD_PATH)' || echo __PATH_CONVERSION_FAILED__)
+NATIVE_FIXTURES_PATH := $(shell cygpath -m '$(NATIVE_FIXTURES_PATH)' || echo __PATH_CONVERSION_FAILED__)
+ifneq (,$(findstring __PATH_CONVERSION_FAILED__,$(NATIVE_BUILD_PATH) $(NATIVE_FIXTURES_PATH)))
+$(error Cannot convert native test manifest paths; cygpath is required)
+endif
+endif
+endif
+endif
+
 test: build-suites
 >@$(TEST_RUN_ENV) "$(abspath $(NATIVE_RUNNER))" --jobs $(NATIVE_TEST_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(NATIVE_TEST_ARGS)
 
 define NATIVE_MANIFEST
-$(abspath $(TEST_BUILD_DIR))
-$(abspath module-comment-fixtures)
+$(NATIVE_BUILD_PATH)
+$(NATIVE_FIXTURES_PATH)
 $(TEST_WRAP)
 $(if $(EXEEXT),$(EXEEXT),none)
 $(if $(filter .exe,$(EXEEXT)),$(firstword $(CXX)),-)

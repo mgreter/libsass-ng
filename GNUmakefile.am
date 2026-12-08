@@ -31,16 +31,22 @@ SASS_SASSC_PATH ?= $(abs_top_srcdir)/sassc
 SASS_SPEC_ROOT ?= $(abs_top_srcdir)/sass-spec
 
 noinst_PROGRAMS = tester
-tester_LDADD = src/.libs/libsass.a
+tester_LDADD = src/libsass.la
+if COMPILER_IS_MINGW32
+tester_LDADD += -lshell32
+endif
 tester_LDFLAGS = $(AM_LDFLAGS)
-nodist_tester_SOURCES = $(SASS_SASSC_PATH)/sassc.c
+nodist_tester_SOURCES = tester-sassc.c
+BUILT_SOURCES = tester-sassc.c
+CLEANFILES = tester-sassc.c
 SASS_SASSC_VERSION ?= `cd "$(SASS_SASSC_PATH)" && ./version.sh`
+tester_CPPFLAGS = $(AM_CPPFLAGS) -I"$(SASS_SASSC_PATH)"
 tester_CFLAGS = $(AM_CFLAGS) -DSASSC_VERSION="\"$(SASS_SASSC_VERSION)\""
 tester_CXXFLAGS = $(AM_CXXFLAGS) -DSASSC_VERSION="\"$(SASS_SASSC_VERSION)\""
-
-if ENABLE_COVERAGE
 nodist_EXTRA_tester_SOURCES = non-existent-file-to-force-CXX-linking.cxx
-endif
+
+tester-sassc.c: $(SASS_SASSC_PATH)/sassc.c
+	cp "$(SASS_SASSC_PATH)/sassc.c" $@
 
 # Legacy npm/TAP spec harness (requires the "tapout" ruby gem and a
 # prepared sass-spec checkout). Disabled in favor of the native runner;
@@ -51,7 +57,7 @@ endif
 
 SASS_TEST_FLAGS = --impl libsass
 SASS_TEST_FLAGS += -r $(SASS_SPEC_PATH)/spec
-SASS_TEST_FLAGS += -c $(abs_top_srcdir)/tester$(EXEEXT)
+SASS_TEST_FLAGS += -c $(abs_top_builddir)/tester$(EXEEXT)
 SASS_TEST_FLAGS += --cmd-args "-I $(SASS_SPEC_ROOT)/spec"
 AM_TESTS_ENVIRONMENT = TEST_FLAGS='$(SASS_TEST_FLAGS)'
 
@@ -70,12 +76,12 @@ test-native:
 	+$(MAKE) -C "$(abs_top_srcdir)/test" -f Makefile test \
 	  LIBSASS_TEST_LIB="$(abs_top_builddir)/src/.libs/libsass.a" \
 	  TEST_BUILD_DIR="$(abs_top_builddir)/test/native" \
-	  CC="$(CC)" CXX="$(CXX)" \
+	  SHELL="$(SHELL)" CC="$(CC)" CXX="$(CXX)" \
 	  CPPFLAGS='$(DEFS) $(CPPFLAGS) $(AM_CPPFLAGS) -I$(abs_top_builddir)/src' \
 	  CFLAGS='$(CFLAGS) $(AM_CFLAGS)' CXXFLAGS='$(CXXFLAGS) $(AM_CXXFLAGS)' \
 	  LDFLAGS='$(LDFLAGS) $(AM_LDFLAGS)' LDLIBS='$(LIBS)'
 
-test-interactive:
+test-interactive: tester$(EXEEXT)
 	$(SASS_TESTER) ci
 	$(SASS_TESTER) run sass-spec -- --interactive $(SASS_TEST_FLAGS)
 
@@ -90,6 +96,10 @@ bin_test_specs_SOURCES = utils/sass_spec.cpp utils/hrx_filesystem.hpp utils/prog
 bin_test_specs_LDADD = src/libsass.la
 bin_test_specs_LDFLAGS = $(AM_LDFLAGS) -pthread
 bin_test_specs_CXXFLAGS = $(AM_CXXFLAGS) -pthread
+.PHONY: libsass-refresh
+libsass-refresh:
+src/libsass.la: libsass-refresh
+	+$(MAKE) -C src libsass.la
 bin/hrx-util$(EXEEXT) bin/test-specs$(EXEEXT): | bin
 bin:
 	$(MKDIR_P) $@
@@ -108,7 +118,7 @@ test-specs test-full test-probe: bin/test-specs$(EXEEXT)
 	./bin/test-specs$(EXEEXT) --root "$(SASS_SPEC_PATH)/spec" --jobs $(SASS_SPEC_JOBS) $(if $(strip $(SASS_TEST_TIMEOUT)),--timeout "$(SASS_TEST_TIMEOUT)") $(SASS_SPEC_MODE) $(SASS_SPEC_ARGS)
 .PHONY: hrx hrx-util install-hrx-util spec spec-native test-specs test-full test-probe
 
-EXTRA_DIST = COPYING INSTALL LICENSE Readme.md \
+EXTRA_DIST = COPYING INSTALL LICENSE Readme.md version.sh \
   test/Makefile test/native_runner.cpp test/test.h test/test.hpp test/content_helpers.h test/assert.hpp test/assertions/assert.h \
   test/harness_selftest.c test/harness_selftest.cpp test/cmd_runner.c test/plugin_fixture.c test/test_make_clean.py \
   test/spec-runner-fixtures/cases.hrx test/spec-runner-fixtures/shared-archive.hrx \

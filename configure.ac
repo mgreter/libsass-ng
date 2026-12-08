@@ -4,7 +4,7 @@
 AC_PREREQ([2.71])
 
 AC_INIT([libsass],[m4_esyscmd_s(./version.sh)],[support@moovweb.com])
-# AC_CONFIG_SRCDIR([src/ast.hpp])
+AC_CONFIG_SRCDIR([src/ast_nodes.hpp])
 AC_CONFIG_MACRO_DIR([m4])
 AC_CONFIG_HEADERS([src/config.h])
 AC_CONFIG_FILES([include/sass/version.h])
@@ -63,49 +63,29 @@ if test "x$enable_tests" = "xyes"; then
   AC_REQUIRE_AUX_FILE([tap-driver])
   AC_REQUIRE_AUX_FILE([tap-runner])
   AC_ARG_WITH(sassc-dir,
-              AS_HELP_STRING([--with-sassc-dir=<dir>], [specify directory of sassc sources for testing (default: sassc)]),
-              [sassc_dir="$withval"], [sassc_dir="sassc"])
-  AC_CHECK_FILE([$sassc_dir/sassc.c], [], [
-    AC_MSG_ERROR([Unable to find sassc directory.
-You must clone the sassc repository into this directory
-or specify the --with-sassc-dir=<dir> argument.
-])
+              AS_HELP_STRING([--with-sassc-dir=<dir>], [specify directory of sassc sources for testing (default: source-tree sassc)]),
+              [sassc_dir="$withval"], [sassc_dir="$srcdir/sassc"])
+  AS_IF([test ! -f "$sassc_dir/sassc.c"], [
+    AC_MSG_ERROR([Unable to find sassc.c; use --with-sassc-dir=<dir>])
   ])
-  SASS_SASSC_PATH=$sassc_dir
-  AC_SUBST(SASS_SASSC_PATH)
+  SASS_SASSC_PATH=`cd "$sassc_dir" && pwd -P`
 
   AC_ARG_WITH(sass-spec-dir,
-              AS_HELP_STRING([--with-sass-spec-dir=<dir>], [specify directory of sass-spec for testing (default: sass-spec)]),
-              [sass_spec_dir="$withval"], [sass_spec_dir="sass-spec"])
-  AC_CHECK_FILE([$sass_spec_dir/sass-spec.ts], [], [
-    AC_MSG_ERROR([Unable to find sass-spec directory.
-You must clone the sass-spec repository into this directory
-or specify the --with-sass-spec-dir=<dir> argument.
-])
+              AS_HELP_STRING([--with-sass-spec-dir=<dir>], [specify directory of sass-spec for testing (default: source-tree sass-spec)]),
+              [sass_spec_dir="$withval"], [sass_spec_dir="$srcdir/sass-spec"])
+  AS_IF([test ! -d "$sass_spec_dir/spec"], [
+    AC_MSG_ERROR([Unable to find sass-spec/spec; use --with-sass-spec-dir=<dir>])
   ])
-  # Automake doesn't like its tests in an absolute path, so we make it relative.
-  case $sass_spec_dir in
-    /*)
-      SASS_SPEC_PATH=`realpath --relative-to="$PWD" "$sass_spec_dir" 2>/dev/null || echo "$sass_spec_dir"`
-      SASS_SPEC_ROOT="$sass_spec_dir"
-      ;;
-    *)
-      SASS_SPEC_PATH="$sass_spec_dir"
-      SASS_SPEC_ROOT="$sass_spec_dir"
-      ;;
-  esac
-  AC_SUBST(SASS_SPEC_PATH)
-  AC_SUBST(SASS_SPEC_ROOT)
+  SASS_SPEC_PATH=`cd "$sass_spec_dir" && pwd -P`
+  SASS_SPEC_ROOT=$SASS_SPEC_PATH
 else
-  # we do not really need these paths for non test build
-  # but automake may error if we do not define them here
-  SASS_SPEC_PATH=sass-spec
-  SASS_SPEC_ROOT=sass-spec
-  SASS_SASSC_PATH=sassc
-  AC_SUBST(SASS_SPEC_PATH)
-  AC_SUBST(SASS_SPEC_ROOT)
-  AC_SUBST(SASS_SASSC_PATH)
+  SASS_SPEC_PATH='${abs_top_srcdir}/sass-spec'
+  SASS_SPEC_ROOT=$SASS_SPEC_PATH
+  SASS_SASSC_PATH='${abs_top_srcdir}/sassc'
 fi
+AC_SUBST(SASS_SPEC_PATH)
+AC_SUBST(SASS_SPEC_ROOT)
+AC_SUBST(SASS_SASSC_PATH)
 
 AM_CONDITIONAL(ENABLE_TESTS, test "x$enable_tests" = "xyes")
 
