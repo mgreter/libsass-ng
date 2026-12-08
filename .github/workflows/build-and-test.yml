@@ -23,7 +23,7 @@ jobs:
             arch: arm64
             cache: linux-arm64-gcc-native
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CC: ccache gcc
       CXX: ccache g++
@@ -42,6 +42,49 @@ jobs:
         run: |
           make -j32 -l2 test-native NATIVE_TEST_JOBS=2
           make -j32 -l2 test-spec-native
+      - name: CMake Ninja static build and spec runner fixtures
+        if: matrix.arch == 'x64'
+        env:
+          CC: gcc
+          CXX: g++
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON
+          cmake --build "$RUNNER_TEMP/libsass-cmake" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/libsass-cmake" --output-on-failure
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: matrix.arch == 'x64'
+        with:
+          repository: mgreter/sassc-ng
+          ref: libsass-ng-dez-26
+          path: sassc
+          persist-credentials: false
+      - name: Autotools static and shared installed consumers
+        if: matrix.arch == 'x64'
+        env:
+          CC: gcc
+          CXX: g++
+        run: |
+          lib="$GITHUB_WORKSPACE"
+          sassc="$lib/sassc"
+          autoreconf -fi
+          (cd "$sassc" && autoreconf -fi)
+          for mode in static shared; do
+            build="$RUNNER_TEMP/autotools-$mode"
+            prefix="$build/install"
+            mkdir -p "$build/lib" "$build/sassc"
+            if test "$mode" = static; then
+              flags='--enable-static --disable-shared --enable-tests'
+            else
+              flags='--disable-static --enable-shared --disable-tests'
+            fi
+            (cd "$build/lib" && "$lib/configure" $flags --prefix="$prefix" --with-sassc-dir="$sassc" --with-sass-spec-dir="$lib/sass-spec" && make -j32 -l2 && make -j32 -l2 install)
+            if test "$mode" = static; then
+              (cd "$build/lib" && make -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2)
+            fi
+            export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            (cd "$build/sassc" && "$sassc/configure" --with-libsass="$prefix" --prefix="$prefix" && make -j32 -l2 && make -j32 -l2 install)
+            python3 "$sassc/tests/test_stdout.py" "$prefix/bin/sassc"
+          done
       - name: Sass spec suite
         run: make -j32 -l2 test-specs SASS_SPEC_JOBS=2
       - name: Upload native test logs
