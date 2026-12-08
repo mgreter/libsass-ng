@@ -40,15 +40,20 @@ jobs:
           max-size: 256M
       - name: Native tests and spec runner fixtures
         run: |
+          ccache --zero-stats
+          trap 'echo "ccache statistics: GNU Make native"; ccache --show-stats' EXIT
           make -j32 -l2 test-native NATIVE_TEST_JOBS=2
           make -j32 -l2 test-spec-native
-      - name: CMake Ninja static build and spec runner fixtures
+      - name: CMake Ninja native tests and spec runner fixtures
         if: matrix.arch == 'x64'
         env:
           CC: gcc
           CXX: g++
         run: |
-          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON
+          ccache --zero-stats
+          trap 'echo "ccache statistics: CMake Ninja"; ccache --show-stats' EXIT
+          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON -DLIBSASS_BUILD_NATIVE_TESTS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build "$RUNNER_TEMP/libsass-cmake" --target native-test-suites --parallel 2
           cmake --build "$RUNNER_TEMP/libsass-cmake" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/libsass-cmake" --output-on-failure
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -64,6 +69,13 @@ jobs:
           CC: gcc
           CXX: g++
         run: |
+          ccache --zero-stats
+          trap 'echo "ccache statistics: Autotools"; ccache --show-stats' EXIT
+          wrapper="$RUNNER_TEMP/autotools-ccache"
+          mkdir -p "$wrapper"
+          ln -s "$(command -v ccache)" "$wrapper/gcc"
+          ln -s "$(command -v ccache)" "$wrapper/g++"
+          export PATH="$wrapper:$PATH"
           lib="$GITHUB_WORKSPACE"
           sassc="$lib/sassc"
           autoreconf -fi
@@ -79,7 +91,8 @@ jobs:
             fi
             (cd "$build/lib" && "$lib/configure" $flags --prefix="$prefix" --with-sassc-dir="$sassc" --with-sass-spec-dir="$lib/sass-spec" && make -j32 -l2 && make -j32 -l2 install)
             if test "$mode" = static; then
-              (cd "$build/lib" && make -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2)
+              (cd "$build/lib" && make -j32 -l2 test-autotools-threads && make -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2)
+              sh "$lib/test/test_autotools_install.sh" "$prefix" "$build/installed-static-consumer" "$sassc"
             fi
             export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
             (cd "$build/sassc" && "$sassc/configure" --with-libsass="$prefix" --prefix="$prefix" && make -j32 -l2 && make -j32 -l2 install)
@@ -230,6 +243,8 @@ jobs:
           max-size: 256M
       - name: Native tests and spec runner fixtures
         run: |
+          ccache --zero-stats
+          trap 'echo "ccache statistics: GNU Make native"; ccache --show-stats' EXIT
           gmake -j32 -l3 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
           gmake -j32 -l3 test-spec-native
       - name: CMake Ninja static build and spec runner fixtures
@@ -238,7 +253,9 @@ jobs:
           CC: clang
           CXX: clang++
         run: |
-          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON
+          ccache --zero-stats
+          trap 'echo "ccache statistics: CMake Ninja"; ccache --show-stats' EXIT
+          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build "$RUNNER_TEMP/libsass-cmake" --parallel 2
           ctest --test-dir "$RUNNER_TEMP/libsass-cmake" --output-on-failure
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -254,6 +271,13 @@ jobs:
           CC: clang
           CXX: clang++
         run: |
+          ccache --zero-stats
+          trap 'echo "ccache statistics: Autotools"; ccache --show-stats' EXIT
+          wrapper="$RUNNER_TEMP/autotools-ccache"
+          mkdir -p "$wrapper"
+          ln -s "$(command -v ccache)" "$wrapper/clang"
+          ln -s "$(command -v ccache)" "$wrapper/clang++"
+          export PATH="$wrapper:$PATH"
           lib="$GITHUB_WORKSPACE"
           sassc="$lib/sassc"
           build="$RUNNER_TEMP/libsass-autotools"
@@ -289,7 +313,7 @@ jobs:
         with:
           release: '15.0'
           copyback: false
-          prepare: pkg install -y gmake cmake ninja autoconf automake libtool
+          prepare: pkg install -y gmake cmake ninja autoconf automake libtool pkgconf
           run: |
             lib="$(pwd -P)"
             status=0
@@ -305,9 +329,15 @@ jobs:
             fi
             if (cd "$lib" && autoreconf -fi); then
               autotools_build="$lib/.ci-build/freebsd-autotools"
+              prefix="$autotools_build/install"
               mkdir -p "$autotools_build"
-              if (cd "$autotools_build" && LIBS='-lm -lc++' "$lib/configure" --enable-static --disable-shared --enable-tests --with-sassc-dir="$lib/sassc" --with-sass-spec-dir="$lib/sass-spec" && gmake -j32 -l2 && gmake -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2); then
-                :
+              if (cd "$autotools_build" && LIBS='-lm -lc++' "$lib/configure" --enable-static --disable-shared --enable-tests --prefix="$prefix" --with-sassc-dir="$lib/sassc" --with-sass-spec-dir="$lib/sass-spec" && gmake -j32 -l2 && gmake -j32 -l2 install && gmake -j32 -l2 test-autotools-threads && gmake -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2 && sh "$lib/test/test_autotools_install.sh" "$prefix" "$autotools_build/installed-static-consumer" "$lib/sassc"); then
+                sassc_build="$autotools_build/sassc-fallback"
+                if (cd "$lib/sassc" && autoreconf -fi) && mkdir -p "$sassc_build" && (cd "$sassc_build" && PKG_CONFIG=false LIBS='-lm' "$lib/sassc/configure" --with-libsass="$prefix" && grep -E '^LIBS = .*-(pthread|lpthread)( |$)' GNUmakefile && gmake -j32 -l2 && output=$(printf '.a {color: red}\n' | ./sassc --style=compressed --) && test "$output" = '.a{color:red}'); then
+                  :
+                else
+                  status=1
+                fi
               else
                 status=1
               fi

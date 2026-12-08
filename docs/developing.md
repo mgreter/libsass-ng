@@ -33,23 +33,40 @@ Ubuntu images are past standard support and are compatibility checks, not
 supported deployment images. The compiler jobs do not by themselves establish
 that these versions are supported unless their suites pass. macOS and FreeBSD
 disable GNU linker wrapping, so wrap-dependent suites are skipped. Linux x64 also
-checks CMake/Ninja and Autotools static and shared installs with SassC consumers.
+runs the opt-in CMake/Ninja native aggregate and checks Autotools static and
+shared installs with SassC consumers. Linux x64 and FreeBSD x64 run the
+Autotools thread-detection regression and installed static C API and SassC
+consumer checks. FreeBSD also configures and builds SassC against the static
+installation with pkg-config disabled and verifies its thread-link fallback.
 macOS ARM64 and FreeBSD x64 build static libraries and run spec-runner fixtures
-with CMake/Ninja and Autotools; these checks do not cover installed consumers.
-Windows x64 tests the MSVC development build and a staged shared library consumer;
+with CMake/Ninja and Autotools. The macOS checks and the FreeBSD CMake check do
+not cover installed consumers. Windows x64 tests the
+MSVC development build and a staged shared library consumer;
 Windows ARM64 builds and runs SassC CLI tests, not the native suite. The ARM64
 job uses Visual Studio 2026 and is not compiler-cached. The cross-repository
 checks use SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks out the
 same branch of LibSass. Changes requiring both repositories may need their
 counterpart pushed before CI can pass.
 
-The Linux and macOS build jobs use ccache with separate architecture keys and a 256 MB
-limit per cache. The action reports hit and size statistics in its post-job log.
-GitHub caches are repository-scoped, so SassC and LibSass do not share entries;
-timestamped snapshots also mean the aggregate GitHub cache usage can exceed the
-per-cache limit. Compiler identity is checked by binary content. Native C++ tests
-and the spec runner are compiled separately from linking so their objects can be
-cached. Linking and some helper builds are not cached.
+The Linux and macOS build jobs use ccache with separate architecture keys and a
+256 MB limit per cache. CMake/Ninja uses compiler launchers while retaining the
+selected GCC or Clang compiler. The Linux x64 and macOS ARM64 Autotools checks
+use compiler-name wrappers, so configure still selects GCC or Clang. Each of
+these build-system steps resets and prints its own hit/miss statistics, including
+on failure; the action's post-job statistics cover only calls since the last
+reset. Autotools statistics include configure probes and both library and
+consumer builds where applicable. A hit can come from an earlier step in the
+same job as well as a restored cache, so it is not by itself a cross-run timing
+measurement. Native C++ tests and the spec runner compile separately from
+linking, but links and some helper builds cannot be cached.
+
+The build systems share each job's cache and compete for its 256 MB capacity;
+different flags and paths can reduce reuse or evict entries. Compare cold and
+warm hosted timings and step statistics before assuming a speedup or adjusting
+the limit. GitHub caches are repository-scoped, so SassC and LibSass do not share
+entries; timestamped snapshots also mean aggregate GitHub cache usage can
+exceed the per-cache limit. Compiler identity is checked by binary content.
+FreeBSD's VM build-system checks remain uncached.
 
 `analysis.yml` runs CodeQL on a Linux static-library build and uploads GCC/gcovr
 line and branch coverage artifacts for native tests, spec-runner fixtures and the
@@ -100,6 +117,45 @@ default. Use `TEST_BUILD_DIR` if a separate output directory is needed. The test
 Makefile uses linker wrapping where supported; suites that require unavailable
 linker features may be omitted or reported as skips. `TEST_WRAP=auto` probes the
 linker, and `TEST_WRAP=no` disables wrapping explicitly.
+
+### CMake native tests
+
+For a separate static CMake build, configure and build the aggregate explicitly:
+
+```sh
+cmake -S . -B build/cmake-native -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_NATIVE_TESTS=ON
+cmake --build build/cmake-native --target native-test-suites --parallel 4
+ctest --test-dir build/cmake-native -R '^native-tests$' --output-on-failure
+```
+
+CTest 3.20 or newer supports `--test-dir`; otherwise run CTest in the build
+directory. Multi-configuration generators require `--config Release` for the
+build and `-C Release` for CTest. `BUILD_TESTING` must be on, and shared LibSass
+builds are rejected because many tests use internal C++ symbols. CMake discovers
+`test_*.c` and `test_*.cpp` like GNU Make, builds both harness controls, plugin
+fixtures and the native runner, and registers one aggregate CTest test. CTest does
+not build executables: build `native-test-suites` (or `test-native`, which depends
+on the complete inventory) first. A normal default build also includes the tests.
+When using `add_subdirectory()`, the parent must enable testing at its top level
+(e.g. `include(CTest)` with `BUILD_TESTING=ON`) for root-level CTest discovery.
+
+The runner copies module fixtures into each suite's working directory and writes
+logs under `native/<configuration>` in the build directory. Tests also read
+source files and spec-runner fixtures via `__FILE__`, so those must remain readable;
+the source tree need not be writable for an out-of-tree build. On POSIX, the
+release-queue teardown test requests a 64 MiB pthread stack; failure to create a
+thread with that stack fails the test rather than silently dropping the check.
+Invoke `test-native` directly for `--filter`, `--jobs`, `--timeout` and `--verbose`;
+do not run two aggregates concurrently in the same configuration directory.
+
+This CMake configuration deliberately uses `TEST_WRAP=no`: the JSON library
+allocation-wrapping suite and other linker-wrapping-dependent checks are skipped,
+even on capable GNU linkers. In particular, GNU Windows write-fault injection,
+VFS/realloc wrapping and libstdc++ entropy-failure injection are not enabled.
+Other skips depend on platform, runtime and allocator; consult the runner summary
+and individual logs, including per-case skips. For example, MSVC's dynamic CRT can
+prevent interception of some allocation sweeps. The aggregate does not run the
+full Sass spec suite or SassC tests. Use GNU Make for its linker-wrapping coverage.
 
 ## Sass spec runner
 

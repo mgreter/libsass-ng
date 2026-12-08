@@ -123,9 +123,10 @@ exact-version requests; this does not change `libsass_version()`.
 self-test. The `--test-dir` option requires CTest 3.20 or newer; with earlier
 versions, run `ctest --output-on-failure` from the build directory instead.
 The tools are not installed. The CMake package does not currently install a
-pkg-config file; Autotools does. This CMake build does not provide the full
-native-test aggregate, plugin fixtures, or SassC; use the integrated GNU Make
-workflow for native tests and the spec runner directly for the full spec suite.
+pkg-config file; Autotools does. CMake can also build the native-test aggregate
+and plugin fixtures with `LIBSASS_BUILD_NATIVE_TESTS=ON`, subject to the skips
+and static-library requirement in the [native-test guide](developing.md#cmake-native-tests).
+CMake does not build SassC; use the spec runner directly for the full spec suite.
 The MSVC projects build selected native tests, not the complete aggregate.
 
 ## GNU Make on Windows
@@ -158,8 +159,35 @@ make -j32 install
 
 For a shared-only installation use a separate build directory with
 `--enable-shared --disable-static`; both libraries can also be enabled. For a
-static library, link consumers with the C++ driver and any platform libraries
-required by LibSass (for example `-ldl` on systems where dlopen is in libdl).
+static library, link consumers with the C++ driver and the dependencies reported
+by `pkg-config --static --libs libsass`; use `pkg-config --cflags libsass` when
+compiling. Set `PKG_CONFIG_PATH` to the installation's `lib/pkgconfig` directory.
+The private metadata includes detected thread and dynamic-loader libraries (for
+example `-pthread` on FreeBSD and `-ldl` on older glibc systems). A plain
+`pkg-config --libs libsass` deliberately omits these private static dependencies.
+Autotools probes both thread creation and the actual stack-query APIs. FreeBSD
+libc provides some pthread stubs, but not the `pthread_attr_getstack` implementation
+used by LibSass, so linking other pthread symbols alone is not sufficient. The detected compiler flags
+are used for LibSass, the tools, and native tests; `PTHREAD_CFLAGS` and
+`PTHREAD_LIBS` can override detection for unusual toolchains. With
+`--enable-tests`, `make -j32 test-autotools-threads` exercises preferred flags,
+library fallback, user overrides, and unavailable APIs through isolated configure
+probes; `make -j32 check` includes this check.
+
+Validate a static installation (including one containing both library variants)
+without relying on Libtool's build-tree dependency tracking:
+
+```sh
+sh test/test_autotools_install.sh /absolute/install/prefix build/installed-test sassc
+```
+
+This compiles a C API consumer with the C compiler, links the installed archive
+with the C++ driver and pkg-config's private dependencies, and performs a Sass
+compilation. The optional final argument also builds and runs SassC using the
+same metadata. `CC`, `CXX`, `PKG_CONFIG`, and the usual compiler/linker flags are
+honored. SassC's Autotools configure also reads private installed dependencies
+and verifies a full compiler link, rather than only linking `libsass_version`.
+
 On Windows put the installed DLL on the runtime PATH when using the shared
 library. Autotools native-test targets require `--enable-tests`, a static library,
 SassC and Sass spec sources. See [developing.md](developing.md) for test setup.
