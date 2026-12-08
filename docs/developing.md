@@ -182,8 +182,8 @@ Paths are relative to the spec root and can name directories or HRX archives.
 Filters are case-sensitive. `SASS_SPEC_ARGS` passes runner options and selected
 paths through to `test-specs`; check `bin/test-specs --help` for the current full
 option list. The runner accepts `--jobs`/`-j` (1–256), `--timeout` (seconds per
-case; 0 disables case timeout), `--root`, `--filter`, `--verbose`, `--run-todo`, and
-`--probe-todo`.
+case; 0 disables case timeout), `--protocol-timeout` (positive seconds for worker
+inactivity), `--root`, `--filter`, `--verbose`, `--run-todo`, and `--probe-todo`.
 
 Run todos normally, or probe expected failures for cases that may now pass:
 

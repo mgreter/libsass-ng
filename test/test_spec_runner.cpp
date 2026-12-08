@@ -464,6 +464,7 @@ static int fake_worker(const std::string& mode)
   _setmode(_fileno(stdout), _O_BINARY);
 #endif
   if (mode.compare(0, 8, "timeout-") == 0) {
+    if (mode == "timeout-startup-delay") std::this_thread::sleep_for(std::chrono::milliseconds(1600));
     if (mode == "timeout-case" || mode == "timeout-protocol" || mode == "timeout-startup") {
       FILE* marker = std::fopen((mode + ".marker").c_str(), "wb");
       if (!marker || std::fclose(marker) != 0) return 1;
@@ -473,10 +474,14 @@ static int fake_worker(const std::string& mode)
           !write_string(stdout, "") || std::fflush(stdout) != 0) return 1;
       if (mode == "timeout-protocol" && (std::fputc(0, stdout) == EOF || std::fflush(stdout) != 0)) return 1;
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(400));
-    if (mode == "timeout-startup") return 0;
+    if (mode == "timeout-case" || mode == "timeout-protocol" || mode == "timeout-startup") {
+      // Only the watchdog can end a deliberately stalled worker.
+      for (;;) std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    // Exceed the ordinary case limit while remaining below the raised limit.
+    if (mode != "timeout-startup-delay") std::this_thread::sleep_for(std::chrono::milliseconds(1600));
     return write_number(stdout, 0) && write_number(stdout, Result::PASS) &&
-      write_string(stdout, "") && write_duration(stdout, 400000000) && std::fflush(stdout) == 0 ? 0 : 1;
+      write_string(stdout, "") && write_duration(stdout, 1600000000) && std::fflush(stdout) == 0 ? 0 : 1;
   }
   if (mode == "large") {
     std::string detail(1024 * 1024, 'x');
@@ -556,6 +561,12 @@ static void cli_subprocess_output()
   for (size_t i = 0; i < sizeof(invalid_timeout) / sizeof(invalid_timeout[0]); ++i)
     assert(cli_run(std::string("--timeout=") + invalid_timeout[i], out) != 0 && out.find("--timeout must") != std::string::npos);
   assert(cli_run("--timeout", out) != 0 && out.find("requires an argument") != std::string::npos);
+  assert(help_output.find("--protocol-timeout") != std::string::npos);
+  const char* invalid_protocol[] = { "0", "-1", "+1", "1.5", "abc", "999999999999999999999" };
+  for (size_t i = 0; i < sizeof(invalid_protocol) / sizeof(invalid_protocol[0]); ++i)
+    assert(cli_run(std::string("--protocol-timeout=") + invalid_protocol[i], out) != 0 && out.find("--protocol-timeout must") != std::string::npos);
+  assert(cli_run("--protocol-timeout", out) != 0 && out.find("requires an argument") != std::string::npos);
+  assert(cli_run("--protocol-timeout=", out) != 0);
   const std::string common = "--root=runner-cli-fixture ";
   assert(cli_run(common + "--jobs=2", out) != 0);
   assert(out.find("FAIL bad: CSS mismatch\n+") != std::string::npos);
@@ -725,8 +736,8 @@ static void cli_deadline(const char* mode)
   assert(case_timeout_duration(30) == std::chrono::seconds(30));
   assert(test_protocol_milliseconds == 30000);
   cli_fixture(created, root);
-  test_case_milliseconds = 150;
-  test_protocol_milliseconds = 200;
+  test_case_milliseconds = 1000;
+  test_protocol_milliseconds = 2000;
   test_worker_mode(mode);
   std::string output;
   const std::string common = "--root=" + root + " --jobs=1 --verbose ";
@@ -738,7 +749,12 @@ static void cli_deadline(const char* mode)
     assert(test_timing_text.find("avg=n/a") == std::string::npos);
     const size_t max_pos = test_timing_text.rfind("max=");
     assert(max_pos != std::string::npos);
-    assert(std::strtod(test_timing_text.c_str() + max_pos + 4, NULL) >= (kind == "timeout-case" ? 150.0 : 200.0));
+    assert(std::strtod(test_timing_text.c_str() + max_pos + 4, NULL) >= (kind == "timeout-case" ? 1000.0 : 2000.0));
+    assert(std::remove(marker.c_str()) == 0);
+    assert(cli_run(common + (kind == "timeout-case" ? "--timeout=7" : "--timeout=0") + " --protocol-timeout=5", output) != 0);
+    assert(output.find(std::string("FAIL -dash: ") + (kind == "timeout-case" ?
+      "case timed out after 7 seconds" : "worker protocol timed out")) != std::string::npos);
+    assert(output.find("PASS good") != std::string::npos);
     assert(std::remove(marker.c_str()) == 0);
     const char* excluded[] = { ":ignore_for: [libsass]\n", ":todo: [libsass]\n", ":end_version: 3.2\n" };
     const std::string options_path = root + "/-dash/options.yml";
@@ -762,8 +778,15 @@ static void cli_deadline(const char* mode)
     assert(output.find("worker 0 failed") != std::string::npos);
     assert(test_timing_text == "avg=n/a max=n/a");
     test_fail_watchdog = false;
+  } else if (kind == "timeout-startup-delay") {
+    assert(cli_run(common + "--timeout=0 --protocol-timeout=1 --filter=good", output) != 0);
+    assert(output.find("worker 0 failed") != std::string::npos);
+    assert(output.find("worker did not return a result") != std::string::npos);
+    assert(cli_run(common + "--timeout=0 --protocol-timeout=10 --filter=good", output) == 0);
+    assert(output.find("PASS good") != std::string::npos);
   } else {
-    assert(cli_run(common + (kind == "timeout-disabled" ? "--timeout=0" : "--timeout=4") + " --filter=good", output) == 0);
+    test_protocol_milliseconds = 10000;
+    assert(cli_run(common + (kind == "timeout-disabled" ? "--timeout=0" : "--timeout=10") + " --filter=good", output) == 0);
     assert(output.find("PASS good") != std::string::npos);
   }
   test_worker_mode("");
@@ -777,6 +800,7 @@ static void cli_timeout_protocol() { cli_deadline("timeout-protocol"); }
 static void cli_timeout_disabled() { cli_deadline("timeout-disabled"); }
 static void cli_timeout_raised() { cli_deadline("timeout-raised"); }
 static void cli_timeout_startup() { cli_deadline("timeout-startup"); }
+static void cli_timeout_startup_delay() { cli_deadline("timeout-startup-delay"); }
 static void cli_timeout_watchdog() { cli_deadline("timeout-watchdog"); }
 
 static void cli_todo_modes()
@@ -1047,10 +1071,10 @@ int main(int argc, char** argv)
   test_executable = absolute_path(argv[0]);
   typedef void (*Suite)();
   const char* names[] = { "subprocess", "diffs", "split", "attached", "failures", "todo", "todo-extra", "conflicts", "missing", "metadata", "version",
-    "timeout-case", "timeout-protocol", "timeout-disabled", "timeout-raised", "timeout-startup", "timeout-watchdog" };
+    "timeout-case", "timeout-protocol", "timeout-disabled", "timeout-raised", "timeout-startup", "timeout-startup-delay", "timeout-watchdog" };
   const Suite suites[] = { cli_subprocess_output, cli_diagnostic_diffs, cli_split_errors, cli_attached_options, cli_worker_failures, cli_todo_modes,
     cli_todo_overrides, cli_conflicting_expectations, cli_missing_expectations, cli_metadata_values, cli_version_override,
-    cli_timeout_case, cli_timeout_protocol, cli_timeout_disabled, cli_timeout_raised, cli_timeout_startup, cli_timeout_watchdog };
+    cli_timeout_case, cli_timeout_protocol, cli_timeout_disabled, cli_timeout_raised, cli_timeout_startup, cli_timeout_startup_delay, cli_timeout_watchdog };
   const size_t count = sizeof(suites) / sizeof(suites[0]);
   if (argc == 3 && std::string(argv[1]) == "--suite-group") {
     for (size_t i = 0; i < count; ++i) if (argv[2] == std::string(names[i])) {
@@ -1071,16 +1095,18 @@ int main(int argc, char** argv)
   std::vector<int> statuses(count, -1);
   for (size_t i = 0; i < count; ++i)
     assert(file_exists(std::string("runner-group-") + names[i] + ".log") == 0);
-  for (size_t i = 0; i < count; ++i) {
-    groups.push_back(std::thread([&, i]() {
-      const std::string log = std::string("runner-group-") + names[i] + ".log";
-      std::string command = "\"" + test_executable + "\" --suite-group " + names[i] + " > " + log + " 2>&1";
+  const auto run_group = [&](size_t i) {
+    const std::string log = std::string("runner-group-") + names[i] + ".log";
+    std::string command = "\"" + test_executable + "\" --suite-group " + names[i] + " > " + log + " 2>&1";
 #ifdef _WIN32
-      command = "\"" + command + "\"";
+    command = "\"" + command + "\"";
 #endif
-      statuses[i] = std::system(command.c_str());
-    }));
-  }
+    statuses[i] = std::system(command.c_str());
+  };
+  size_t deadline_start = 0;
+  while (deadline_start < count && std::string(names[deadline_start]).compare(0, 8, "timeout-") != 0) ++deadline_start;
+  for (size_t i = 0; i < deadline_start; ++i)
+    groups.push_back(std::thread(run_group, i));
   TEST_RUN(escaped_css_mismatch_is_not_hidden());
   TEST_RUN(text_diff_formatting());
   TEST_RUN(text_diff_number_width());
@@ -1091,7 +1117,8 @@ int main(int argc, char** argv)
   TEST_RUN(spec_categories());
   TEST_RUN(end_version_is_unsupported());
   TEST_RUN(metadata_yaml_values());
-  for (size_t i = 0; i < count; ++i) groups[i].join();
+  for (size_t i = 0; i < groups.size(); ++i) groups[i].join();
+  for (size_t i = deadline_start; i < count; ++i) run_group(i);
   std::vector<std::string> outputs(count);
   std::vector<bool> read_ok(count), removed(count);
   for (size_t i = 0; i < count; ++i) {

@@ -731,16 +731,17 @@ int worker_main(unsigned int index, unsigned int count) {
   return ok ? 0 : 1;
 }
 struct CommandLine {
-  std::string root, filter, jobs_text, timeout_text;
+  std::string root, filter, jobs_text, timeout_text, protocol_timeout_text;
   std::vector<std::string> paths;
-  bool help, verbose, run_todo, probe_todo;
-  CommandLine() : jobs_text("1"), timeout_text("30"), help(false), verbose(false), run_todo(false), probe_todo(false) {}
+  bool help, verbose, run_todo, probe_todo, protocol_timeout_set;
+  CommandLine() : jobs_text("1"), timeout_text("30"), help(false), verbose(false), run_todo(false), probe_todo(false), protocol_timeout_set(false) {}
 };
 CommandLine* command_line = NULL;
 void cli_root(SassGetOpt*, SassOptionValue v) { command_line->root = v.string ? v.string : ""; }
 void cli_filter(SassGetOpt*, SassOptionValue v) { command_line->filter = v.string ? v.string : ""; }
 void cli_jobs(SassGetOpt*, SassOptionValue v) { command_line->jobs_text = v.string ? v.string : ""; }
 void cli_timeout(SassGetOpt*, SassOptionValue v) { command_line->timeout_text = v.string ? v.string : ""; }
+void cli_protocol_timeout(SassGetOpt*, SassOptionValue v) { command_line->protocol_timeout_set = true; command_line->protocol_timeout_text = v.string ? v.string : ""; }
 void cli_help(SassGetOpt*, SassOptionValue v) { command_line->help = v.boolean; }
 void cli_verbose(SassGetOpt*, SassOptionValue v) { command_line->verbose = v.boolean; }
 void cli_run_todo(SassGetOpt*, SassOptionValue v) { command_line->run_todo = v.boolean; }
@@ -917,6 +918,7 @@ int main(int argc, char** argv)
   sass_getopt_register_option(parser, 0, "probe-todo", "Report unexpectedly passing todos; tolerate expected failures.", true, NULL, false, NULL, NULL, cli_probe_todo);
   sass_getopt_register_option(parser, 'j', "jobs", "Maximum isolated workers (1-256).", false, "N", false, NULL, NULL, cli_jobs);
   sass_getopt_register_option(parser, 0, "timeout", "Seconds per case (default 30; 0 disables case timeout).", false, "SECONDS", false, NULL, NULL, cli_timeout);
+  sass_getopt_register_option(parser, 0, "protocol-timeout", "Worker protocol inactivity limit in seconds (default 30; must be positive).", false, "SECONDS", false, NULL, NULL, cli_protocol_timeout);
   sass_getopt_register_option(parser, 'r', "root", "Spec root directory.", false, "DIR", false, NULL, NULL, cli_root);
   sass_getopt_register_option(parser, 'f', "filter", "Case-sensitive substring of case name.", false, "TEXT", false, NULL, NULL, cli_filter);
   for (int i = 1; i < argc; ++i) sass_getopt_register_argument(parser, true, "PATH", cli_path);
@@ -947,8 +949,8 @@ int main(int argc, char** argv)
       << "  With neither PATHs nor --filter, run the entire spec root.\n\n"
       << "Options:\n"
       << "  Use -- to end option parsing.\n"
-      << "  Worker startup and incomplete protocol records are limited to 30 seconds,\n"
-      << "    even when case timeouts are disabled.\n";
+      << "  Worker startup and incomplete protocol records have a separate inactivity\n"
+      << "    deadline, even when case timeouts are disabled.\n";
     if (help) {
       std::istringstream lines(help);
       std::string line;
@@ -979,6 +981,19 @@ int main(int argc, char** argv)
       std::cerr << "--timeout must be a non-negative integer number of seconds\n"; return 2;
     }
     timeout = timeout * 10 + static_cast<unsigned int>(c - '0');
+  }
+  unsigned int protocol_timeout = 30;
+  if (cli.protocol_timeout_set) {
+    if (cli.protocol_timeout_text.empty()) { std::cerr << "--protocol-timeout must be a positive integer number of seconds\n"; return 2; }
+    protocol_timeout = 0;
+    for (size_t i = 0; i < cli.protocol_timeout_text.size(); ++i) {
+      char c = cli.protocol_timeout_text[i];
+      if (c < '0' || c > '9' || protocol_timeout > (static_cast<unsigned int>(INT_MAX) - static_cast<unsigned int>(c - '0')) / 10) {
+        std::cerr << "--protocol-timeout must be a positive integer number of seconds\n"; return 2;
+      }
+      protocol_timeout = protocol_timeout * 10 + static_cast<unsigned int>(c - '0');
+    }
+    if (!protocol_timeout) { std::cerr << "--protocol-timeout must be a positive integer number of seconds\n"; return 2; }
   }
   std::string root = absolute_path(cli.root), filter = cli.filter;
   std::vector<std::string> paths = cli.paths;
@@ -1146,9 +1161,9 @@ int main(int argc, char** argv)
         size_t active = cases.size();
         Clock::time_point activity = Clock::now(), case_started = activity, case_stopped = activity;
 #ifdef SASS_SPEC_TESTING
-        const std::chrono::milliseconds protocol_limit(test_protocol_milliseconds);
+        const std::chrono::milliseconds protocol_limit(!cli.protocol_timeout_set ? test_protocol_milliseconds : static_cast<int64_t>(protocol_timeout) * 1000);
 #else
-        const std::chrono::seconds protocol_limit(30);
+        const std::chrono::seconds protocol_limit(protocol_timeout);
 #endif
         const std::chrono::milliseconds watch_interval(50);
         const std::chrono::milliseconds case_limit = case_timeout_duration(timeout);

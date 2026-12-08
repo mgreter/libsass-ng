@@ -51,8 +51,17 @@ option parsing. Run `test-specs --help` for all options.
 by default; `SASS_SPEC_JOBS` overrides it. Each case has a 30-second timeout by
 default. Set `SASS_TEST_TIMEOUT=120` in Make, `SASS_TEST_TIMEOUT=0` to disable
 it, or pass `--timeout` directly; the explicit runner option takes precedence.
-Worker startup and incomplete protocol records have a separate 30-second
-deadline. Timed-out cases fail, and remaining cases continue.
+Worker startup and incomplete protocol records have a separate inactivity deadline,
+which defaults to 30 seconds and cannot be disabled. On slow systems, for example
+under emulation, increase it explicitly with a positive integer number of seconds:
+
+```sh
+make -j32 test-specs SASS_SPEC_ARGS='--protocol-timeout=300'
+```
+
+This also applies to worker shutdown and remains in force when case timeouts are
+disabled. It does not change the case deadline. Timed-out cases fail, and remaining
+cases continue.
 
 ## Todo and comparison behavior
 
