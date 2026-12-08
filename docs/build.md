@@ -92,7 +92,12 @@ The `libsass` target is static by default. Configure a separate build directory
 with `-DBUILD_SHARED_LIBS=ON` for a shared library. On Windows the install places
 the DLL in `bin` and the import library in `lib`; deploy the DLL where the
 consumer's loader can find it. CMake does not bundle compiler runtimes. Match
-MSVC runtime settings between a static library and its consumers.
+MSVC runtime settings between a static library and its consumers. For example,
+configure both builds with `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded` for
+Release `/MT`, or `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL` for `/MD`.
+Use `MultiThreadedDebug` or `MultiThreadedDebugDLL` for the matching Debug CRT.
+The exported target does not encode the chosen static CRT; select the correct
+library and runtime explicitly in the consumer.
 
 The install includes the public headers and a relocatable CMake config package.
 A consumer project should enable C++ as well as C, including when its own sources
@@ -117,9 +122,11 @@ exact-version requests; this does not change `libsass_version()`.
 --test-dir build/cmake-static --output-on-failure` runs the spec runner's fixture
 self-test. The `--test-dir` option requires CTest 3.20 or newer; with earlier
 versions, run `ctest --output-on-failure` from the build directory instead.
-The tools are not installed. This CMake build does not provide the full
-native-test aggregate, plugin fixtures, or SassC; use the existing Make/MSVC
-workflows for those and the spec runner directly for the full spec suite.
+The tools are not installed. The CMake package does not currently install a
+pkg-config file; Autotools does. This CMake build does not provide the full
+native-test aggregate, plugin fixtures, or SassC; use the integrated GNU Make
+workflow for native tests and the spec runner directly for the full spec suite.
+The MSVC projects build selected native tests, not the complete aggregate.
 
 ## GNU Make on Windows
 

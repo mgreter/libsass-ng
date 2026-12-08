@@ -216,6 +216,14 @@ jobs:
           persist-credentials: false
       - name: Install GNU Make if needed
         run: command -v gmake || brew install make
+      - name: Install CMake and Autotools if needed
+        if: matrix.arch == 'arm64'
+        run: |
+          command -v cmake || brew install cmake
+          command -v ninja || brew install ninja
+          command -v autoreconf || brew install autoconf
+          command -v automake || brew install automake
+          command -v glibtoolize || brew install libtool
       - uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2.27
         with:
           key: ${{ matrix.cache }}
@@ -224,6 +232,34 @@ jobs:
         run: |
           gmake -j32 -l3 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no
           gmake -j32 -l3 test-spec-native
+      - name: CMake Ninja static build and spec runner fixtures
+        if: matrix.arch == 'arm64'
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          cmake -S . -B "$RUNNER_TEMP/libsass-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON
+          cmake --build "$RUNNER_TEMP/libsass-cmake" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/libsass-cmake" --output-on-failure
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: matrix.arch == 'arm64'
+        with:
+          repository: mgreter/sassc-ng
+          ref: libsass-ng-dez-26
+          path: sassc
+          persist-credentials: false
+      - name: Autotools static build and spec runner fixtures
+        if: matrix.arch == 'arm64'
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          lib="$GITHUB_WORKSPACE"
+          sassc="$lib/sassc"
+          build="$RUNNER_TEMP/libsass-autotools"
+          LIBTOOLIZE=glibtoolize autoreconf -fi
+          mkdir -p "$build"
+          (cd "$build" && "$lib/configure" --enable-static --disable-shared --enable-tests --prefix="$build/install" --with-sassc-dir="$sassc" --with-sass-spec-dir="$lib/sass-spec" && gmake -j32 -l3 && gmake -j32 -l3 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2)
       - name: Sass spec suite
         run: gmake -j32 -l3 test-specs SASS_SPEC_JOBS=2
       - name: Upload native test logs
@@ -242,18 +278,42 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
-      - name: Native and spec suites on FreeBSD
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: mgreter/sassc-ng
+          ref: libsass-ng-dez-26
+          path: sassc
+          persist-credentials: false
+      - name: Native and build-system suites on FreeBSD
         uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
           release: '15.0'
           copyback: false
-          prepare: pkg install -y gmake
+          prepare: pkg install -y gmake cmake ninja autoconf automake libtool
           run: |
+            lib="$(pwd -P)"
             status=0
             gmake -j32 -l2 test-native NATIVE_TEST_JOBS=2 TEST_WRAP=no LDLIBS='-lm -lc++' || status=1
             gmake -j32 -l2 test-spec-native LDLIBS='-lm -lc++' || status=1
             gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 SASS_SPEC_ARGS='libsass/regressions/runtime_recursion_limit.hrx' LDLIBS='-lm -lc++' || status=1
             gmake -j32 -l2 test-specs SASS_SPEC_JOBS=2 LDLIBS='-lm -lc++' || status=1
+            cmake_build="$lib/.ci-build/freebsd-cmake"
+            if cmake -S "$lib" -B "$cmake_build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLIBSASS_BUILD_TOOLS=ON && cmake --build "$cmake_build" --parallel 2 && ctest --test-dir "$cmake_build" --output-on-failure; then
+              :
+            else
+              status=1
+            fi
+            if (cd "$lib" && autoreconf -fi); then
+              autotools_build="$lib/.ci-build/freebsd-autotools"
+              mkdir -p "$autotools_build"
+              if (cd "$autotools_build" && LIBS='-lm -lc++' "$lib/configure" --enable-static --disable-shared --enable-tests --with-sassc-dir="$lib/sassc" --with-sass-spec-dir="$lib/sass-spec" && gmake -j32 -l2 && gmake -j32 -l2 spec && ./bin/test-specs --root "$lib/test/spec-runner-fixtures" --jobs 2); then
+                :
+              else
+                status=1
+              fi
+            else
+              status=1
+            fi
             exit "$status"
 
   windows-arm64:

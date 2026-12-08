@@ -34,12 +34,14 @@ supported deployment images. The compiler jobs do not by themselves establish
 that these versions are supported unless their suites pass. macOS and FreeBSD
 disable GNU linker wrapping, so wrap-dependent suites are skipped. Linux x64 also
 checks CMake/Ninja and Autotools static and shared installs with SassC consumers.
+macOS ARM64 and FreeBSD x64 build static libraries and run spec-runner fixtures
+with CMake/Ninja and Autotools; these checks do not cover installed consumers.
 Windows x64 tests the MSVC development build and a staged shared library consumer;
 Windows ARM64 builds and runs SassC CLI tests, not the native suite. The ARM64
-job uses Visual Studio 2026 and is not compiler-cached. These consumer checks
-use SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks out the same
-branch of LibSass. Changes requiring both repositories may need their counterpart
-pushed before CI can pass.
+job uses Visual Studio 2026 and is not compiler-cached. The cross-repository
+checks use SassC's `libsass-ng-dez-26` branch; SassC's own workflow checks out the
+same branch of LibSass. Changes requiring both repositories may need their
+counterpart pushed before CI can pass.
 
 The Linux and macOS build jobs use ccache with separate architecture keys and a 256 MB
 limit per cache. The action reports hit and size statistics in its post-job log.
